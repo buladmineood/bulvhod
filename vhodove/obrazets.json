@@ -1,0 +1,19 @@
+{
+  "es": { "ime": "ул. „Примерна“ 5, вх. Б", "adres": "гр. Примерград, ул. „Примерна“ 5, вх. Б", "identifikator": "00000.1234.567.2" },
+  "obekti": [
+    { "id": "1", "ime": "Ап. 1", "etazh": 1, "plosht": "66,70", "idealni": "40", "lica": 2, "prednaznachenie": "жилище" },
+    { "id": "2", "ime": "Ап. 2", "etazh": 2, "plosht": "66,70", "idealni": "40", "lica": 3, "deca": 1, "zhivotni": 1 },
+    { "id": "3", "ime": "Ап. 3", "etazh": 3, "plosht": "34,60", "idealni": "20", "lica": 1 }
+  ],
+  "nastroyki": {
+    "nachin": "litsa", "mnozhitel": 3, "padezhDen": 15, "remont": "60,00",
+    "byudzhet": [ { "vid": "II.1", "suma": "50,00", "zhivotni": true }, { "vid": "II.3", "suma": "20,00", "zhivotni": true }, { "vid": "I.1", "suma": "20,00" } ],
+    "zaplati": [ { "ot": "2026-01", "suma": "620,20" }, { "ot": "2027-01", "suma": "660,00" } ]
+  },
+  "salda": [ { "fond": "poddrazhka", "myasto": "smetka_poddrazhka", "suma": "120,00" }, { "fond": "remont", "myasto": "smetka_remont", "suma": "840,00" } ],
+  "zadalzheniya": [ { "obekt": "3", "fond": "poddrazhka", "suma": "15,00" } ],
+  "izbori": [
+    { "organ": "upravlenie", "vid": "upravitel", "sabranie": "2026-12-01", "ot": "2026-12-01", "do": "2028-12-01", "protokol": "Протокол 1", "predstaveni": 80, "za": 80, "chlenove": [ { "ime": "Име Примерно Едно", "telefon": "+359 00 000 0011", "imeyl": "upravitel@example.com" } ] },
+    { "organ": "kasier", "vid": "kasier", "sabranie": "2026-12-01", "ot": "2026-12-01", "protokol": "Протокол 1", "predstaveni": 80, "za": 80, "nesvarzani": true, "chlenove": [ { "ime": "Име Примерно Две", "telefon": "+359 00 000 0012", "imeyl": "kasier@example.com" } ] }
+  ]
+}

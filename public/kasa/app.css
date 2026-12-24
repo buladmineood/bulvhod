@@ -1,0 +1,92 @@
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--surface-100); color: var(--ink); font: 400 16px/24px var(--font-sans); overflow-x: clip; }
+.gore { background: #10294c; color: #fff; display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap; padding: 16px max(3vw, 16px); }
+.gore p { margin: 0; flex: 1 1 220px; font-size: 14px; line-height: 20px; color: #dce5f4; }
+.gore label { font-size: 14px; display: flex; align-items: center; gap: 10px; }
+.gore select { background: #25406b; color: #fff; border-color: #6f86ad; width: auto; }
+nav { display: flex; overflow-x: auto; background: var(--surface-200); border-bottom: 1px solid var(--line); padding: 0 max(calc(3vw - 12px), 4px); position: sticky; top: 0; z-index: 2; }
+nav a { flex: none; padding: 13px 12px; font-size: 15px; font-weight: 600; color: var(--ink-muted); text-decoration: none; border-bottom: 3px solid transparent; }
+nav a[aria-current] { color: var(--ink); border-color: var(--ink); }
+main { padding: clamp(20px, 3vw, 36px) max(3vw, 16px) 48px; max-width: 1360px; margin: 0 auto; }
+.dolu { padding: 20px max(3vw, 16px) 32px; font-size: 14px; color: var(--ink-muted); border-top: 1px solid var(--line); }
+#saobshtenie { margin: 0; max-width: none; }
+#saobshtenie:not(:empty) { padding: 12px max(3vw, 16px); background: var(--success-soft); color: var(--success); font-weight: 600; }
+h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.12; letter-spacing: -.025em; margin: 0 0 6px; }
+h2 { font-size: 20px; line-height: 28px; letter-spacing: -.01em; margin: 0 0 8px; }
+h3 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 0 0 12px; max-width: 70ch; }
+.s { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.dve { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 20px; }
+.karta { background: var(--surface-200); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(16px, 2vw, 24px); }
+.karta + .karta { margin-top: 20px; }
+.dve > .karta { margin: 0; }
+/* входът */
+.vhod { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; }
+.vhod > i { background: var(--accent); border-radius: 4px; }
+.etazh { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.etazh + .etazh { margin-top: 8px; }
+.obekt { font: inherit; text-align: left; color: var(--ink); background: var(--surface-200); border: 1px solid var(--line-strong); border-radius: 4px; padding: 10px 12px; min-height: 84px; cursor: pointer; }
+.obekt:last-child { border-radius: 4px 42px 42px 4px; }
+.obekt b { display: block; font-size: 17px; }
+.obekt span { display: block; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.obekt.ok { background: var(--success-soft); border-color: transparent; }
+.obekt.ok span { color: var(--success); }
+.obekt.zle { background: var(--danger-soft); border-color: transparent; }
+.obekt.zle span { color: var(--danger); }
+.obekt[aria-pressed=true] { background: var(--primary); border-color: var(--primary); }
+.obekt[aria-pressed=true], .obekt[aria-pressed=true] span { color: var(--on-primary); }
+/* форми */
+form { display: grid; gap: 14px; }
+.poleta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+label, legend { font-size: 14px; line-height: 20px; font-weight: 600; }
+label small { font-weight: 400; color: var(--ink-muted); font-size: 13px; }
+input, select, textarea { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; font: 400 16px/24px var(--font-sans); color: var(--ink); background: var(--surface-200); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+input[type=checkbox], input[type=radio] { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--primary); flex: none; }
+input.golyamo { font-size: 28px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+.izbor { display: flex; gap: 10px; align-items: center; font-weight: 400; font-size: 15px; min-height: 36px; }
+.izbor output, .izbor .n { margin-left: auto; }
+button { font: 600 16px/24px var(--font-sans); min-height: 44px; padding: 9px 18px; border-radius: var(--radius-md); border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); cursor: pointer; }
+button:hover { background: var(--primary-hover); }
+button.vtori { background: transparent; color: var(--ink); }
+button.vtori:hover { background: var(--surface-300); }
+button.link { background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; font-size: 14px; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.butoni { display: flex; flex-wrap: wrap; gap: 10px; }
+.greshka { color: var(--danger); background: var(--danger-soft); padding: 10px 12px; border-radius: var(--radius-md); margin: 0; font-weight: 600; font-size: 15px; }
+.greshka:empty { display: none; }
+.pregled { background: var(--surface-300); border-radius: var(--radius-md); padding: 12px 14px; font-size: 15px; }
+.pregled div { display: flex; justify-content: space-between; gap: 12px; }
+/* таблици */
+.scroll { overflow-x: auto; }
+main table:not(.list table) { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 21px; }
+main th { text-align: left; font-size: 13px; font-weight: 600; color: var(--ink-muted); padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line-strong); }
+main td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.list th { color: #10294c; }
+.n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.znak { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.znak.ok { color: var(--success); } .znak.zle { color: var(--danger); } .znak.chaka { color: var(--accent-text); }
+.suma { font-size: clamp(32px, 4.4vw, 46px); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin: 0 0 14px; }
+.kade { display: grid; gap: 6px; margin: 0; }
+.kade div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 6px; }
+.kade dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vnimanie { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; background: var(--accent-soft); border-radius: var(--radius-md); padding: 12px 14px; margin-top: 14px; font-size: 15px; }
+.kupyuri { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.razhod { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.razhod .butoni { grid-column: 1 / -1; }
+.razhod p { margin: 0; }
+dialog { border: 0; border-radius: var(--radius-lg); padding: clamp(16px, 3vw, 28px); width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: var(--surface-200); color: var(--ink); }
+dialog::backdrop { background: rgb(8 18 36 / .6); }
+dialog .butoni { margin-top: 16px; }
+dialog .list { padding: 20px; }
+@media (max-width: 900px) { .dve { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .list { overflow-wrap: anywhere; } .list th, .list td { padding: 5px 4px; font-size: 13px; } .list th.n { white-space: normal !important; }
+  .karti thead { display: none; } .karti tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .karti td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; text-align: right; }
+  .karti td::before { content: attr(data-l); color: var(--ink-muted); font-size: 14px; flex: none; }
+  .karti td:first-child { font-weight: 600; font-size: 17px; } .karti td:first-child::before, .karti td:empty { display: none; }
+  .obekt { padding: 8px; } .obekt b { font-size: 15px; } .obekt span { font-size: 13px; }
+}
+@media print { .gore, nav, .dolu, #saobshtenie, .nepechat { display: none !important; } main { padding: 0; max-width: none; } body { background: #fff; } }

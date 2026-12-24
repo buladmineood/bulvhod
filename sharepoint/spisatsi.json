@@ -1,0 +1,23 @@
+{
+  "obshti": [
+    { "name": "Klyuch", "ime": "Ключ", "vid": "text", "unikalna": true },
+    { "name": "Red", "ime": "Ред", "vid": "number" },
+    { "name": "Zapis", "ime": "Запис (не променяйте)", "vid": "note" },
+    { "name": "Zapis2", "ime": "Запис, продължение 2", "vid": "note" },
+    { "name": "Zapis3", "ime": "Запис, продължение 3", "vid": "note" }
+  ],
+  "spisatsi": [
+    { "id": "vhod", "ime": "Вход", "koloni": [["Adres", "Адрес", "text"], ["Identifikator", "Идентификатор", "text"]] },
+    { "id": "obekti", "ime": "Обекти", "koloni": [["Etazh", "Етаж", "number"], ["Plosht", "Площ, м²", "number"], ["Prednaznachenie", "Предназначение", "text"], ["Idealni", "Идеални части, %", "number"], ["Zhiveyat", "Живеещи", "number"], ["Deca", "Деца под 6 г.", "number"], ["Zhivotni", "Животни", "number"]] },
+    { "id": "litsa", "ime": "Лица", "koloni": [["Imeyl", "Имейл", "text", "indeks"]] },
+    { "id": "dostap", "ime": "Достъп", "koloni": [["Obekt", "Обект", "text", "indeks"], ["Rolya", "Качество", "text"], ["OtData", "От", "text"], ["DoData", "До", "text"]] },
+    { "id": "izbori", "ime": "Избори", "koloni": [["Sabranie", "Събрание на", "text"], ["OtData", "Мандат от", "text"], ["DoData", "Мандат до", "text"], ["Protokol", "Протокол", "text"], ["Izbrani", "Избрани", "text"]] },
+    { "id": "obshtina", "ime": "Община", "koloni": [["Data", "Дата", "text"], ["Nomer", "Номер", "text"]] },
+    { "id": "deklaratsii", "ime": "Декларации", "koloni": [["Obekt", "Обект", "text", "indeks"], ["Podal", "Подател", "text"], ["Data", "Подадена", "text"], ["Sastoyanie", "Състояние", "text"], ["VpisanaNa", "Вписана на", "text"]] },
+    { "id": "kasa", "ime": "Дневник на касата", "koloni": [["Data", "Дата", "text", "indeks"], ["Vid", "Действие", "text"], ["Zapisal", "Записал", "text"]] },
+    { "id": "nachisleniya", "ime": "Начисления", "koloni": [["Obekt", "Обект", "text", "indeks"], ["Period", "Период", "text", "indeks"], ["Fond", "Фонд", "text", "indeks"], ["Suma", "Сума, €", "number"], ["Plateno", "Платено, €", "number"], ["Padezh", "Падеж", "text"], ["Osnovanie", "Основание", "text"]] },
+    { "id": "plashtaniya", "ime": "Плащания", "koloni": [["Obekt", "Обект", "text", "indeks"], ["Data", "Дата", "text", "indeks"], ["Suma", "Сума, €", "number"], ["Poddrazhka", "За поддържане, €", "number"], ["Remont", "За ремонт, €", "number"], ["Nachin", "Къде са парите", "text"], ["Zapisal", "Касиер", "text"], ["Storno", "Сторно", "text"]] },
+    { "id": "razhodi", "ime": "Разходи", "koloni": [["Fond", "Фонд", "text", "indeks"], ["Vid", "Вид", "text"], ["Dokument", "Документ", "text"], ["Suma", "Сума, €", "number"], ["Data", "Дата", "text", "indeks"], ["Sastoyanie", "Състояние", "text"], ["Reshil", "Решил", "text"], ["Reshenie", "Решение", "text"]] },
+    { "id": "dnevnik", "ime": "Дневник", "koloni": [["Data", "Дата", "text", "indeks"], ["Koy", "Кой", "text"], ["Obekt", "Обект", "text"]] }
+  ]
+}
