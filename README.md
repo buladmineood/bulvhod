@@ -60,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b
 
 ## Още не е свързано
 
-- **Писма.** Кодът се изпраща от `vhod@poshta.bulvhod.eu` през Cloudflare Email Sending. Поддомейнът още не е включен, а за писма до собственици е нужен платен план на Workers. Дотогава `OTVOREN` в `cloudflare.config.ts` е празно и публикуваната версия не пуска никого.
+- **Писма.** Кодът се изпраща от `vhod@poshta.bulvhod.eu` през Cloudflare Email Sending. Поддомейнът е включен, но за писма до собственици е нужен платен план на Workers. Дотогава `OTVOREN` в `cloudflare.config.ts` е празно и публикуваната версия не пуска никого.
 - **Срокове и напомняния** през Cloudflare Workflows.
 - **Общо събрание:** покана, кворум и протокол.
 - **Абонамент** на входа.
