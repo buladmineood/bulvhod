@@ -2,7 +2,7 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 // Примерният вход работи само локално и в тестовете. Празно OTVOREN затваря публикуваната версия.
 // Входът с Google се включва, като тук се впише номерът на приложението, а GOOGLE_TAYNA в .dev.vars.
-const GOOGLE_KLIENT = "";
+const GOOGLE_KLIENT = "287169803404-dqpa3s302fetrtk6b7tvfq7dq3t0ovsi.apps.googleusercontent.com";
 
 export default defineConfig(({ mode }) => ({
   worker: {

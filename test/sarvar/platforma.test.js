@@ -2,6 +2,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { obekt } from '../../src/obekti.js';
 import obrazets from '../../vhodove/obrazets.json';
 import worker from '../../src/index.js';
 import { graph } from './graph.js';
@@ -26,7 +27,7 @@ async function vlez(imeyl) {
   await api('kod', { telo: { imeyl } });
   return (await api('vlez', { telo: { imeyl, kod: posledenKod() } })).sesiya;
 }
-const platforma = () => exports.Platforma.getByName('platforma');
+const platforma = () => obekt(exports, 'Platforma', 'platforma');
 const chovek = () => `chovek${++broy}@example.com`;
 const danni = (n) => ({ ...structuredClone(obrazets), es: { ...obrazets.es, ime: `ЕС Проба ${n}`, adres: `ул. Пробна ${n}, София` } });
 async function registrirai(imeyl = chovek(), oshte = {}) {

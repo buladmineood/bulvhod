@@ -1,6 +1,7 @@
 // Влизането в публикуваната версия: без пример, с код по имейл.
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { obekt } from '../../src/obekti.js';
 import worker from '../../src/index.js';
 import { graph } from './graph.js';
 
@@ -15,7 +16,7 @@ async function zayavka(pat, telo, sreda) {
   await Promise.all(chakat);
   return { status: r.status, x: await r.json(), biskvitka: r.headers.get('Set-Cookie') };
 }
-const poznat = (imeyl) => exports.Registar.getByName('registar').obnovi(`vhod-${imeyl}`, [imeyl]);
+const poznat = (imeyl) => obekt(exports, 'Registar', 'registar').obnovi(`vhod-${imeyl}`, [imeyl]);
 
 test('кодът отива само в писмото и с него се влиза', async () => {
   await poznat('a@example.com');
