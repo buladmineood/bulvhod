@@ -4,7 +4,7 @@ import { napravi, moiteObekti, upravlenieto, knigata, horaV, roliNa, Greshka } f
 import { mandat, nayKasenKray, vpisvane, danniZaObshtinata, predavane, posledenIzbor } from '../../public/portal/src/organi.js';
 import { moga } from '../../public/portal/src/prava.js';
 import { plyusMesetsi } from '../../public/portal/src/srokove.js';
-import { idObekt, idSgrada, kais } from '../../public/portal/src/kais.js';
+import { idObekt, idSgrada } from '../../public/portal/src/kais.js';
 import { primer } from '../../public/portal/src/primer.js';
 
 const DNES = '2026-12-24';
@@ -151,12 +151,10 @@ test('домакинството на обитателя се брои за та
   assert.deepEqual(horaV(s, '10', s.deklaratsii.at(-1).id, DNES), { lica: 3, deca: 1, zhivotni: 0 });
 });
 
-test('идентификатори и връзката с КАИС', async () => {
+test('идентификатори от кадастъра', () => {
   assert.equal(idSgrada(' 00000.1234.567.1 '), '00000.1234.567.1');
   assert.equal(idObekt('00000.1234.567.1.12', '00000.1234.567.1'), '00000.1234.567.1.12');
   otkazva(() => idObekt('00000.1234.567.2.12', '00000.1234.567.1'), /не е в тази сграда/);
   otkazva(() => idObekt('00000.1234.567.1'), /пет числа/);
   otkazva(() => napravi(primer(), { tip: 'obekt', obekt: '12', identifikator: '00000.1234.567.1.1', plosht: '69,8', prednaznachenie: 'жилище' }, kato('u2')), /Друг обект/);
-  assert.equal(kais.svarzana, false);
-  await assert.rejects(kais.spravka('00000.1234.567.1.12'));
 });

@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => ({
       Registar: exports.durableObject({ storage: "sqlite" }),
       Platforma: exports.durableObject({ storage: "sqlite" }),
       Parolnik: exports.durableObject({ storage: "sqlite" }),
+      Kadastar: exports.durableObject({ storage: "sqlite" }),
     },
   },
 }));
