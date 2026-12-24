@@ -30,10 +30,17 @@ test('кадастърът се внася наведнъж, търси се и 
   expect(await tarsi('Примерна')).toHaveLength(3);
   expect(await tarsi('00001.1.18')).toEqual(['00001.1.18.1']);
   expect(await tarsi('%')).toEqual([]);
+  expect(await tarsi('Примерна 1')).toEqual([]); // 1 е само в идентификатора
   expect((await api('kadastar/00001?karta=42.01,24.9,42.05,25.1', { sesiya })).x.sgradi.map((s) => s.id)).toEqual(['00001.1.18.1']);
   expect((await api('kadastar/00001/00001.1.8.1', { sesiya })).x.obekti).toHaveLength(2);
   expect((await api('kadastar/00001/00001.1.9.1', { sesiya })).status).toBe(404);
   expect((await api('kadastar/99999?q=8', { sesiya })).status).toBe(404);
+
+  await vnesi({ ekatte: '00002', seans: 'seans-0009', partida: 0, redove: [sgr(1, { adres: 'а', tarsene: ' район витоша бл 1 ул мир 2 ' }), sgr(2, { adres: 'б', tarsene: ' бул витоша 1 ' }), sgr(3, { adres: 'в', tarsene: ' жк младост1 бл 5 ' })] });
+  await vnesi({ ekatte: '00002', seans: 'seans-0009', broy: 3, ...kray });
+  const drugade = async (q) => (await api(`kadastar/00002?q=${encodeURIComponent(q)}`, { sesiya })).x.sgradi.map((s) => s.adres);
+  expect(await drugade('бул. Витоша 1')).toEqual(['б', 'а']);
+  expect(await drugade('ж.к. „Младост-1“, бл.5')).toEqual(['в']);
 
   // Нова версия заменя старата; прекъснато внасяне не я разваля.
   await vnesi({ seans: 'seans-0002', partida: 0, redove: [sgr(9)] });

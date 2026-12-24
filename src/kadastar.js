@@ -5,7 +5,9 @@ import { DurableObject } from 'cloudflare:workers';
 
 const PAKET = 100_000, NAY_MNOGO = 40, NA_KARTATA = 300;
 const kratko = ({ obekti, tarsene, ...x }) => ({ ...x, broy: obekti.length });
-const BEZ = new Set(['ул', 'бул', 'гр', 'с', 'жк', 'ж', 'к', 'кв', 'бл', 'пл']);
+const BEZ = new Set(['ул', 'бул', 'гр', 'с', 'жк', 'ж', 'к', 'кв', 'пл']);
+/** Думите на адреса. „Младост1“ и „Люлин-3“ са две думи; „бл“ остава, за да се различи блок от номер. */
+const dumiNa = (t) => t.toLowerCase().replace(/([а-я])-?(\d)/g, '$1 $2').replace(/[„“"'.,№()]/g, ' ').split(/\s+/).filter((d) => d && !BEZ.has(d));
 const poAdres = new Intl.Collator('bg', { numeric: true }).compare;
 
 export class Kadastar extends DurableObject {
@@ -49,7 +51,7 @@ export class Kadastar extends DurableObject {
     });
   }
   #vsichki() {
-    return (this.#indeks ??= this.#ima('paketi') ? this.sql.exec('SELECT n, indeks FROM paketi').toArray().flatMap(({ n, indeks }) => JSON.parse(indeks).map(([id, adres, tarsene, lat, lng]) => ({ id, adres, tarsene, lat, lng, n }))) : []);
+    return (this.#indeks ??= this.#ima('paketi') ? this.sql.exec('SELECT n, indeks FROM paketi').toArray().flatMap(({ n, indeks }) => JSON.parse(indeks).map(([id, adres, tarsene, lat, lng]) => ({ id, adres, tarsene: ` ${dumiNa(tarsene.replace(` ${id.replaceAll('.', ' ')} `, ' ')).join(' ')} `, lat, lng, n }))) : []);
   }
   #tseli(namereni) {
     const paketi = new Map([...new Set(namereni.map((x) => x.n))].map((n) => [n, new Map(JSON.parse(this.sql.exec('SELECT danni FROM paketi WHERE n = ?', n).one().danni).map((s) => [s.id, s]))]));
@@ -57,12 +59,14 @@ export class Kadastar extends DurableObject {
   }
   /** Думите се търсят от началото им, а числата цели: „8“ не намира „18“ и „80“. */
   tarsi(q) {
-    const dumi = String(q ?? '').toLowerCase().replace(/(^|[\s,])вх(од)?\.?\s*[а-я0-9]+(?=[\s,]|$)/g, ' ').replace(/([а-я])(\d)/g, '$1 $2').replace(/[„“"',№()]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 8);
-    const id = dumi.find((d) => /^\d{5}\.\d+\.\d+/.test(d));
-    const chisti = dumi.flatMap((d) => d.split('.')).filter((d) => d && !BEZ.has(d)).map((d) => (/^\d/.test(d) ? ` ${d} ` : ` ${d}`));
-    if (!id && !chisti.length) return [];
-    const namereni = this.#vsichki().filter(id ? (s) => s.id === id || s.id.startsWith(`${id}.`) : (s) => chisti.every((d) => s.tarsene.includes(d)));
-    return this.#tseli(namereni.sort((a, b) => poAdres(a.adres, b.adres)).slice(0, NAY_MNOGO)).map(kratko);
+    const tekst = String(q ?? ''), id = /\d{5}\.\d+\.\d+(\.\d+)?/.exec(tekst)?.[0];
+    const dumi = dumiNa(tekst.toLowerCase().replace(/(^|[\s,])вх(од)?\.?\s*[а-я0-9]+(?=[\s,]|$)/g, ' ')).slice(0, 8);
+    const tarseni = dumi.filter((d) => d !== 'бл').map((d) => (/^\d/.test(d) ? ` ${d} ` : ` ${d}`));
+    if (!id && !tarseni.length) return [];
+    const namereni = this.#vsichki().filter(id ? (s) => s.id === id || s.id.startsWith(`${id}.`) : (s) => tarseni.every((d) => s.tarsene.includes(d)));
+    // Най-горе са адресите, в които въведеното стои едно до друго: „Витоша 1“ е улицата, а не районът.
+    const dvoyki = dumi.slice(1).map((d, i) => `${dumi[i]} ${d} `), tochnost = new Map(namereni.map((s) => [s, dvoyki.filter((d) => s.tarsene.includes(d)).length]));
+    return this.#tseli(namereni.sort((x, y) => tochnost.get(y) - tochnost.get(x) || poAdres(x.adres, y.adres)).slice(0, NAY_MNOGO)).map(kratko);
   }
   vKvadrat([yug, zapad, sever, iztok]) {
     return this.#tseli(this.#vsichki().filter((s) => s.lat >= yug && s.lat <= sever && s.lng >= zapad && s.lng <= iztok).slice(0, NA_KARTATA)).map(kratko);

@@ -151,7 +151,7 @@ export async function sgradi(sos, sgr) {
     const imena = new Map();
     for (const o of s.obekti) { const k = `${o[5]}|${o[1]}`; if (imena.has(k)) o[1] += ` (об. ${o[0]})`; imena.set(k, 1); }
     s.vhodove = [...new Set(s.obekti.map((o) => o[5]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bg', { numeric: true }));
-    s.tarsene = zaTarsene(`${[...s.adresi].join(' ')} ${s.adres} ${id}`);
+    s.tarsene = zaTarsene(`${[...s.adresi].join(' ')} ${s.adres}`);
     delete s.adresi;
   }
   return vsichki;
