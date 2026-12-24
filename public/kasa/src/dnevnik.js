@@ -27,6 +27,7 @@ export const PRAVA = {
   priklyuchvane: ['kasier'],
   otchet: ['domoupravitel', 'pomoshtnik'],
   tsel: ['domoupravitel'],
+  napomnyaniya: ['domoupravitel'],
 };
 export const ROLI = { kasier: 'Касиер', domoupravitel: 'Домоуправител', kontrolyor: 'Контрольор', pomoshtnik: 'Помощник на домоуправителя' };
 
@@ -34,7 +35,7 @@ export const ROLI = { kasier: 'Касиер', domoupravitel: 'Домоуправ
 export function sastoyanie(dnevnik, kam = '9999-12-31') {
   const s = {
     es: null, obekti: [], nastroyki: null, nachisleniya: [], plashtaniya: [], prihodi: [], razhodi: new Map(),
-    dvizheniya: [], priklyuchvaniya: [], otcheti: new Map(), tsel: null, nomer: 1, nomerRazhod: 1,
+    dvizheniya: [], priklyuchvaniya: [], otcheti: new Map(), tsel: null, napomnyaniya: false, nomer: 1, nomerRazhod: 1,
   };
   const mrdni = (z, fond, myasto, x, vid) => x && s.dvizheniya.push({ n: z.n, data: z.data, fond, myasto, suma: x, vid });
   const purvi = new Map();
@@ -50,6 +51,7 @@ export function sastoyanie(dnevnik, kam = '9999-12-31') {
         break;
       case 'nastroyki': s.nastroyki = z.nastroyki; break;
       case 'tsel': s.tsel = z.suma ? { ime: z.ime, suma: z.suma } : null; break;
+      case 'napomnyaniya': s.napomnyaniya = z.vkl; break;
       case 'obitateli': s.obekti = s.obekti.map((o) => (o.id === z.obekt ? { ...o, lica: z.lica, deca: z.deca, zhivotni: z.zhivotni } : o)); break;
       case 'nachislyavane': for (const x of z.redove) s.nachisleniya.push({ ...x, period: z.period, padezh: z.padezh, data: z.data }); break;
       case 'korektsiya': {
@@ -223,6 +225,9 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       tekst(k.ime, 'Напишете за какво се събират парите.');
       iska(k.ime.trim().length <= 80, 'Опишете целта с най-много 80 знака.');
       return { ...z, ime: k.ime.trim(), suma: k.suma };
+    case 'napomnyaniya': // писмо до длъжниците в деня след падежа
+      iska(typeof k.vkl === 'boolean' && k.vkl !== s.napomnyaniya, k.vkl ? 'Напомнянията вече са включени.' : 'Напомнянията вече са изключени.');
+      return { ...z, vkl: k.vkl };
     case 'obitateli': { // от вписана декларация; важи за следващите начисления
       iska(s.obekti.some((o) => o.id === k.obekt), 'Изберете обект.');
       const { obekt, lica, deca, zhivotni } = k;

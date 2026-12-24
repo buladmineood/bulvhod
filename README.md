@@ -26,6 +26,7 @@ npm run build   # версията за публикуване
 | `public/obshto` | връзката на екраните със сървъра, графиките, фактурата, стиловете и картините на публичните страници |
 | `public/obshto/demo.js`, `public/demo` | примерният вход без регистрация: същите екрани и правила, всичко остава в браузъра |
 | `public/usloviya`, `public/poveritelnost`, `public/dogovor` | правните текстове; версиите са в `public/obshto/versii.js` |
+| `public/portal/src/poshta.js` | до кого отива писмо за квитанция или задължение и какво пише в него |
 | `public/obshto/qr` | QR код за плащане във фактурата |
 | `public/obshto/pdf` | документите като PDF: листът от екрана, pdfkit (MIT) и Onest за вграждане |
 | `public/brand` | лога, цветове и шрифт Onest (отворен лиценз) |
@@ -52,6 +53,7 @@ npm run build   # версията за публикуване
 - Данните се пазят в ЕС: SharePoint в европейска организация на Microsoft, а Durable Objects само през `src/obekti.js`, с ограничение `eu`.
 - Условията се приемат преди първото влизане и преди регистрация. Нов номер в `versii.js` кара всеки да ги приеме отново, затова се сменя само с нов текст.
 - Помощникът на домоуправителя вижда и прави само включеното за него. Не публикува отчети и не дава права.
+- Квитанции и напомняния се пращат само до хората с достъп до обекта, по едно писмо на човек. Адреси не се въвеждат на ръка, а касиерът вижда само броя на получателите.
 - Репото е публично: тук не влизат ключове, истински имена, адреси и суми.
 
 ## SharePoint
@@ -64,6 +66,7 @@ npm run build   # версията за публикуване
 Install-Module Microsoft.Graph.Authentication -Scope CurrentUser    # ако липсва
 powershell -ExecutionPolicy Bypass -File sharepoint\nastroy.ps1     # веднъж
 powershell -ExecutionPolicy Bypass -File sharepoint\poshta.ps1      # веднъж, за писмата; иска и модула ExchangeOnlineManagement
+powershell -ExecutionPolicy Bypass -File sharepoint\dkim.ps1        # веднъж, писмата да се подписват с bulvhod.eu
 powershell -ExecutionPolicy Bypass -File sharepoint\vlizane.ps1     # веднъж, за входа с Microsoft
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primer -Proba
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b -Danni vhodove\primerna-5b.json

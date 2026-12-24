@@ -3,6 +3,7 @@ import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { obekt } from '../../src/obekti.js';
 import worker from '../../src/index.js';
+import * as pisma from '../../src/pisma.js';
 import { graph } from './graph.js';
 
 let g;
@@ -41,6 +42,16 @@ test('неизпратено писмо се записва без имейла 
   g.otkazhiPisma = true;
   expect((await zayavka('vrazka', { imeyl: 'b@example.com' })).x).toEqual({ ok: true });
   expect(dnevnik.mock.calls.flat().join(' ')).toBe('Писмото не е изпратено: Microsoft Graph 403 ErrorAccessDenied (POST /users/no-reply@bulvhod.eu/sendMail)');
+});
+
+test('писмото за задължения е до един човек, без сумата в заглавието, а въведеното се показва като текст', async () => {
+  const c = { imeyl: 'd@example.com', ime: '<b>Д</b>', obekti: [{ ime: 'Ап. 3', suma: 2728, redove: [{ t: 'декември 2026 г., поддържане', suma: 2728, padezh: '2026-12-15', prosrocheno: true }] }] };
+  expect(await pisma.zaDalg({ ...env, PRIMER: '' }, c, { es: 'Примерен вход', id: 'es-1', kasier: { ime: 'Касиер', telefon: '000' } })).toBe(true);
+  const { subject, body, toRecipients } = g.pisma[0].message;
+  expect([subject, toRecipients.length]).toEqual(['Неплатени вноски, Примерен вход', 1]);
+  expect(body.content).toContain('27,28');
+  expect(body.content).toContain('просрочено');
+  expect(body.content).not.toContain('<b>Д</b>');
 });
 
 test('докато входът е затворен, връзка не се издава', async () => {

@@ -232,6 +232,10 @@ export class Platforma extends DurableObject {
       const [zaglavie, redove] = TEKST[u.vid](u);
       if (komu.length && await pisma.zaAbonamenta(this.env, komu, { zaglavie, redove: [s.vhodove.get(u.vhod).ime, ...redove], id: u.vhod })) this.vednazh(u.klyuch);
     }
+    for (const { id } of this.#vsichki("SELECT id FROM es WHERE st = 'aktivna'")) {
+      if (!this.mozheDaZapisva(id)) continue;
+      try { await obekt(this.ctx.exports, 'Vhod', id).napomniDnes(id); } catch (g) { console.error('Напомнянията за един вход не тръгнаха:', g?.message); }
+    }
     const izdavane = zaIzdavane(s, dnes).length, bezSayt = this.#vsichki("SELECT count(*) AS n FROM es e JOIN saytove s ON s.es = e.id WHERE e.sayt IS NULL AND s.greshka <> ''")[0].n;
     const redove = [izdavane && `Чакат фактура: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`].filter(Boolean);
     const operatori = (await obekt(this.ctx.exports, 'Registar', 'registar').operatori()).map((x) => x.imeyl);

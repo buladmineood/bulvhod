@@ -5,7 +5,7 @@ import { smetniTaksi, dushi, pokazhiProcent } from './src/taksi.js';
 import { sastoyanie, saldo, dalzhi, avans, predlozhi, posledenPriklyuchen, posledenOtchet, PRAVA, ROLI, Greshka } from './src/dnevnik.js';
 import { otchet, kasovaKniga, csv } from './src/otcheti.js';
 import { Html, parche, h, $, znak, opts } from './src/html.js';
-import { zapaziFayl as zapazi, svaliList as svaliKato } from './src/svali.js';
+import { zapaziFayl as zapazi, svaliList as svaliKato, pdfZaPismo } from './src/svali.js';
 import { glava as glavaNa, otchetList } from './src/listove.js';
 import { napredak } from '../obshto/grafiki.js';
 import { cheti, prati, zapishi as naSarvara, lenta, kamVlizane, neTragna, chakat } from '../obshto/api.js';
@@ -38,7 +38,27 @@ async function zaredi() {
   dnevnik = r.dnevnik;
   chakat(r.chakat);
   s = sastoyanie(dnevnik);
-  Object.assign(v, { rolya: r.rolya, mozhe: r.mozhe ?? [], obekt: v.obekt ?? s.obekti[0].id, spravkaObekt: v.spravkaObekt ?? s.obekti[0].id });
+  Object.assign(v, { rolya: r.rolya, mozhe: r.mozhe ?? [], poshta: r.poshta ?? {}, obekt: v.obekt ?? s.obekti[0].id, spravkaObekt: v.spravkaObekt ?? s.obekti[0].id });
+}
+
+// ---- писма: тръгват само до хората с достъп до обекта, а имейлите им не стигат до екрана
+const pishat = () => ['kasier', 'domoupravitel'].includes(v.rolya);
+const dushiPoshta = (id) => { const n = v.poshta[id] ?? 0; return n === 1 ? 'един човек' : `${n} души`; };
+const pisma = (n) => (n === 1 ? 'Изпратено е едно писмо.' : `Изпратени са ${n} писма.`);
+async function napomni(koi) {
+  let vsichko = 0, purvi = null, r;
+  do { r = await prati(`${pat}/napomni`, koi); purvi ??= r; vsichko += r.prateni; } while (r.ostavat && r.prateni);
+  if (r.demo) return `В демонстрацията писма не се пращат. Тук биха тръгнали ${vsichko}.`;
+  return [vsichko || !purvi.veche ? pisma(vsichko).replace('Изпратени са 0 писма.', 'Няма на кого да се прати.') : '', purvi.veche && `${purvi.veche === 1 ? 'Един човек вече е получил' : `${purvi.veche} души вече са получили`} писмо днес.`, purvi.bezImeyl.length && `Без човек с достъп: ${purvi.bezImeyl.join(', ')}.`].filter(Boolean).join(' ');
+}
+async function pratiKvitantsiya(nomer) {
+  const st = $('#kv-st'), b = $('[data-a=pratiKv]');
+  if (b) b.disabled = true;
+  st.textContent = 'Изпраща се…';
+  try {
+    const r = await prati(`${pat}/kvitantsiya`, { nomer, pdf: await pdfZaPismo($('#prozorets .list'), `kvitantsiya-${nomer}`) });
+    st.textContent = r.demo ? 'В демонстрацията писма не се пращат.' : `Квитанцията е изпратена до ${r.prateni === 1 ? 'един човек' : `${r.prateni} души`}.`;
+  } catch (g) { if (g.status === 401) return kamVlizane(); st.textContent = g.message; if (b) b.disabled = false; if (g instanceof TypeError) console.error(g); }
 }
 
 // ---- екрани
@@ -51,8 +71,9 @@ function plashtaniya() {
     const prosrocheno = zad.some((x) => x.padezh < d);
     return h`<button type="button" class="obekt ${suma === 0 ? 'ok' : prosrocheno ? 'zle' : ''}" data-a="obekt" data-id="${o.id}" aria-pressed="${o.id === v.obekt}"><b>${o.ime}</b><span>${suma === 0 ? '✓ Платено' : format(suma)}</span>${suma > 0 && h`<span>${prosrocheno ? 'Просрочено' : 'Дължи'}</span>`}</button>`;
   };
-  const vsichko = sbor(s.nachisleniya, (x) => x.ostatak);
+  const vsichko = sbor(s.nachisleniya, (x) => x.ostatak), prosrocheni = s.obekti.filter((o) => dalzhi(s, o.id).some((x) => x.padezh < d));
   return h`<h1>Неплатени вноски: ${format(vsichko)}</h1><p class="s">${moga('plashtane') ? 'Изберете обект, за да приемете плащане.' : 'Изберете обект, за да видите задълженията и квитанциите му.'}</p>
+  ${pishat() && prosrocheni.length > 0 && h`<div class="butoni" style="margin:0 0 16px"><button type="button" class="vtori" data-a="napomniVsichki">Напомнете на просрочените (${prosrocheni.length})</button></div>`}
   <div class="dve"><div class="vhod"><i></i><div>${etazhi.map((e) => h`<div class="etazh" role="group" aria-label="${e ? `Етаж ${e}` : 'Партер'}">${s.obekti.filter((o) => o.etazh === e).map(plochka)}</div>`)}</div></div>
   <div>${obektPanel()}</div></div>`;
 }
@@ -68,11 +89,13 @@ function obektPanel() {
     <label for="pl-suma">Получена сума<input id="pl-suma" class="golyamo" name="suma" inputmode="decimal" autocomplete="off" value="${suma ? format(suma).replace(/\s*€/, '') : ''}" placeholder="0,00" required></label>
     <div class="poleta"><label for="pl-myasto">Как е платено<select id="pl-myasto" name="myasto">${opts([['kasa', 'В брой'], ['smetka_poddrazhka', 'По сметката за поддържане'], ['smetka_remont', 'По сметката за ремонт']])}</select></label>${dataPole('pl-data')}</div>
     <label for="pl-platets">Платил <small>(по желание)</small><input id="pl-platets" name="platets" autocomplete="off"></label>
+    ${v.poshta[o.id] > 0 && h`<label class="izbor"><input type="checkbox" name="pismo" checked>Изпратете квитанцията по имейл на ${dushiPoshta(o.id)} с достъп</label>`}
     <div class="pregled" id="pregled" aria-live="polite"></div>
     <p class="greshka" role="alert"></p><button>Приемете плащането</button></form>`;
   const poprav = h`<h3>Начисления</h3><table><tbody>${s.nachisleniya.filter((x) => x.obekt === o.id).slice(-6).reverse().map((x) => h`<tr><td>${imeZad(x)}<br><span class="s">${x.osnovanie}</span></td><td class="n">${format(x.suma)}<br><button type="button" class="link" data-a="popravi" data-id="${x.id}">Поправете</button></td></tr>`)}</tbody></table>`;
   return h`<section class="karta"><h2>${o.ime} ${suma ? `дължи ${format(suma)}` : 'няма задължения'}</h2>
     ${pred.map(([f, x]) => h`<p class="s">Предплатено за ${f === 'remont' ? 'ремонт' : 'поддържане'}: ${format(x)}. Покрива следващите такси.</p>`)}
+    ${pishat() && suma > 0 && (v.poshta[o.id] > 0 ? h`<p><button type="button" class="link" data-a="napomni" data-id="${o.id}">Напомнете по имейл</button> <span class="s">до ${dushiPoshta(o.id)} с достъп</span></p>` : h`<p class="s">Никой няма достъп до този обект, затова не може да се прати писмо.</p>`)}
     ${moga('plashtane') ? forma : samo('plashtane')}${moga('korektsiya') && poprav}</section>
   <section class="karta"><h2>Квитанции</h2>${dok.length ? h`<table><tbody>${dok.map((p) => h`<tr><td>№ ${p.nomer} от ${pokazhiData(p.data)}<br><span class="s">${p.storno ? `Сторнирана с № ${p.storno.nomer}: ${p.storno.prichina}` : MESTA[p.myasto]}</span></td><td class="n">${p.storno ? h`<s>${format(p.suma)}</s>` : format(p.suma)}<br><button type="button" class="link" data-a="kvitantsiya" data-id="${p.nomer}">Вижте</button>${!p.storno && moga('storno') && h` <button type="button" class="link" data-a="storno" data-id="${p.nomer}">Сторнирайте</button>`}</td></tr>`)}</tbody></table>` : h`<p class="s">Още няма плащания.</p>`}</section>`;
 }
@@ -102,11 +125,12 @@ function taksi() {
   <div class="dve" style="grid-template-columns:minmax(0,1fr)"><section class="karta"><table class="karti"><thead><tr><th>Обект</th><th>Поддържане: как е сметнато</th><th class="n">Поддържане</th><th>Ремонт: как е сметнато</th><th class="n">Ремонт</th><th class="n">Общо</th></tr></thead><tbody>
   ${redove.map((x) => h`<tr><td>${obekt(x.obekt).ime}</td><td data-l="Брой"><span class="s">${x.zashtoPoddrazhka}</span></td><td class="n" data-l="Поддържане">${format(x.poddrazhka)}</td><td data-l="Дял"><span class="s">${x.zashtoRemont}</span></td><td class="n" data-l="Ремонт">${format(x.remont)}</td><td class="n" data-l="Общо"><b>${format(x.poddrazhka + x.remont)}</b></td></tr>`)}</tbody></table></section></div>
   <div class="dve"><section class="karta"><h2>Как се смята</h2>${nastroykiForma(n)}</section>
+  <div><section class="karta"><h2>Напомняния по имейл</h2><p>${s.napomnyaniya ? znak('ok', 'Включени') : 'Изключени'}</p><p>Сутринта след падежа всеки с просрочена вноска получава писмо само за своите обекти. Писмото показва сумите и телефона на касиера.</p>${moga('napomnyaniya') ? h`<button type="button" class="vtori" data-a="napomnyaniya">${s.napomnyaniya ? 'Изключете' : 'Включете напомнянията'}</button>` : samo('napomnyaniya')}</section>
   <section class="karta"><h2>Кое е от закона и кое решава входът</h2>
     <h3>Законът</h3><p>Поддържането се дели поравно на човек, без значение от етажа. Деца под 6 години не плащат. Обект, който е необитаван или се ползва до 30 дни в годината, плаща като един човек. Животно, което се извежда, плаща като един човек за ток, вода, отопление, почистване и асансьор (чл. 51).</p>
     <p>Вноската за ремонт е според идеалните части и не може да е под 1% от минималната заплата${minimum && `: ${minimum} сега`} (чл. 50, ал. 2).</p>
     <h3>Решава общото събрание</h3><p>Бюджетът, сумата за ремонт, друг начин на разпределяне и колко пъти повече плаща дейност с външни посетители: от 3 до 5.</p>
-    <h3>Правила на БулВход</h3><p>Падежът. Минимумът за ремонт се прилага за всеки обект. Увеличението за дейност важи за хората с дейност, а не за цялото домакинство, и само при делене на човек. Остатъчните центове отиват при най-големия отрязан дял.</p></section></div>`;
+    <h3>Правила на БулВход</h3><p>Падежът. Минимумът за ремонт се прилага за всеки обект. Увеличението за дейност важи за хората с дейност, а не за цялото домакинство, и само при делене на човек. Остатъчните центове отиват при най-големия отрязан дял.</p></section></div></div>`;
 }
 
 function nastroykiForma(n) {
@@ -262,7 +286,8 @@ const zatvori = () => $('#prozorets').close();
 const pitay = (zaglavie, tyalo, buton, pri) => otvori(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`, pri);
 const prichina = h`<label for="d-pr">Причина<input id="d-pr" name="prichina" required></label>`;
 function pokazhiKvitantsiya(nomer) {
-  otvori(h`<article class="list" id="dz">${listKvitantsiya(s.plashtaniya.find((p) => p.nomer === nomer))}</article><div class="butoni"><button type="button" class="vtori" data-a="svaliKv" data-id="${nomer}">Свалете PDF</button><button type="button" data-a="zatvori">Готово</button></div>`);
+  const p = s.plashtaniya.find((x) => x.nomer === nomer);
+  otvori(h`<article class="list" id="dz">${listKvitantsiya(p)}</article><p class="s" id="kv-st" role="status"></p><div class="butoni">${pishat() && v.poshta[p.obekt] > 0 && h`<button type="button" class="vtori" data-a="pratiKv" data-id="${nomer}">Изпратете по имейл</button>`}<button type="button" class="vtori" data-a="svaliKv" data-id="${nomer}">Свалете PDF</button><button type="button" data-a="zatvori">Готово</button></div>`);
 }
 
 // ---- действия
@@ -271,8 +296,17 @@ const DEYSTVIYA = {
   zatvori, kvitantsiya: (id) => pokazhiKvitantsiya(Number(id)),
   otnachalo: () => pitay('Върнете примера в начало', h`<p>Всички записи в примера ще се изтрият, и в касата, и в портала.</p>`, 'Изтрийте моите записи', async () => { await prati(`${pat}/otnachalo`); await zaredi(); Object.assign(v, { period: null, mesets: null }); return 'Примерът е в начално състояние.'; }),
   svali: () => svaliList($('#list'), imeFayl()), svaliKv: (id) => svaliList($('#prozorets .list'), `kvitantsiya-${id}`),
+  pratiKv: (id) => pratiKvitantsiya(Number(id)),
+  napomni: (id) => pitay(`Напомнете за ${obekt(id).ime}`, h`<p>Писмото е за ${format(sbor(dalzhi(s, id), (x) => x.ostatak))} и отива до ${dushiPoshta(id)} с достъп до обекта.</p>`, 'Изпратете', () => napomni({ obekt: id })),
+  napomniVsichki: () => pitay('Напомнете на просрочените', h`<p>Всеки получава отделно писмо само за своите обекти. Един човек получава най-много едно напомняне на ден за обект.</p>`, 'Изпратете', () => napomni({ prosrocheni: true })),
+  napomnyaniya: () => { const vkl = !s.napomnyaniya; pitay(vkl ? 'Включете напомнянията' : 'Изключете напомнянията', h`<p>${vkl ? 'Писмата тръгват сами сутринта след всеки падеж, до собствениците и ползвателите с просрочена вноска.' : 'Писма за просрочени вноски ще тръгват само когато натиснете бутона.'}</p>`, vkl ? 'Включете' : 'Изключете', async () => { await zapishi({ tip: 'napomnyaniya', vkl }); return vkl ? 'Напомнянията са включени.' : 'Напомнянията са изключени.'; }); },
   excel: () => zapaziFayl(`${imeFayl()}.csv`, excel(), 'text/csv'),
-  nachisli: (period) => pitay(`Начислете за ${pokazhiPeriod(period)}`, h`<p>Таксите стават дължими за всички ${s.obekti.length} обекта.</p>`, 'Начислете', async () => { await zapishi({ tip: 'nachislyavane', period }); return `Таксите за ${pokazhiPeriod(period)} са начислени.`; }),
+  nachisli: (period) => pitay(`Начислете за ${pokazhiPeriod(period)}`, h`<p>Таксите стават дължими за всички ${s.obekti.length} обекта.</p><label class="izbor"><input type="checkbox" name="pismo" checked>Изпратете по имейл на хората с достъп какво дължат</label>`, 'Начислете', async (f) => {
+    await zapishi({ tip: 'nachislyavane', period });
+    const t = `Таксите за ${pokazhiPeriod(period)} са начислени.`;
+    if (!f.pismo) return t;
+    try { return `${t} ${await napomni({ period })}`; } catch (g) { return `${t} ${g.message}`; } // таксите вече са записани
+  }),
   popravi: (id) => { const x = s.nachisleniya.find((n) => n.id === id); pitay('Поправете начисление', h`<p>${obekt(x.obekt).ime}, ${imeZad(x)}: сега ${format(x.suma)}. Старата сума остава в справката.</p><label for="d-s">Нова сума<input id="d-s" name="suma" inputmode="decimal" required></label>${prichina}`, 'Запишете поправката', async (f) => { const nova = pari(f.suma, true); await zapishi({ tip: 'korektsiya', nachislenie: id, suma: nova - x.suma, prichina: f.prichina }); return 'Начислението е поправено.'; }); },
   storno: (id) => { const p = s.plashtaniya.find((x) => x.nomer === Number(id)); pitay(`Сторнирайте квитанция № ${id}`, h`<p>${obekt(p.obekt).ime}, ${format(p.suma)}. Квитанцията остава, а задължението се връща.</p>${p.myasto === 'kasa' && h`<label for="d-ot">Откъде се връщат парите<select id="d-ot" name="ot">${opts([['kasa', 'От касата'], ['smetki', 'От сметките, парите вече са внесени']])}</select></label>`}${prichina}`, 'Сторнирайте', async (f) => { const z = await zapishi({ tip: 'storno', kam: p.nomer, prichina: f.prichina, otSmetkite: f.ot === 'smetki' }); return `Издадено е сторно № ${z.nomer}.`; }); },
   odobri: (id) => { const r = s.razhodi.get(Number(id)); pitay('Одобрете разхода', h`<p>${r.dostavchik}, ${r.dokument}: ${format(r.suma)} от фонд „${FONDOVE[r.fond]}“.</p>${r.osnovanie && h`<p>${OSNOVANIYA_REMONT[r.osnovanie]}. ${r.reshenie}</p>`}`, `Одобрете ${format(r.suma)}`, async () => { await zapishi({ tip: 'reshenie_razhod', razhod: r.id, odobren: true }); return 'Разходът е одобрен.'; }); },
@@ -286,7 +320,7 @@ const pari = (t, nula = false) => { const c = procheti(t); if (c === null || (c 
 const izbrani = (form) => { const k = [...form.querySelectorAll('[name=zad]')]; return k.every((x) => x.checked) ? null : k.filter((x) => x.checked).map((x) => x.value); };
 const FORMI = {
   prozorets: async (f) => { const t = await sled(f); zatvori(); return t; },
-  plashtane: async (f, el) => { const z = await zapishi({ tip: 'plashtane', obekt: v.obekt, suma: pari(f.suma), myasto: f.myasto, data: f.data, platets: f.platets, izbrani: izbrani(el) }); setTimeout(() => pokazhiKvitantsiya(z.nomer)); return `Издадена е квитанция № ${z.nomer}.`; },
+  plashtane: async (f, el) => { const z = await zapishi({ tip: 'plashtane', obekt: v.obekt, suma: pari(f.suma), myasto: f.myasto, data: f.data, platets: f.platets, izbrani: izbrani(el) }); setTimeout(() => { pokazhiKvitantsiya(z.nomer); if (f.pismo) pratiKvitantsiya(z.nomer); }); return `Издадена е квитанция № ${z.nomer}.`; },
   razhod: async (f) => { await zapishi({ ...f, tip: 'razhod', suma: pari(f.suma) }); return 'Разходът чака одобрение от домоуправителя.'; },
   prihod: async (f) => { const z = await zapishi({ ...f, tip: 'prihod', suma: pari(f.suma), myasto: f.kak === 'kasa' ? 'kasa' : SMETKA_NA[f.fond] }); return `Записан е приход № ${z.nomer}.`; },
   priklyuchvane: async (f) => { const z = await zapishi({ tip: 'priklyuchvane', broeno: pari(f.broeno, true), obyasnenie: f.obyasnenie, data: f.data }); return `Касата е приключена до ${pokazhiData(z.data)}`; },

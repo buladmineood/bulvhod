@@ -58,6 +58,8 @@ export class Registar extends DurableObject {
   vhodove(imeyl) { return this.sql.exec('SELECT vhod FROM dostap WHERE imeyl = ? ORDER BY vhod', imeyl).toArray().map((r) => r.vhod); }
 
   // ---- ограничения
+  /** Писмото не е тръгнало, значи опитът не се брои. */
+  varni(klyuch) { this.sql.exec('UPDATE granitsi SET broy = broy - 1 WHERE klyuch = ? AND broy > 0', klyuch); }
   /** Брои опит. false, когато са станали твърде много за периода. */
   dopuska(klyuch, nay, ms) {
     const sega = Date.now(), [r] = this.sql.exec('SELECT broy, do FROM granitsi WHERE klyuch = ?', klyuch).toArray();

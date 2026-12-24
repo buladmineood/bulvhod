@@ -6,6 +6,7 @@ import { Parolnik } from './parola.js';
 import { Kadastar } from './kadastar.js';
 import * as pisma from './pisma.js';
 import { obekt } from './obekti.js';
+import { validenPeriod } from '../public/kasa/src/dati.js';
 import * as oauth from './oauth.js';
 import { mozhe, ZA_KOMANDA, ROLI as ROLI_OPERATOR } from '../public/operator/src/prava.js';
 export { Registar, Vhod, Platforma, Parolnik, Kadastar };
@@ -14,6 +15,7 @@ const PRIMEREN = 'primer', DEN = 86_400_000;
 const MAKS_TYALO = 256 * 1024; // колкото регистрация с няколкостотин обекта
 const MAKS_KADASTAR = 2 * 1024 * 1024; // само за вносителя на кадастъра
 const MAKS_FAKTURA = 1024 * 1024; // PDF за прикачване към писмото
+const PISMA_NAVEDNAZH = 20, PISMA_NA_DEN = 500;
 const POKANI_NAVEDNAZH = 10; // всяко писмо е отделна заявка към Microsoft
 const otgovor = (x, status = 200, headers = {}) => Response.json(x, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const otkaz = (status, greshka) => otgovor({ greshka }, status);
@@ -425,6 +427,38 @@ async function vavVhoda({ id, kakvo, pishe, t, url, koy, imeyl, env, ctx, regist
   }
 
   if (kakvo === 'otchet' && !pishe) return kato(await v.otchet(koy, url.searchParams.get('period') ?? ''));
+
+  // ---- писма до хората с достъп до обекта; ролята я проверява входът
+  if (kakvo === 'kvitantsiya' && pishe) {
+    const nomer = Number(t.nomer), k = await v.pismoKvitantsiya(koy, nomer), granitsa = `kvitantsiya|${id}|${nomer}`;
+    if (k.greshka) return kato(k);
+    if (!k.hora.length) return otkaz(422, `Никой с достъп до ${k.obekt} няма имейл тук. Домоуправителят го добавя от „Хора и достъп“.`);
+    if (typeof t.pdf !== 'string' || t.pdf.length > 700_000 || !/^JVBERi[A-Za-z0-9+/]+=*$/.test(t.pdf)) return otkaz(422, 'Файлът с квитанцията не е PDF.');
+    if (!(await registar.dopuska(granitsa, 3, DEN))) return otkaz(429, 'Тази квитанция вече е пратена три пъти днес.');
+    let prateni = 0;
+    for (const c of k.hora) if (await registar.dopuska(`pisma|${id}`, PISMA_NA_DEN, DEN) && await pisma.kvitantsiya(env, c, k, id, t.pdf)) prateni++;
+    if (prateni) return otgovor({ prateni });
+    await registar.varni(granitsa);
+    return otkaz(503, 'Писмото не тръгна. Опитайте след няколко минути.');
+  }
+  if (kakvo === 'napomni' && pishe) {
+    const r = await v.pismaZaDalg(koy, { obekt: t.obekt ? String(t.obekt) : null, prosrocheni: t.prosrocheni === true });
+    if (r.greshka) return kato(r);
+    if (!(await platforma.mozheDaZapisva(id))) return otkaz(422, 'Входът е само за четене, защото абонаментът е изтекъл.');
+    const period = validenPeriod(t.period) ? t.period : null;
+    let prateni = 0, veche = 0, ostavat = 0;
+    for (const c of r.hora) {
+      if (prateni === PISMA_NAVEDNAZH) { ostavat++; continue; }
+      // Най-много едно писмо на ден за човек и обект; известието за нова такса се брои отделно.
+      const klyuch = (o) => `dalg|${id}|${c.imeyl}|${o.id}|${period ?? ''}`, obekti = [];
+      for (const o of c.obekti) if (await registar.dopuska(klyuch(o), 1, DEN)) obekti.push(o);
+      if (!obekti.length) { veche++; continue; }
+      if (await registar.dopuska(`pisma|${id}`, PISMA_NA_DEN, DEN) && await pisma.zaDalg(env, { ...c, obekti }, { ...r, id, period })) { prateni++; continue; }
+      for (const o of obekti) await registar.varni(klyuch(o));
+      return otkaz(503, `Изпратени са ${prateni}. Останалите не тръгнаха, опитайте след няколко минути.`);
+    }
+    return otgovor({ prateni, veche, ostavat, bezImeyl: r.bezImeyl });
+  }
 
   // ---- само за домоуправителя; хората и заявките и за помощника му, ако има това право
   const az = await v.koy(koy);
