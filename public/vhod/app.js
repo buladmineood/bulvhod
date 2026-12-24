@@ -1,24 +1,37 @@
 import { cheti, prati, sledVlizane } from '../obshto/api.js';
+import { pokazhiChas } from '../kasa/src/dati.js';
 import { h, parche, $ } from '../kasa/src/html.js';
 
-const OBYASNENIE = $('#obyasnenie').textContent;
-let imeyl = '';
 const vlyazoh = () => location.assign(sledVlizane() ?? '/profil/');
+let t = null; // жетонът от връзката
 
-function pokazhi(koe) {
-  $('#nachini').hidden = koe === 'kod';
-  for (const x of ['kod', 'imeyl', 'parola']) $(`#f-${x}`).hidden = x !== koe;
+function ekran(koy, zaglavie, obyasnenie = '') {
+  for (const x of document.querySelectorAll('[data-ekran]')) x.hidden = x.dataset.ekran !== koy;
+  $('#zaglavie').textContent = zaglavie;
+  $('#obyasnenie').textContent = obyasnenie;
+  $('#obyasnenie').hidden = !obyasnenie;
   $('#obshta').textContent = '';
-  if (koe !== 'kod') $('#obyasnenie').textContent = OBYASNENIE;
+  if (koy !== 'vhod') $('#primer').hidden = true;
+  if (koy !== 'vhod') document.querySelector(`[data-ekran=${koy}] input:not([hidden])`)?.focus({ preventScroll: true });
 }
-function chakamKod(m, kod) {
-  imeyl = m;
-  pokazhi('kod');
-  $('#obyasnenie').textContent = kod ? 'При локална работа кодът е попълнен вместо Вас.' : `Изпратихме код на ${m}. Важи 10 минути. Ако го няма, вижте и в нежелана поща.`;
-  $('#kod').value = kod ?? '';
-  $('#kod').focus();
+const vhod = () => { ekran('vhod', 'Влезте в БулВход'); $('#primer').hidden = !primer; };
+const poiskay = (nov) => {
+  $('#imeyl').value ||= $('#imeyl-p').value;
+  if (nov) ekran('poiskay', 'Нов профил', 'Ще Ви пратим връзка, с която да потвърдите имейла си. Ако домоуправителят Ви е поканил, използвайте същия имейл.');
+  else ekran('poiskay', 'Забравена парола', 'Ще Ви пратим връзка. С нея влизате и може да сложите нова парола.');
+};
+const prateno = (m) => ekran('prateno', 'Проверете пощата си', `Изпратихме връзка на ${m}. За нов профил важи 24 часа, за съществуващ един час. Ако я няма, вижте и в нежелана поща.`);
+
+/** Връзката само се поглежда. Изразходва се, когато човекът запази парола или продължи без нея. */
+async function otvori(zheton) {
+  t = zheton;
+  const v = await prati('vizhvrazka', { t });
+  if (v.nyama) return ekran('poiskay', 'Връзката вече е използвана', 'Всяка връзка работи веднъж. Влезте с паролата си или поискайте нова връзка.');
+  if (!v.vazhi) return ekran('iztekla', 'Връзката е изтекла', `Важеше до ${pokazhiChas(v.do)} Ще Ви пратим нова на ${v.imeyl}.`);
+  $('#imeyl-n').value = v.imeyl;
+  $('#bez-parola').textContent = v.imaParola ? 'Влезте, без да сменяте паролата' : 'Продължете без парола';
+  ekran('nova', v.imaParola ? 'Сложете нова парола' : 'Изберете парола', v.vid === 'aktivirane' ? `Имейлът ${v.imeyl} е потвърден.` : `За профила ${v.imeyl}.`);
 }
-async function poiskay(m) { chakamKod(m, (await prati('kod', { imeyl: m })).kod); }
 function forma(id, pri) {
   $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -29,34 +42,33 @@ function forma(id, pri) {
     b.disabled = false;
   });
 }
-forma('#f-imeyl', () => poiskay($('#imeyl').value.trim()));
 forma('#f-parola', async () => { await prati('parola', { imeyl: $('#imeyl-p').value.trim(), parola: $('#parola').value }); vlyazoh(); });
-forma('#f-kod', async () => { await prati('vlez', { imeyl, kod: $('#kod').value }); vlyazoh(); });
-$('#s-parola').addEventListener('click', () => { pokazhi('parola'); $('#imeyl-p').value ||= $('#imeyl').value; $($('#imeyl-p').value ? '#parola' : '#imeyl-p').focus(); });
-$('#s-kod').addEventListener('click', () => { pokazhi('imeyl'); $('#imeyl').value ||= $('#imeyl-p').value; $('#imeyl').focus(); });
-$('#nazad').addEventListener('click', () => { pokazhi('imeyl'); $('#imeyl').focus(); });
+forma('#f-imeyl', async () => { const m = $('#imeyl').value.trim(), r = await prati('vrazka', { imeyl: m }); if (r.t) await otvori(r.t); else prateno(m); });
+forma('#f-nova', async () => { await prati('aktivirai', { t, parola: $('#nova').value }); vlyazoh(); });
+forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
+$('#bez-parola').addEventListener('click', async () => { try { await prati('aktivirai', { t }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; } });
+$('#s-zabravena').addEventListener('click', () => poiskay(false));
+$('#s-nov').addEventListener('click', () => poiskay(true));
+for (const b of document.querySelectorAll('[data-nazad]')) b.addEventListener('click', vhod);
 
-const q = new URLSearchParams(location.search);
-if (q.has('greshka')) $('#obshta').textContent = 'Влизането не завърши. Опитайте пак или поискайте код по имейл.';
-if (q.has('potvardi')) {
-  chakamKod(q.get('potvardi'));
-  $('#obyasnenie').textContent = `Потвърдете, че ${q.get('potvardi')} е Ваш. Изпратихме код на този имейл. Следващия път няма да е нужен.`;
-}
-history.replaceState(null, '', location.pathname);
+const q = new URLSearchParams(location.search), otPismo = () => /^#t=([0-9a-f]{64})$/.exec(location.hash)?.[1];
+const zheton = otPismo();
+const sNachalo = q.get('greshka') || q.get('potvardi');
+history.replaceState(null, '', location.pathname); // връзката не остава в историята на браузъра
+addEventListener('hashchange', () => { const x = otPismo(); if (x) { history.replaceState(null, '', location.pathname); otvori(x).catch((g) => { $('#obshta').textContent = g.message; }); } });
 
 const { primer, hora, otvoren, vlizane = {} } = await cheti('rezhim').catch(() => ({ primer: false }));
 for (const d of ['google', 'microsoft']) $(`#d-${d}`).hidden = !vlizane[d];
 $('#ili').hidden = !vlizane.google && !vlizane.microsoft;
-if (otvoren === false) {
-  $('h1').textContent = 'Входът още не е отворен';
-  $('#obyasnenie').textContent = 'Подготвяме платформата. Влизането ще започне скоро.';
-  $('#nachini').hidden = true;
-}
 if (primer) {
-  $('#primer').hidden = false;
   $('#hora').innerHTML = parche(hora.map((x) => h`<button type="button" class="chovek" data-m="${x.imeyl}"><b>${x.ime.split(' ').slice(0, 2).join(' ')}</b><span>${x.roli.join(', ')}</span></button>`));
-  $('#hora').addEventListener('click', (e) => {
+  $('#hora').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]');
-    if (b) poiskay(b.dataset.m).catch((g) => { $('#obshta').textContent = g.message; });
+    if (!b) return;
+    try { await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; }
   });
 }
+if (otvoren === false) { ekran('prateno', 'Входът още не е отворен', 'Подготвяме платформата. Влизането ще започне скоро.'); $('[data-ekran=prateno] .link').hidden = true; }
+else if (zheton) await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+else if (q.has('potvardi')) ekran('prateno', 'Потвърдете имейла си', `Изпратихме връзка на ${sNachalo}. Отворете я в този браузър и следващия път ще влизате направо.`);
+else { vhod(); if (sNachalo) $('#obshta').textContent = 'Влизането не завърши. Опитайте пак или влезте с имейл.'; }

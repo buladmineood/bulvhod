@@ -1,0 +1,42 @@
+/* Таблата и графиките. --g1 и --g2 са проверена двойка за всеки от двата режима. */
+:root { --g1: #2f5f9e; --g2: #b5862a; --g-fon: #dbe5f2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --g1: #5b8fd6; --g2: #b98a35; --g-fon: #2b3a56; } }
+:root[data-theme=dark] { --g1: #5b8fd6; --g2: #b98a35; --g-fon: #2b3a56; }
+.tablo { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; margin-top: 20px; align-items: start; }
+.tablo > * { grid-column: span 6; margin: 0 !important; height: 100%; }
+.tablo > .k4 { grid-column: span 4; } .tablo > .k5 { grid-column: span 5; } .tablo > .k7 { grid-column: span 7; } .tablo > .k8 { grid-column: span 8; } .tablo > .k12 { grid-column: span 12; }
+@media (max-width: 1000px) { .tablo > :is(*, .k4, .k5, .k7, .k8) { grid-column: 1 / -1; } }
+.tablo .vhod { max-height: 560px; overflow-y: auto; }
+.tablo .obekt { cursor: default; min-height: 62px; display: block; }
+.tablo .etazh { grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); }
+.gr-gore { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin-bottom: 8px; }
+.gr-gore h2 { margin: 0; }
+.legenda { list-style: none; display: flex; gap: 18px; margin: 0; padding: 0; font-size: 14px; color: var(--ink-muted); }
+.legenda li::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; background: var(--g1); }
+.legenda .b::before { background: var(--g2); }
+.grafika { display: block; width: 100%; height: auto; }
+.grafika text { font: 400 13px var(--font-sans); fill: var(--ink-muted); }
+.grafika .os { stroke: var(--line); }
+.grafika .a { fill: var(--g1); } .grafika .b { fill: var(--g2); }
+.grafika .hvat { fill: transparent; }
+.grafika .mesets:hover .hvat { fill: var(--surface-300); opacity: .6; }
+.chisla { margin-top: 10px; font-size: 14px; }
+.chisla summary { cursor: pointer; color: var(--ink-muted); }
+.lenti { margin: 8px 0 0; display: grid; gap: 12px; }
+.lenti div { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 15px; line-height: 20px; }
+.lenti dd { margin: 0; }
+.lenti i { display: block; height: 14px; min-width: 2px; background: var(--g1); border-radius: 0 4px 4px 0; }
+.napredak { height: 10px; border-radius: 5px; background: var(--g-fon); margin: 10px 0 8px; overflow: hidden; }
+.napredak i { display: block; height: 100%; background: var(--g1); border-radius: 5px; }
+.fondove-dva { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 36px; }
+.fondove-dva p { margin: 0; }
+.fondove-dva .chislo { font-size: 30px; line-height: 36px; font-weight: 650; letter-spacing: -.02em; }
+.balon { position: fixed; z-index: 20; pointer-events: none; display: grid; gap: 2px; background: #10294c; color: #fff; padding: 9px 12px; border-radius: 8px; font-size: 14px; line-height: 19px; }
+.balon[hidden] { display: none; }
+/* редове: дата, какво, сума, състояние */
+.redove { display: grid; margin: 0; padding: 0; list-style: none; }
+.redove li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto minmax(118px, auto); gap: 4px 14px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.redove li:first-child { border-top: 0; }
+.redove.prosti li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.redove .znak { justify-self: start; }
+@media (max-width: 600px) { .redove:not(.prosti) li { grid-template-columns: 58px minmax(0, 1fr) auto; } .redove:not(.prosti) .znak { grid-column: 2 / -1; } .lenti div { grid-template-columns: minmax(0, 1fr) auto; } .lenti dd:first-of-type { grid-column: 1 / -1; grid-row: 2; } }

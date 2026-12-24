@@ -1,4 +1,4 @@
-// Влизането в публикуваната версия: без пример, с код по имейл.
+// Влизането в публикуваната версия: без пример, с връзка по имейл.
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { obekt } from '../../src/obekti.js';
@@ -18,33 +18,33 @@ async function zayavka(pat, telo, sreda) {
 }
 const poznat = (imeyl) => obekt(exports, 'Registar', 'registar').obnovi(`vhod-${imeyl}`, [imeyl]);
 
-test('кодът отива само в писмото и с него се влиза', async () => {
+const zhetonOt = (p) => /#t=([0-9a-f]{64})/.exec(p.message.body.content)[1];
+
+test('връзката отива само в писмото и с нея се влиза', async () => {
   await poznat('a@example.com');
   expect((await zayavka('rezhim', null)).x).toEqual({ primer: false, otvoren: true, vlizane: { google: true, microsoft: true } });
-  expect((await zayavka('kod', { imeyl: ' A@example.com' })).x).toEqual({ ok: true });
-  expect(g.pisma).toMatchObject([{ message: { toRecipients: [{ emailAddress: { address: 'a@example.com' } }] }, saveToSentItems: false }]);
-  const { subject, body } = g.pisma[0].message, kod = /\d{3} \d{3}/.exec(subject)[0];
-  expect(body.content).toContain(kod);
-  const r = await zayavka('vlez', { imeyl: 'a@example.com', kod });
+  expect((await zayavka('vrazka', { imeyl: ' A@example.com' })).x).toEqual({ ok: true });
+  expect(g.pisma).toMatchObject([{ message: { subject: 'Активирайте профила си в БулВход', toRecipients: [{ emailAddress: { address: 'a@example.com' } }] }, saveToSentItems: false }]);
+  expect(g.pisma[0].message.body.content).toMatch(/24 часа<\/b>, до \d\d\.\d\d\.\d{4} г\., \d\d:\d\d ч\./);
+  const r = await zayavka('aktivirai', { t: zhetonOt(g.pisma[0]) });
   expect(r.status).toBe(200);
   expect(r.biskvitka).toContain('Secure');
+  // Отговорът е еднакъв за познат и непознат имейл; разликата е само в писмото.
+  expect((await zayavka('vrazka', { imeyl: 'a@example.com' })).x).toEqual({ ok: true });
+  expect(g.pisma[1].message.subject).toBe('Връзка за вход в БулВход');
+  expect(g.pisma[1].message.body.content).toContain('един час');
 });
 
-test('код получава и имейл без вход, за да може да регистрира или да поиска достъп', async () => {
-  expect((await zayavka('kod', { imeyl: 'nikoy@example.com' })).x).toEqual({ ok: true });
-  expect(g.pisma).toHaveLength(1);
-});
-
-test('неизпратено писмо се записва без имейла и кода', async () => {
+test('неизпратено писмо се записва без имейла и връзката', async () => {
   await poznat('b@example.com');
   const dnevnik = vi.spyOn(console, 'error').mockImplementation(() => {});
   g.otkazhiPisma = true;
-  expect((await zayavka('kod', { imeyl: 'b@example.com' })).x).toEqual({ ok: true });
+  expect((await zayavka('vrazka', { imeyl: 'b@example.com' })).x).toEqual({ ok: true });
   expect(dnevnik.mock.calls.flat().join(' ')).toBe('Писмото не е изпратено: Microsoft Graph 403 ErrorAccessDenied (POST /users/no-reply@bulvhod.eu/sendMail)');
 });
 
-test('докато входът е затворен, код не се издава', async () => {
+test('докато входът е затворен, връзка не се издава', async () => {
   await poznat('v@example.com');
-  expect((await zayavka('kod', { imeyl: 'v@example.com' }, { OTVOREN: '' })).status).toBe(503);
+  expect((await zayavka('vrazka', { imeyl: 'v@example.com' }, { OTVOREN: '' })).status).toBe(503);
   expect(g.pisma).toEqual([]);
 });

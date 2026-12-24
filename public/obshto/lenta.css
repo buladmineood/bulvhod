@@ -13,3 +13,20 @@
 .kopche.vtori:hover { background: var(--surface-300); }
 #nav:empty { display: none; }
 [hidden] { display: none !important; }
+/* тъмносинята карта с шарката */
+.marka-karta { background: #10294c; color: #fff; border-radius: var(--radius-lg); position: relative; overflow: hidden; padding: 26px 28px; display: grid; align-content: space-between; gap: 22px; min-height: 260px; }
+.marka-karta::before { content: ''; position: absolute; inset: 0 0 0 calc(100% - 100px); background: url(../brand/sharka-tiha.svg) 0 0 / 465px auto no-repeat; }
+.marka-karta > * { position: relative; max-width: calc(100% - 92px); }
+.marka-karta p { margin: 0; color: #c4d0e4; }
+.marka-karta .chislo { color: #fff; font-size: clamp(34px, 4vw, 44px); line-height: 1.15; font-weight: 650; letter-spacing: -.02em; }
+.marka-karta button { background: #fff; color: #10294c; border-color: #fff; justify-self: start; }
+.marka-karta button:hover { background: #dce5f4; }
+.marka-karta :focus-visible { outline-color: #e3b04b; }
+.marka-karta .marka-red { margin-bottom: 12px; }
+.marka-karta.zaglavna { min-height: 132px; align-content: center; gap: 10px; }
+.marka-karta.zaglavna h1 { margin: 0; }
+.marka-karta.zaglavna h1 + p { color: #dce5f4; }
+@media (min-width: 900px) { .marka-karta.zaglavna::before { left: calc(100% - 230px); background-size: 620px auto; } .marka-karta.zaglavna > * { max-width: calc(100% - 260px); } }
+dialog a { color: var(--ink); text-underline-offset: 3px; }
+#list { scroll-margin-top: 72px; }
+.zaglavna + p { margin-top: 20px; }

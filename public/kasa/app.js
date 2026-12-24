@@ -6,6 +6,8 @@ import { sastoyanie, saldo, dalzhi, avans, predlozhi, posledenPriklyuchen, posle
 import { otchet, kasovaKniga, csv } from './src/otcheti.js';
 import { Html, parche, h, $, znak, opts } from './src/html.js';
 import { zapaziFayl as zapazi, svaliList as svaliKato } from './src/svali.js';
+import { glava as glavaNa, otchetList } from './src/listove.js';
+import { napredak } from '../obshto/grafiki.js';
 import { cheti, prati, zapishi as naSarvara, lenta, kamVlizane, neTragna, chakat } from '../obshto/api.js';
 
 // ---- състояние на екрана
@@ -76,9 +78,10 @@ function obektPanel() {
 
 function taksi() {
   const vsichki = periodi();
-  const sl = sledvasht(vsichki.at(-1) ?? periodNa(dnes()));
-  const izb = v.period ?? vsichki.at(-1);
-  const proekt = izb === sl;
+  // Нова етажна собственост започва от този или от следващия месец. Ако падежът вече е минал, е предложен следващият.
+  const tozi = periodNa(dnes()), proekti = vsichki.length ? [sledvasht(vsichki.at(-1))] : [tozi, sledvasht(tozi)];
+  const izb = [...vsichki, ...proekti].includes(v.period) ? v.period : vsichki.at(-1) ?? proekti[Number(dnes().slice(8)) > s.nastroyki.padezhDen ? 1 : 0];
+  const proekt = proekti.includes(izb), sl = proekt ? izb : proekti[0];
   let redove, greshka = '';
   try {
     redove = proekt ? smetniTaksi(s.obekti, s.nastroyki, sl) : s.obekti.map((o) => {
@@ -87,18 +90,20 @@ function taksi() {
     });
   } catch (e) { redove = []; greshka = e.message; }
   const n = s.nastroyki;
+  let minimum = ''; // в началото на годината новата заплата може още да не е въведена
+  try { minimum = format(minimumRemont(n.zaplati, tozi)); } catch { /* казано е при проекта */ }
   const p = sbor(redove, (r) => r.poddrazhka), r = sbor(redove, (x) => x.remont);
   return h`<h1>Такси за ${pokazhiPeriod(izb)}</h1>
-  <p>${proekt ? 'Това е проект. Още нищо не е начислено.' : 'Начислени. Падежът е на ' + n.padezhDen + '-о число.'} Поддържане ${format(p)}, ремонт ${format(r)}, общо ${format(p + r)}.</p>
-  ${greshka && h`<p class="greshka">${greshka}</p>`}
-  <div class="butoni nepechat"><label for="t-period">Месец<select id="t-period" data-c="period">${opts([...vsichki.map((x) => [x, pokazhiPeriod(x)]), [sl, `${pokazhiPeriod(sl)} (проект)`]], izb)}</select></label></div>
-  ${proekt && (moga('nachislyavane') ? h`<div class="vnimanie"><span>Проверете сумите. След начисляване те стават дължими.</span><button type="button" data-a="nachisli" data-id="${sl}">Начислете за ${pokazhiPeriod(sl)}</button></div>` : samo('nachislyavane'))}
+  <p>${proekt ? 'Това е проект. Още нищо не е начислено.' : 'Начислени. Падежът е на ' + n.padezhDen + '-о число.'}${!greshka && ` Поддържане ${format(p)}, ремонт ${format(r)}, общо ${format(p + r)}.`}</p>
+  ${greshka && h`<div class="vnimanie"><span>${greshka} Полето е по-долу, в „Как се смята“. Без него таксите не могат да се сметнат.</span></div>`}
+  <div class="butoni nepechat"><label for="t-period">Месец<select id="t-period" data-c="period">${opts([...vsichki.map((x) => [x, pokazhiPeriod(x)]), ...proekti.map((x) => [x, `${pokazhiPeriod(x)} (проект)`])], izb)}</select></label></div>
+  ${proekt && !greshka && (moga('nachislyavane') ? h`<div class="vnimanie"><span>Проверете сумите. След начисляване те стават дължими.</span><button type="button" data-a="nachisli" data-id="${sl}">Начислете за ${pokazhiPeriod(sl)}</button></div>` : samo('nachislyavane'))}
   <div class="dve" style="grid-template-columns:minmax(0,1fr)"><section class="karta"><table class="karti"><thead><tr><th>Обект</th><th>Поддържане: как е сметнато</th><th class="n">Поддържане</th><th>Ремонт: как е сметнато</th><th class="n">Ремонт</th><th class="n">Общо</th></tr></thead><tbody>
   ${redove.map((x) => h`<tr><td>${obekt(x.obekt).ime}</td><td data-l="Брой"><span class="s">${x.zashtoPoddrazhka}</span></td><td class="n" data-l="Поддържане">${format(x.poddrazhka)}</td><td data-l="Дял"><span class="s">${x.zashtoRemont}</span></td><td class="n" data-l="Ремонт">${format(x.remont)}</td><td class="n" data-l="Общо"><b>${format(x.poddrazhka + x.remont)}</b></td></tr>`)}</tbody></table></section></div>
   <div class="dve"><section class="karta"><h2>Как се смята</h2>${nastroykiForma(n)}</section>
   <section class="karta"><h2>Кое е от закона и кое решава входът</h2>
     <h3>Законът</h3><p>Поддържането се дели поравно на човек, без значение от етажа. Деца под 6 години не плащат. Обект, който е необитаван или се ползва до 30 дни в годината, плаща като един човек. Животно, което се извежда, плаща като един човек за ток, вода, отопление, почистване и асансьор (чл. 51).</p>
-    <p>Вноската за ремонт е според идеалните части и не може да е под 1% от минималната заплата: ${format(minimumRemont(n.zaplati, periodNa(dnes())))} сега (чл. 50, ал. 2).</p>
+    <p>Вноската за ремонт е според идеалните части и не може да е под 1% от минималната заплата${minimum && `: ${minimum} сега`} (чл. 50, ал. 2).</p>
     <h3>Решава общото събрание</h3><p>Бюджетът, сумата за ремонт, друг начин на разпределяне и колко пъти повече плаща дейност с външни посетители: от 3 до 5.</p>
     <h3>Правила на БулВход</h3><p>Падежът. Минимумът за ремонт се прилага за всеки обект. Увеличението за дейност важи за хората с дейност, а не за цялото домакинство, и само при делене на човек. Остатъчните центове отиват при най-големия отрязан дял.</p></section></div>`;
 }
@@ -113,7 +118,7 @@ function nastroykiForma(n) {
     <label for="n-mn">Дейност с посетители<select id="n-mn" name="mnozhitel" ${dis}>${opts([['3', '3 пъти'], ['4', '4 пъти'], ['5', '5 пъти']], String(n.mnozhitel))}</select></label>
     <label for="n-pad">Падеж, ден<input id="n-pad" name="padezhDen" type="number" min="1" max="28" value="${n.padezhDen}" ${dis}></label></div>
     <div class="poleta">${n.zaplati.map((z, i) => h`<label for="n-z${i}">Минимална заплата ${z.ot.slice(0, 4)} г.<input id="n-z${i}" name="z${i}" inputmode="decimal" value="${format(z.suma).replace(/\s*€/, '')}" ${dis}></label>`)}<label for="n-zn">Минимална заплата ${Number(n.zaplati.at(-1).ot.slice(0, 4)) + 1} г. <small>(щом я приемат)</small><input id="n-zn" name="zn" inputmode="decimal" ${dis}></label></div>
-    ${!zakl && h`<label for="n-resh">Решение на общото събрание<input id="n-resh" name="reshenie" placeholder="Протокол 3 от 10.01.2027 г., т. 2"></label><p class="greshka" role="alert"></p><button>Запазете за следващите месеци</button>`}</form>`;
+    ${!zakl && h`<label for="n-resh">Решение на общото събрание<input id="n-resh" name="reshenie" placeholder="Протокол 3 от 10.01.2027 г., т. 2"><small>Не е нужно, ако въвеждате само минималната заплата.</small></label><p class="greshka" role="alert"></p><button>Запазете за следващите месеци</button>`}</form>`;
 }
 
 const ST = { chaka: ['chaka', 'Чака одобрение'], odobren: ['chaka', 'Одобрен, за плащане'], platen: ['ok', 'Платен'], otkazan: ['zle', 'Отказан'], storniran: ['zle', 'Сторниран'] };
@@ -139,10 +144,11 @@ function razhodi() {
 }
 
 function fondove() {
+  const tselForma = () => h`<h3>За какво се събира <small class="s">(по желание)</small></h3>${s.tsel && h`${napredak(saldo(s, { fond: 'remont' }) / s.tsel.suma)}<p class="s">${s.tsel.ime}: ${format(saldo(s, { fond: 'remont' }))} от ${format(s.tsel.suma)}</p>`}${moga('tsel') && h`<form data-f="tsel"><div class="poleta"><label for="ts-i">Цел<input id="ts-i" name="ime" maxlength="80" value="${s.tsel?.ime ?? ''}" placeholder="Смяна на входната врата" autocomplete="off"></label><label for="ts-s">Нужна сума<input id="ts-s" name="suma" inputmode="decimal" value="${s.tsel ? evro(s.tsel.suma) : ''}" placeholder="3000,00"></label></div><p class="s">Вижда се от всички във входа. Празни полета махат целта.</p><p class="greshka" role="alert"></p><div><button class="vtori">Запазете целта</button></div></form>`}`;
   const karta = (f) => {
     const drugade = Object.keys(MESTA).filter((m) => m !== SMETKA_NA[f]).map((m) => [m, saldo(s, { fond: f, myasto: m })]).filter(([, x]) => x > 0);
     return h`<section class="karta"><h2>${FONDOVE[f]}</h2><p class="suma">${format(saldo(s, { fond: f }))}</p><dl class="kade">${Object.keys(MESTA).map((m) => [m, saldo(s, { fond: f, myasto: m })]).filter(([m, x]) => x || m === SMETKA_NA[f]).map(([m, x]) => h`<div><dt>${MESTA[m]}</dt><dd>${format(x)}</dd></div>`)}</dl>
-    ${drugade.map(([m, x]) => h`<div class="vnimanie"><span>${format(x)} ${m === 'kasa' ? 'са още в касата' : 'са дошли по другата сметка'}.</span>${moga('prehvarlyane') && h`<button type="button" class="vtori" data-a="prehvarli" data-id="${f}|${m}">${m === 'kasa' ? 'Внесени в банката' : 'Прехвърлени'}</button>`}</div>`)}</section>`;
+    ${drugade.map(([m, x]) => h`<div class="vnimanie"><span>${format(x)} ${m === 'kasa' ? 'са още в касата' : 'са дошли по другата сметка'}.</span>${moga('prehvarlyane') && h`<button type="button" class="vtori" data-a="prehvarli" data-id="${f}|${m}">${m === 'kasa' ? 'Внесени в банката' : 'Прехвърлени'}</button>`}</div>`)}${f === 'remont' && (s.tsel || moga('tsel')) && tselForma()}</section>`;
   };
   const dv = kasovaKniga(dnevnik).filter((d) => d.vid !== 'nachalo').slice(-25).reverse();
   return h`<h1>Във фондовете има ${format(saldo(s))}</h1><p class="s">Парите за ремонт стоят в отделна сметка и се харчат с решение (чл. 50, ал. 3 и 5).</p>
@@ -184,7 +190,8 @@ function priklyuchvane() {
 
 // ---- документи
 const DOKUMENTI = { mesechen: 'Месечен отчет за входа', period: 'Отчет за период', obekt: 'Справка за обект', kniga: 'Касова книга', predavane: 'Предаване на касата' };
-const glava = (zaglavie, pod) => h`<header><img src="../brand/logos/bulvhod-logo-color.svg" alt="БулВход"><p>${s.es.ime}<br>${s.es.adres}${primer && new Html('<br>Примерни данни')}</p></header><h2>${zaglavie}</h2><p class="s">${pod}</p>`;
+const glava = (zaglavie, pod) => glavaNa(s.es, zaglavie, pod, primer);
+const listOtchet = (ot, d) => otchetList(s.es, otchet(dnevnik, ot, d), primer);
 
 function otcheti() {
   const mesetsi = []; for (let p = periodNa(dnevnik[0].data); p <= periodNa(dnes()); p = sledvasht(p)) mesetsi.push(p);
@@ -194,24 +201,9 @@ function otcheti() {
   const filtri = { mesechen: () => pole('o-mesets', 'Месец', m, v.mesets), period: () => h`${pole('o-otPeriod', 'От', m, v.otPeriod)}${pole('o-doPeriod', 'До', m, v.doPeriod)}`, obekt: () => pole('o-spravkaObekt', 'Обект', s.obekti.map((o) => [o.id, o.ime]), v.spravkaObekt) };
   const pub = s.otcheti.get(v.mesets);
   return h`<h1>Отчети</h1><div class="poleta nepechat" style="align-items:end;max-width:760px">${pole('o-dokument', 'Документ', Object.entries(DOKUMENTI), v.dokument)}${filtri[v.dokument]?.()}</div>
-  <div class="butoni nepechat" style="margin:16px 0"><button type="button" class="vtori" data-a="svali">Свалете за печат</button><button type="button" class="vtori" data-a="excel">Свалете за Excel</button></div>
+  <div class="butoni nepechat" style="margin:16px 0"><button type="button" class="vtori" data-a="svali">Свалете PDF</button><button type="button" class="vtori" data-a="excel">Свалете за Excel</button></div>
   ${v.dokument === 'mesechen' && h`<div class="nepechat">${pub ? h`<p>${znak('ok', `Публикуван на ${pokazhiData(pub.data)}`)} Месецът е заключен.</p>` : moga('otchet') ? h`<form data-f="otchet" class="karta" style="max-width:860px;margin-bottom:20px"><h2>Публикувайте отчета за ${pokazhiPeriod(v.mesets)}</h2><p class="s">Въведете салдата от банковите извлечения към ${pokazhiData(posledenDen(v.mesets))} Ако не съвпадат до цент, отчетът не се публикува.</p><div class="poleta"><label for="b-p">${MESTA.smetka_poddrazhka}<input id="b-p" name="p" inputmode="decimal" placeholder="0,00" required></label><label for="b-r">${MESTA.smetka_remont}<input id="b-r" name="r" inputmode="decimal" placeholder="0,00" required></label></div><p class="greshka" role="alert"></p><button>Публикувайте и заключете месеца</button></form>` : h`<p>${znak('chaka', 'Не е публикуван')} Публикува го домоуправителят.</p>`}</div>`}
   <article class="list" id="list">${({ mesechen: () => listOtchet(v.mesets, v.mesets), period: () => listOtchet(v.otPeriod, v.doPeriod < v.otPeriod ? v.otPeriod : v.doPeriod), obekt: listObekt, kniga: listKniga, predavane: listPredavane })[v.dokument]()}</article>`;
-}
-
-function listOtchet(ot, d) {
-  const o = otchet(dnevnik, ot, d);
-  const mesechen = ot === d;
-  const suma = (x) => (x ? format(x) : '–');
-  const F = Object.keys(FONDOVE);
-  return h`${glava(mesechen ? 'Ежемесечен отчет за приходите и разходите на етажната собственост' : 'Отчет за приходите и разходите на етажната собственост', mesechen ? `За ${pokazhiPeriod(ot)} По образеца по чл. 23, ал. 1, т. 3а ЗУЕС.` : `От ${pokazhiPeriod(ot)} до ${pokazhiPeriod(d)}`)}
-  <h3>Приходи</h3><table><tbody>${PRIHODI.map(([n, ime]) => h`<tr class="grupa"><td>${n}. ${ime}</td><td class="n">${suma(o.prihodi[n])}</td></tr>${{ I: 'poddrazhka', II: 'remont' }[n] && [['tekushti', mesechen ? 'за месеца' : 'за периода'], ['stari', 'стари задължения'], ['avans', 'предплатени'], ['storno', 'сторнирани']].filter(([k]) => o.vnoski[{ I: 'poddrazhka', II: 'remont' }[n]][k]).map(([k, t]) => h`<tr class="red"><td>${t}</td><td class="n">${format(o.vnoski[{ I: 'poddrazhka', II: 'remont' }[n]][k])}</td></tr>`)}`)}<tr class="obshto"><td>Общо приходи</td><td class="n">${format(o.obshtoPrihodi)}</td></tr></tbody></table>
-  <h3>Разходи</h3><table><tbody>${RAZHODI.map(([n, ime, r]) => h`<tr class="grupa"><td>${n}. ${ime}</td><td class="n">${suma(sbor(r, ([k]) => o.razhodi[k]))}</td></tr>${n !== 'V' && r.map(([k, t]) => h`<tr class="red"><td>${k.split('.')[1]}. ${t}</td><td class="n">${suma(o.razhodi[k])}</td></tr>`)}`)}<tr class="obshto"><td>Общо разходи</td><td class="n">${format(o.obshtoRazhodi)}</td></tr></tbody></table>
-  <h3>Наличност по фондове</h3><p class="s">Тази част не е в образеца. Добавена е от БулВход.</p>
-  <table><thead><tr><th></th>${F.map((f) => h`<th class="n">${FONDOVE[f]}</th>`)}</tr></thead><tbody>${[['В началото', 'nachalo'], ['Приходи', 'prihodi'], ['Разходи', 'razhodi'], ['В края', 'kray']].map(([t, k]) => h`<tr class="${k === 'kray' ? 'obshto' : ''}"><td>${t}</td>${F.map((f) => h`<td class="n">${format(k === 'razhodi' && o.fondove[f][k] ? -o.fondove[f][k] : o.fondove[f][k])}</td>`)}</tr>`)}
-  ${Object.entries(MESTA).map(([m, t]) => h`<tr class="red"><td>${t}</td>${F.map((f) => h`<td class="n">${suma(o.fondove[f].mesta[m])}</td>`)}</tr>`)}<tr><td>Неплатени вноски с минал падеж</td>${F.map((f) => h`<td class="n">${suma(o.fondove[f].nesabrano)}</td>`)}</tr></tbody></table>
-  <p class="s">${o.dalzhatObekti === 1 ? '1 обект има' : `${o.dalzhatObekti} обекта имат`} неплатени вноски. Отчетът за входа не посочва кои.${o.razlikaKasa ? ` При последното броене касата е с разлика ${format(o.razlikaKasa)}.` : ''}</p>
-  <div class="podpisi"><span>Съставител</span><span>Дата</span></div>`;
 }
 
 function dvizheniyaObekt(id) {
@@ -240,7 +232,7 @@ function listPredavane() {
   const chakat = [...s.razhodi.values()].filter((r) => ['chaka', 'odobren'].includes(r.st));
   return h`${glava('Протокол за предаване на касата', `Към ${pokazhiData(dnes())}`)}
   <table><thead><tr><th>Къде</th>${Object.values(FONDOVE).map((f) => h`<th class="n">${f}</th>`)}<th class="n">Общо</th></tr></thead><tbody>${Object.entries(MESTA).map(([m, t]) => h`<tr><td>${t}</td>${Object.keys(FONDOVE).map((f) => h`<td class="n">${format(saldo(s, { fond: f, myasto: m }))}</td>`)}<td class="n">${format(saldo(s, { myasto: m }))}</td></tr>`)}<tr class="obshto"><td>Общо</td>${Object.keys(FONDOVE).map((f) => h`<td class="n">${format(saldo(s, { fond: f }))}</td>`)}<td class="n">${format(saldo(s))}</td></tr></tbody></table>
-  <h3>Преди подписване</h3><p>Неприключени дни в касата: ${neprikl.length ? neprikl.map(pokazhiData).join(', ') : 'няма'}.</p><p>Последен номер на документ: ${s.nomer - 1}. Чакащи разходи: ${chakat.length ? `${chakat.length}, общо ${format(sbor(chakat, (r) => r.suma))}` : 'няма'}.</p><p>Неплатени вноски: ${format(sbor(s.nachisleniya, (x) => x.ostatak))}.</p>
+  <h3>Преди подписване</h3><p>Неприключени дни в касата: ${neprikl.length ? neprikl.map(pokazhiData).join(', ') : 'няма.'}</p><p>Последен номер на документ: ${s.nomer - 1}. Чакащи разходи: ${chakat.length ? `${chakat.length}, общо ${format(sbor(chakat, (r) => r.suma))}` : 'няма'}.</p><p>Неплатени вноски: ${format(sbor(s.nachisleniya, (x) => x.ostatak))}.</p>
   <div class="podpisi"><span>Предал касиер</span><span>Приел касиер</span><span>Домоуправител</span></div>`;
 }
 function listKvitantsiya(p) {
@@ -269,7 +261,7 @@ const zatvori = () => $('#prozorets').close();
 const pitay = (zaglavie, tyalo, buton, pri) => otvori(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`, pri);
 const prichina = h`<label for="d-pr">Причина<input id="d-pr" name="prichina" required></label>`;
 function pokazhiKvitantsiya(nomer) {
-  otvori(h`<article class="list" id="dz">${listKvitantsiya(s.plashtaniya.find((p) => p.nomer === nomer))}</article><div class="butoni"><button type="button" class="vtori" data-a="svaliKv" data-id="${nomer}">Свалете за печат</button><button type="button" data-a="zatvori">Готово</button></div>`);
+  otvori(h`<article class="list" id="dz">${listKvitantsiya(s.plashtaniya.find((p) => p.nomer === nomer))}</article><div class="butoni"><button type="button" class="vtori" data-a="svaliKv" data-id="${nomer}">Свалете PDF</button><button type="button" data-a="zatvori">Готово</button></div>`);
 }
 
 // ---- действия
@@ -298,12 +290,13 @@ const FORMI = {
   prihod: async (f) => { const z = await zapishi({ ...f, tip: 'prihod', suma: pari(f.suma), myasto: f.kak === 'kasa' ? 'kasa' : SMETKA_NA[f.fond] }); return `Записан е приход № ${z.nomer}.`; },
   priklyuchvane: async (f) => { const z = await zapishi({ tip: 'priklyuchvane', broeno: pari(f.broeno, true), obyasnenie: f.obyasnenie, data: f.data }); return `Касата е приключена до ${pokazhiData(z.data)}`; },
   otchet: async (f) => { await zapishi({ tip: 'otchet', period: v.mesets, izvlecheniya: { smetka_poddrazhka: pari(f.p, true), smetka_remont: pari(f.r, true) } }); return `Отчетът за ${pokazhiPeriod(v.mesets)} е публикуван.`; },
+  tsel: async (f) => { const prazna = !f.ime.trim() && !f.suma.trim(); await zapishi({ tip: 'tsel', ime: f.ime, suma: prazna ? 0 : pari(f.suma) }); return prazna ? 'Целта е махната.' : 'Целта е записана. Вижда се на таблото и от живущите.'; },
   nastroyki: async (f) => {
     const n = s.nastroyki;
     const zaplati = n.zaplati.map((z, i) => ({ ...z, suma: pari(f[`z${i}`]) }));
     if (f.zn) zaplati.push({ ot: `${Number(n.zaplati.at(-1).ot.slice(0, 4)) + 1}-01`, suma: pari(f.zn) });
    await zapishi({ tip: 'nastroyki', reshenie: f.reshenie, nastroyki: { nachin: f.nachin, mnozhitel: Number(f.mnozhitel), padezhDen: Number(f.padezhDen), remont: pari(f.remont), byudzhet: n.byudzhet.map((r, i) => ({ ...r, suma: pari(f[`b${i}`], true) })), zaplati } });
-    v.period = sledvasht(periodi().at(-1));
+    v.period = periodi().length ? sledvasht(periodi().at(-1)) : null;
     return 'Запазено. Вече начислените месеци не се променят.';
   },
 };

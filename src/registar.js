@@ -1,20 +1,15 @@
-// Профилите: еднократни кодове, пароли, Google и Microsoft, сесии и кой имейл към кои входове води.
-// Пазят се само отпечатъци на кодовете, паролите и сесиите. Правата във входа не са тук: всеки вход ги проверява сам.
+// Профилите: връзки по имейл, пароли, Google и Microsoft, сесии и кой имейл към кои входове води.
+// Пазят се само отпечатъци на връзките, паролите и сесиите. Правата във входа не са тук: всеки вход ги проверява сам.
 import { DurableObject } from 'cloudflare:workers';
 
-const MIN = 60_000, CHAS = 60 * MIN;
+const MIN = 60_000, CHAS = 60 * MIN, DEN = 24 * CHAS;
 export const SESIYA_MS = 12 * CHAS;
-const KOD_MS = 10 * MIN, OPITI = 5, KODOVE_NA_CHAS = 5, KODOVE_OT_MREZHA = 30, OPITI_PAROLA = 10, OPITI_OT_MREZHA = 60;
-const SKORO_MS = 15 * MIN; // докога след влизане с код може да се сложи нова парола
+const VALIDNOST = { aktivirane: DEN, vlizane: CHAS }; // колко важи връзката за нов и за съществуващ профил
+const OAUTH_MS = 10 * MIN, VRAZKI_NA_CHAS = 5, VRAZKI_OT_MREZHA = 30, OPITI_PAROLA = 10, OPITI_OT_MREZHA = 60;
+const SKORO_MS = 15 * MIN; // докога след влизане с връзка може да се сложи нова парола
 
 const hash = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 export const slucheen = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
-function shestTsifri() {
-  const granitsa = 4_294_000_000; // без изместване към по-малките числа
-  let x;
-  do { [x] = crypto.getRandomValues(new Uint32Array(1)); } while (x >= granitsa);
-  return String(x % 1_000_000).padStart(6, '0');
-}
 
 export class Registar extends DurableObject {
   constructor(ctx, env) {
@@ -23,7 +18,7 @@ export class Registar extends DurableObject {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS dostap (imeyl TEXT, vhod TEXT, PRIMARY KEY (imeyl, vhod));
       CREATE TABLE IF NOT EXISTS saytove (vhod TEXT PRIMARY KEY, sayt TEXT NOT NULL UNIQUE);
-      CREATE TABLE IF NOT EXISTS kodove (imeyl TEXT PRIMARY KEY, hash TEXT, do INTEGER, opiti INTEGER, prozorets INTEGER, broy INTEGER);
+      CREATE TABLE IF NOT EXISTS vrazki (hash TEXT PRIMARY KEY, imeyl TEXT NOT NULL, vid TEXT NOT NULL, do INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS profili (imeyl TEXT PRIMARY KEY, ime TEXT NOT NULL DEFAULT '', parola TEXT);
       CREATE TABLE IF NOT EXISTS vlizaniya (hash TEXT PRIMARY KEY, imeyl TEXT NOT NULL, nachin TEXT NOT NULL, ot INTEGER NOT NULL, do INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS identichnosti (klyuch TEXT PRIMARY KEY, imeyl TEXT NOT NULL);
@@ -31,6 +26,7 @@ export class Registar extends DurableObject {
       CREATE TABLE IF NOT EXISTS granitsi (klyuch TEXT PRIMARY KEY, broy INTEGER NOT NULL, do INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS operatori (imeyl TEXT PRIMARY KEY);
       DROP TABLE IF EXISTS sesii;
+      DROP TABLE IF EXISTS kodove;
     `);
   }
 
@@ -56,29 +52,35 @@ export class Registar extends DurableObject {
     return broy <= nay;
   }
 
-  // ---- код по имейл
-  /** Кодът за изпращане или null, ако са поискани твърде много. Непознат имейл също получава код: така се прави профил. */
-  async novKod(imeyl, { ip = null, bezGranitsa = false } = {}) {
-    const kod = shestTsifri(), h = await hash(`${imeyl}|${kod}`), sega = Date.now();
-    if (ip && !this.dopuska(`kod|${ip}`, KODOVE_OT_MREZHA, CHAS)) return null;
-    const [r] = this.sql.exec('SELECT prozorets, broy FROM kodove WHERE imeyl = ?', imeyl).toArray();
-    const sashtiya = r && sega - r.prozorets < CHAS;
-    if (sashtiya && r.broy >= KODOVE_NA_CHAS && !bezGranitsa) return null;
-    this.sql.exec('INSERT OR REPLACE INTO kodove VALUES (?, ?, ?, 0, ?, ?)', imeyl, h, sega + KOD_MS, sashtiya ? r.prozorets : sega, sashtiya ? r.broy + 1 : 1);
-    return kod;
+  // ---- връзка по имейл: активира нов профил или пуска в стария, важи веднъж
+  /** { t, vid, do } за писмото или null, ако са поискани твърде много. Самият жетон не се пази. */
+  async novaVrazka(imeyl, { ip = null, bezGranitsa = false } = {}) {
+    const t = slucheen(), h = await hash(t), sega = Date.now();
+    if (ip && !this.dopuska(`vrazka|${ip}`, VRAZKI_OT_MREZHA, CHAS)) return null;
+    if (!bezGranitsa && !this.dopuska(`vrazka|${imeyl}`, VRAZKI_NA_CHAS, CHAS)) return null;
+    const vid = this.imaProfil(imeyl) ? 'vlizane' : 'aktivirane', kray = sega + VALIDNOST[vid];
+    this.sql.exec('DELETE FROM vrazki WHERE do < ?', sega - 7 * DEN); // изтеклите остават седмица, за да може човекът да поиска нова с едно натискане
+    this.sql.exec('INSERT INTO vrazki VALUES (?, ?, ?, ?)', h, imeyl, vid, kray);
+    return { t, vid, do: kray };
   }
-  /** Нова сесия или null. Всеки опит се брои преди сравнението. */
-  async vlez(imeyl, kod) {
-    const h = await hash(`${imeyl}|${kod}`), sega = Date.now();
-    this.sql.exec('UPDATE kodove SET opiti = opiti + 1 WHERE imeyl = ?', imeyl);
-    const [r] = this.sql.exec('SELECT hash, do, opiti FROM kodove WHERE imeyl = ?', imeyl).toArray();
-    if (!r?.hash || r.do < sega || r.opiti > OPITI || r.hash !== h) return null;
-    this.sql.exec('UPDATE kodove SET hash = NULL WHERE imeyl = ?', imeyl); // кодът важи веднъж
-    return this.sesiya(imeyl, 'kod');
+  imaProfil(imeyl) { return this.sql.exec('SELECT 1 FROM profili WHERE imeyl = ?', imeyl).toArray().length > 0; }
+  /** Само поглежда: програмите, които проверяват връзките в пощата, не я изразходват. */
+  async vizhVrazka(t) {
+    const h = await hash(t), [r] = this.sql.exec('SELECT v.imeyl, v.vid, v.do, p.parola FROM vrazki v LEFT JOIN profili p ON p.imeyl = v.imeyl WHERE v.hash = ?', h).toArray();
+    return r ? { imeyl: r.imeyl, vid: r.vid, do: r.do, vazhi: r.do > Date.now(), imaParola: Boolean(r.parola) } : null;
+  }
+  /** Изразходва връзката и отваря сесия. С нова парола другите сесии спират. null, ако вече не важи. */
+  async otvoriVrazka(t, otpechatak = null) {
+    const h = await hash(t), [r] = this.sql.exec('DELETE FROM vrazki WHERE hash = ? AND do > ? RETURNING imeyl', h, Date.now()).toArray();
+    if (!r) return null;
+    this.sql.exec('DELETE FROM vrazki WHERE imeyl = ?', r.imeyl); // и по-старите писма спират да важат
+    const token = await this.sesiya(r.imeyl, 'vrazka');
+    if (otpechatak) await this.smeniParola(r.imeyl, otpechatak, token);
+    return { token, imeyl: r.imeyl };
   }
 
   // ---- парола
-  /** Записаният отпечатък за сравнение. `spryan`: твърде много опити, остава влизането с код. */
+  /** Записаният отпечатък за сравнение. `spryan`: твърде много опити, остава влизането с връзка по имейл. */
   zaParola(imeyl, ip) {
     if ((ip && !this.dopuska(`parola|${ip}`, OPITI_OT_MREZHA, 15 * MIN)) || !this.dopuska(`parola|${imeyl}`, OPITI_PAROLA, 15 * MIN)) return { spryan: true };
     return { parola: this.sql.exec('SELECT parola FROM profili WHERE imeyl = ?', imeyl).toArray()[0]?.parola ?? null };
@@ -95,10 +97,10 @@ export class Registar extends DurableObject {
 
   // ---- Google и Microsoft
   /** Кратък запис за едно влизане отвън. Взима се веднъж. */
-  async zapomni(danni) {
+  async zapomni(danni, ms = OAUTH_MS) {
     const t = slucheen(), h = await hash(t), sega = Date.now();
     this.sql.exec('DELETE FROM chakashti WHERE do < ?', sega);
-    this.sql.exec('INSERT INTO chakashti VALUES (?, ?, ?)', h, JSON.stringify(danni), sega + KOD_MS);
+    this.sql.exec('INSERT INTO chakashti VALUES (?, ?, ?)', h, JSON.stringify(danni), sega + ms);
     return t;
   }
   async vzemi(t) {
