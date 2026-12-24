@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Вход | БулВход</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/brand/logos/bulvhod-app-icon.svg">
+<link rel="stylesheet" href="/brand/tokens.css">
+<link rel="stylesheet" href="/obshto/sayt.css">
+</head>
+<body class="vlizane">
+<header><div class="in"><a href="/"><img src="/brand/logos/bulvhod-logo-on-dark.svg" alt="БулВход, начална страница" width="150"></a></div></header>
+<main>
+  <h1>Влезте с имейл</h1>
+  <p class="s" id="obyasnenie">Използвайте имейла, който сте дали на домоуправителя. Изпращаме код за еднократно влизане, без парола.</p>
+  <form id="f-imeyl"><label>Имейл<input id="imeyl" type="email" autocomplete="email" required></label><p class="greshka" role="alert"></p><button class="buton">Изпратете ми код</button></form>
+  <form id="f-kod" hidden><label>Код от 6 цифри<input id="kod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label><p class="greshka" role="alert"></p><button class="buton">Влезте</button><button type="button" class="link" id="nazad">Друг имейл</button></form>
+  <section class="primer" id="primer" hidden><h2 style="font-size:20px">Разгледайте примерния вход</h2><p class="s">Хората и сумите са измислени. Изберете като кого да влезете.</p><div id="hora"></div></section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+#koy { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; line-height: 20px; }
+#koy a { color: #fff; font-weight: 600; text-underline-offset: 3px; }
+#koy label { display: flex; align-items: center; gap: 8px; }
+#koy button { font-size: 14px; background: transparent; border-color: #6f86ad; color: #fff; padding: 6px 14px; }
+#koy button:hover { background: #25406b; }
+.gore :focus-visible { outline-color: #e3b04b; }
+.dolu[hidden] { display: none; }
+#chakat { margin: 0; max-width: none; }
+#chakat:not(:empty) { padding: 12px max(3vw, 16px); background: var(--accent-soft); color: var(--ink); font-size: 15px; }

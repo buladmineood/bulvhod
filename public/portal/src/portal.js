@@ -1,0 +1,130 @@
+// Промените и изгледите на портала. Екраните не четат състоянието направо: минават през
+// функциите тук, които връщат само каквото се полага на човека.
+import { Greshka, iska, tekst, imeyl } from './greshka.js';
+import { chlenstva, deystva, moga, ROLI } from './prava.js';
+import { ORGANI, posledenIzbor, noviyatIzbor, novaStapka, dlazhnost, imeOrgan, mandat, vpisvane } from './organi.js';
+import { proveri, sastoyanieNa, broy } from './deklaratsii.js';
+import { idSgrada, idObekt } from './kais.js';
+import { validnaData } from '../../kasa/src/dati.js';
+export { Greshka };
+
+const DEYSTVIE = {
+  izbor: 'organi.zapishi', kontakt: 'organi.zapishi', obshtina: 'organi.zapishi',
+  sgrada: 'obekti.promeni', obekt: 'obekti.promeni', dostap: 'obekti.promeni', kraydostap: 'obekti.promeni',
+  deklaratsiya: 'deklaratsiya.podai', vpishi: 'deklaratsiya.vpishi', varni: 'deklaratsiya.vpishi',
+};
+const smeni = (spisak, id, promeni) => spisak.map((x) => (x.id === id ? { ...x, ...promeni } : x));
+
+/** Прави една промяна и връща новото състояние. Старото не се пипа. */
+export function napravi(s, k, { koy, dnes, vnoska = 0 }) {
+  iska(DEYSTVIE[k.tip], 'Непознато действие.');
+  iska(moga(s, koy, DEYSTVIE[k.tip], { obekt: k.tip === 'deklaratsiya' ? k.obekt : null, dnes }), 'Нямате право на това действие.');
+  // Дневникът казва кой какво е направил, без лични данни.
+  const n = { ...s, dnevnik: [...s.dnevnik, { data: dnes, koy, tip: k.tip, obekt: k.obekt ?? null }] };
+  const obekt = () => { const o = s.obekti.find((x) => x.id === k.obekt); iska(o, 'Изберете обект.'); return o; };
+
+  switch (k.tip) {
+    case 'izbor': return { ...n, izbori: [...s.izbori, noviyatIzbor(s, k, dnes)] };
+    case 'kontakt': {
+      const i = posledenIzbor(s, k.organ);
+      const ch = i?.chlenove[k.chlen];
+      iska(ch, 'Няма такъв член.');
+      const nov = { ...ch, telefon: tekst(k.telefon, 'Въведете телефон.'), imeyl: imeyl(k.imeyl, k.organ === 'upravlenie'), pokazhiImeyl: k.organ === 'upravlenie' || Boolean(k.pokazhiImeyl) };
+      return { ...n, izbori: smeni(s.izbori, i.id, { chlenove: i.chlenove.map((x) => (x === ch ? nov : x)) }) };
+    }
+    case 'obshtina': return { ...n, obshtina: [...s.obshtina, novaStapka(s, k, dnes, vnoska)] };
+    case 'sgrada': {
+      const id = idSgrada(k.identifikator);
+      iska(s.obekti.every((o) => !o.identifikator || o.identifikator.startsWith(`${id}.`)), 'Има обекти с идентификатор от друга сграда. Поправете първо тях.');
+      return { ...n, es: { ...s.es, identifikator: id } };
+    }
+    case 'obekt': {
+      const o = obekt();
+      const id = k.identifikator ? idObekt(k.identifikator, s.es.identifikator) : '';
+      iska(!id || !s.obekti.some((x) => x.id !== o.id && x.identifikator === id), 'Друг обект вече има този идентификатор.');
+      const plosht = Number(String(k.plosht ?? '').replace(',', '.'));
+      iska(plosht > 0, 'Въведете площта в квадратни метри.');
+      return { ...n, obekti: smeni(s.obekti, o.id, { identifikator: id, plosht, prednaznachenie: tekst(k.prednaznachenie, 'Въведете предназначението.'), iztochnik: String(k.iztochnik ?? '').trim() }) };
+    }
+    case 'dostap': {
+      obekt();
+      iska(['sobstvenik', 'polzvatel'].includes(k.rolya), 'Изберете собственик или ползвател.');
+      iska(validnaData(k.ot), 'Въведете от коя дата.');
+      const m = imeyl(k.imeyl, true);
+      let p = s.hora.find((x) => x.imeyl === m);
+      const hora = p ? s.hora : [...s.hora, (p = { id: `u${s.hora.length + 1}`, ime: tekst(k.ime, 'Въведете името.'), imeyl: m })];
+      iska(!s.vrazki.some((x) => x.potrebitel === p.id && x.obekt === k.obekt && (x.do == null || x.do >= k.ot)), 'Този човек вече има достъп до обекта.');
+      return { ...n, hora, vrazki: [...s.vrazki, { id: `v${s.vrazki.length + 1}`, potrebitel: p.id, rolya: k.rolya, obekt: k.obekt, ot: k.ot, do: null }] };
+    }
+    case 'kraydostap': {
+      const x = s.vrazki.find((y) => y.id === k.vrazka);
+      iska(x && x.do == null, 'Този достъп вече е спрян.');
+      iska(validnaData(k.do) && k.do >= x.ot, 'Въведете последния ден на достъпа.');
+      return { ...n, vrazki: smeni(s.vrazki, x.id, { do: k.do }) };
+    }
+    case 'deklaratsiya': {
+      const vrazka = s.vrazki.find((x) => x.potrebitel === koy && x.obekt === k.obekt && deystva(x, dnes));
+      iska(!s.deklaratsii.some((d) => d.vrazka === vrazka.id && d.st === 'podadena'), 'Вече сте подали декларация, която чака вписване.');
+      const nomer = Math.max(0, ...s.deklaratsii.map((d) => d.id)) + 1;
+      return { ...n, deklaratsii: [...s.deklaratsii, { id: nomer, vrazka: vrazka.id, obekt: k.obekt, podal: koy, data: dnes, st: 'podadena', danni: proveri(k.danni, vrazka.rolya) }] };
+    }
+    case 'vpishi': case 'varni': {
+      const d = s.deklaratsii.find((x) => x.id === k.id);
+      iska(d?.st === 'podadena', 'Тази декларация вече не чака.');
+      const promeni = k.tip === 'vpishi'
+        ? { st: 'vpisana', vpisanaNa: dnes, vpisal: koy }
+        : { st: 'varnata', prichina: tekst(k.prichina, 'Напишете какво да се поправи.') };
+      return { ...n, deklaratsii: smeni(s.deklaratsii, d.id, promeni) };
+    }
+  }
+}
+
+// ---- какво вижда собственикът или ползвателят
+const chovek = (s, id) => s.hora.find((x) => x.id === id);
+const negovi = (s, vrazka) => s.deklaratsii.filter((d) => d.vrazka === vrazka.id);
+
+/** Само неговите обекти и само неговите декларации за тях. */
+export function moiteObekti(s, koy, dnes) {
+  return s.vrazki.filter((x) => x.potrebitel === koy && deystva(x, dnes)).map((x) => {
+    const deklaratsii = negovi(s, x);
+    return { ...s.obekti.find((o) => o.id === x.obekt), rolya: x.rolya, ot: x.ot, deklaratsii, deklaratsiya: sastoyanieNa(x, deklaratsii, dnes) };
+  });
+}
+
+/** Кой управлява входа: имена, длъжност и контакти. Имейл на контрол и касиер само ако са се съгласили. */
+export function upravlenieto(s, koy, dnes, vnoska) {
+  iska(moga(s, koy, 'organi.vizh', { dnes }), 'Нямате достъп до този вход.');
+  const v = vpisvane(s, vnoska);
+  return {
+    organi: Object.keys(ORGANI).map((o) => posledenIzbor(s, o)).filter(Boolean).map((i) => ({
+      organ: imeOrgan(i), registar: i.registar, ot: i.ot, do: i.do, mandat: mandat(i, dnes).st,
+      chlenove: i.chlenove.map((ch) => ({ ime: ch.ime, dlazhnost: dlazhnost(i, ch), telefon: ch.telefon, imeyl: ch.pokazhiImeyl ? ch.imeyl : '' })),
+    })),
+    vpisano: v.st === 'vpisano', kod: v.st === 'vpisano' ? s.obshtina.at(-1).nomer : '',
+  };
+}
+
+// ---- какво вижда управлението
+/** Книгата с декларациите: управителен съвет и контрол (чл. 7, ал. 4). */
+export function knigata(s, koy, dnes) {
+  iska(moga(s, koy, 'kniga.vizh', { dnes }), 'Книгата е достъпна за управителния съвет и контрола (чл. 7, ал. 4 ЗУЕС).');
+  return s.vrazki.filter((x) => deystva(x, dnes)).map((x) => {
+    const deklaratsii = negovi(s, x);
+    return { vrazka: x, chovek: chovek(s, x.potrebitel), obekt: s.obekti.find((o) => o.id === x.obekt), deklaratsii, ...sastoyanieNa(x, deklaratsii, dnes) };
+  });
+}
+
+/**
+ * Хората в обекта след вписване на декларация `id`: последната вписана на всеки с достъп.
+ * Ако собственик и ползвател са вписали едни и същи хора, домоуправителят поправя броя.
+ */
+export function horaV(s, obekt, id, dnes) {
+  const vsichko = { lica: 0, deca: 0, zhivotni: 0 };
+  for (const x of s.vrazki.filter((y) => y.obekt === obekt && deystva(y, dnes))) {
+    const d = negovi(s, x).filter((y) => y.st === 'vpisana' || y.id === id).at(-1);
+    if (d) for (const [k, n] of Object.entries(broy(d.danni, dnes))) vsichko[k] += n;
+  }
+  return vsichko;
+}
+
+export const roliNa = (s, koy, dnes) => [...new Set(chlenstva(s, koy).filter((x) => deystva(x, dnes)).map((x) => ROLI[x.rolya]))];
