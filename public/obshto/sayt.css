@@ -67,3 +67,10 @@ input { display: block; width: 100%; min-height: 50px; margin-top: 6px; padding:
 .ili::before, .ili::after { content: ''; border-top: 1px solid var(--line-strong); }
 .buton.vtori { background: transparent; color: var(--ink); }
 .vlizane .buton.vtori:hover { background: var(--surface-300); }
+/* страници с текст */
+.tekst { padding: clamp(32px, 5vw, 64px) 0; max-width: 760px; }
+.tekst h1 { font-size: clamp(32px, 4.4vw, 46px); }
+.tekst h2 { font-size: 24px; margin: 36px 0 10px; }
+.tekst ul { margin: 0 0 14px; padding-left: 22px; max-width: 62ch; }
+.tekst li { margin-bottom: 8px; }
+.tekst a { color: var(--ink); }

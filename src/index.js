@@ -4,6 +4,7 @@ import { Vhod } from './vhod.js';
 import { Platforma } from './platforma.js';
 import { Parolnik } from './parola.js';
 import * as pisma from './pisma.js';
+import { obekt } from './obekti.js';
 import * as oauth from './oauth.js';
 export { Registar, Vhod, Platforma, Parolnik };
 
@@ -33,9 +34,9 @@ async function tyalo(req) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), ip = req.headers.get('CF-Connecting-IP');
-    const registar = ctx.exports.Registar.getByName('registar'), platforma = ctx.exports.Platforma.getByName('platforma');
-    const vhod = (id) => ctx.exports.Vhod.getByName(id);
-    const parolnik = () => ctx.exports.Parolnik.getByName(`p${crypto.getRandomValues(new Uint8Array(1))[0] % 8}`);
+    const registar = obekt(ctx.exports, 'Registar', 'registar'), platforma = obekt(ctx.exports, 'Platforma', 'platforma');
+    const vhod = (id) => obekt(ctx.exports, 'Vhod', id);
+    const parolnik = () => obekt(ctx.exports, 'Parolnik', `p${crypto.getRandomValues(new Uint8Array(1))[0] % 8}`);
     const put = url.pathname.replace(/^\/api\//, '').split('/');
     const pishe = req.method === 'POST';
     if (!pishe && req.method !== 'GET') return otkaz(405, 'Непозволен метод.');
@@ -220,7 +221,7 @@ export default {
     }
   },
 
-  async scheduled(_, env, ctx) { await ctx.exports.Platforma.getByName('platforma').dnevno(); },
+  async scheduled(_, env, ctx) { await obekt(ctx.exports, 'Platforma', 'platforma').dnevno(); },
 };
 
 /** Заявките за един вход. `koy` е имейлът на влезлия или { operator }. */

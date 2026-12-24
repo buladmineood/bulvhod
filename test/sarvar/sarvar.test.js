@@ -1,6 +1,7 @@
 // Какво пуска и какво спира сървърът. Работи в истинската среда на Workers, с примерния вход.
 import { exports } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { obekt } from '../../src/obekti.js';
 
 const URL_ = 'https://bulvhod.test';
 const MARIA = 'maria@example.com', IVAN = 'ivan@example.com', ELENA = 'elena@example.com', PETAR = 'petar@example.com', ANNA = 'anna@example.com', GEORGI = 'georgi@example.com';
@@ -44,7 +45,7 @@ test('кодът важи веднъж, а новият имейл влиза б
 });
 
 test('кодовете за истински имейл са най-много пет на час', async () => {
-  const r = exports.Registar.getByName('granitsa');
+  const r = obekt(exports, 'Registar', 'granitsa');
   await r.obnovi('vhod', ['a@example.com']);
   const k = [];
   for (let i = 0; i < 6; i++) k.push(await r.novKod('a@example.com'));
