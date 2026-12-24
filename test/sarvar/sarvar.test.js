@@ -32,12 +32,15 @@ test('без сесия няма данни', async () => {
   expect((await api('az', { sesiya: 'a'.repeat(64) })).status).toBe(401);
 });
 
-test('кодът важи веднъж, а непознат имейл не се издава', async () => {
+test('кодът важи веднъж, а новият имейл влиза без нито един вход', async () => {
   const { x } = await api('kod', { telo: { imeyl: ANNA } });
   expect((await api('vlez', { telo: { imeyl: ANNA, kod: x.kod } })).status).toBe(200);
   expect((await api('vlez', { telo: { imeyl: ANNA, kod: x.kod } })).status).toBe(401);
   const n = await api('kod', { telo: { imeyl: 'nyakoy@example.com' } });
-  expect([n.status, n.x]).toEqual([200, { ok: true }]);
+  const { biskvitka } = await api('vlez', { telo: { imeyl: 'nyakoy@example.com', kod: n.x.kod } });
+  const sesiya = /sesiya=(\w+)/.exec(biskvitka)[1];
+  expect((await api('az', { sesiya })).x).toMatchObject({ vhodove: [], operator: false });
+  expect((await api('v/primer/portal', { sesiya })).status).toBe(403);
 });
 
 test('кодовете за истински имейл са най-много пет на час', async () => {

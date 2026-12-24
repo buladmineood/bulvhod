@@ -6,7 +6,7 @@ import { sastoyanie, saldo, dalzhi, avans, predlozhi, posledenPriklyuchen, posle
 import { otchet, kasovaKniga, csv } from './src/otcheti.js';
 import { Html, parche, h, $, znak, opts } from './src/html.js';
 import { zapaziFayl as zapazi, svaliList as svaliKato } from './src/svali.js';
-import { cheti, prati, zapishi as naSarvara, lenta, neTragna, chakat } from '../obshto/api.js';
+import { cheti, prati, zapishi as naSarvara, lenta, kamVlizane, neTragna, chakat } from '../obshto/api.js';
 
 // ---- състояние на екрана
 let dnevnik, s, pat, primer = false; // идват от сървъра, преди първото рисуване
@@ -338,7 +338,7 @@ document.addEventListener('submit', async (e) => {
   gr.textContent = '';
   b.disabled = true; // едно натискане, един запис
   try { const x = await FORMI[el.dataset.f](Object.fromEntries(new FormData(el)), el); risuvay(); kazhi(x); }
-  catch (g) { if (g.status === 401) return location.assign('/vhod/'); gr.textContent = g.message; gr.scrollIntoView({ block: 'nearest' }); if (g instanceof TypeError) console.error(g); }
+  catch (g) { if (g.status === 401) return kamVlizane(); gr.textContent = g.message; gr.scrollIntoView({ block: 'nearest' }); if (g instanceof TypeError) console.error(g); }
   finally { b.disabled = false; }
 });
 document.addEventListener('input', (e) => {

@@ -7,3 +7,9 @@
 .dolu[hidden] { display: none; }
 #chakat { margin: 0; max-width: none; }
 #chakat:not(:empty) { padding: 12px max(3vw, 16px); background: var(--accent-soft); color: var(--ink); font-size: 15px; }
+.kopche { display: inline-block; font: 600 16px/24px var(--font-sans); padding: 9px 18px; border-radius: var(--radius-md); border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); text-decoration: none; }
+.kopche:hover { background: var(--primary-hover); }
+.kopche.vtori { background: transparent; color: var(--ink); }
+.kopche.vtori:hover { background: var(--surface-300); }
+#nav:empty { display: none; }
+[hidden] { display: none !important; }

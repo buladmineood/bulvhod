@@ -22,6 +22,8 @@ export const PRAVA = {
  * управителният съвет работи до избора на нов (чл. 21, ал. 2 ЗУЕС).
  */
 export function chlenstva(s, potrebitel) {
+  // Оператор на БУЛАДМИН. Такъв номер дава само сървърът; номерата на хората във входа започват с „u“.
+  if (potrebitel?.startsWith('op:')) return [{ potrebitel, rolya: 'domoupravitel', obekt: null, ot: '0000-01-01', do: null }];
   const spisak = s.vrazki.filter((x) => x.potrebitel === potrebitel);
   for (const organ of ['upravlenie', 'kontrol', 'kasier']) {
     const izbor = posledenIzbor(s, organ);

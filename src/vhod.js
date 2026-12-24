@@ -6,8 +6,9 @@ import { dnesVSofia } from '../public/kasa/src/dati.js';
 import { primer as primerKasa } from '../public/kasa/src/primer.js';
 import { napravi, roliNa, Greshka } from '../public/portal/src/portal.js';
 import { primer as primerPortal } from '../public/portal/src/primer.js';
+import { posledenIzbor } from '../public/portal/src/organi.js';
 import { imaDostap, izgledPortal, rolyaVKasata } from './izgled.js';
-import { svarzhiIzbranite, zapochni } from './start.js';
+import { svarzhiIzbranite, otDanni } from './start.js';
 import { Lokalen } from './sklad/lokalen.js';
 import { SharePoint } from './sklad/sharepoint.js';
 import { GreshkaGraph } from './sklad/graph.js';
@@ -16,11 +17,6 @@ const NYAMA = { status: 403, greshka: 'Нямате достъп до този �
 const NE_OTGOVARYA = { status: 503, greshka: 'Данните на входа временно не са достъпни. Опитайте след минута.' };
 const KOMANDI_PORTAL = ['izbor', 'kontakt', 'obshtina', 'sgrada', 'obekt', 'dostap', 'kraydostap', 'deklaratsiya', 'vpishi', 'varni'];
 const NAY_RYADKO = 60 * 60_000;
-
-/** Грешките във файла стигат до администратора с точния им текст. */
-function otFayla(danni) {
-  try { return zapochni(danni, dnesVSofia()); } catch (g) { throw g instanceof Greshka || g instanceof GreshkaKasa ? g : new Greshka(`Проверете файла: ${g.message}`); }
-}
 
 export class Vhod extends DurableObject {
   #red = Promise.resolve();
@@ -49,8 +45,10 @@ export class Vhod extends DurableObject {
     console.error('Отказана заявка', g?.stack); // без съдържанието ѝ: в нея може да има лични данни
     return { status: 400, greshka: 'Данните са непълни. Презаредете страницата и опитайте пак.' };
   }
-  #chovek(s, imeyl, dnes) {
-    const p = s?.hora.find((x) => x.imeyl === imeyl);
+  /** `koy` е имейлът на влезлия или { operator } за човек от БУЛАДМИН, проверен от Worker-а. */
+  #chovek(s, koy, dnes) {
+    if (koy?.operator) return s ? { id: `op:${koy.operator}`, ime: `БУЛАДМИН, ${koy.operator}` } : null;
+    const p = s?.hora.find((x) => x.imeyl === koy);
     return p && imaDostap(s, p.id, dnes) ? p : null;
   }
   async #cheti(imeyl, f) {
@@ -65,7 +63,7 @@ export class Vhod extends DurableObject {
   #vednazh(imeyl, klyuch, pravi) {
     return this.#podred(async () => {
       try {
-        const k = `${imeyl}|${klyuch}`;
+        const k = `${imeyl?.operator ? `op:${imeyl.operator}` : imeyl}|${klyuch}`;
         const pred = await this.sklad.zaredi();
         const [r] = this.sql.exec('SELECT rezultat FROM klyuchove WHERE klyuch = ?', k).toArray();
         if (r) return JSON.parse(r.rezultat);
@@ -96,6 +94,22 @@ export class Vhod extends DurableObject {
     return this.#cheti(imeyl, ({ portal: s }, p, dnes) => ({ ime: p.ime, vhod: s.es.ime, roli: roliNa(s, p.id, dnes), kasa: rolyaVKasata(s, p.id, dnes) }));
   }
   async imeyli() { return (await this.sklad.zaredi())?.portal.hora.map((x) => x.imeyl) ?? []; }
+
+  /** Имейлите на тези, които управляват сега: за заявките и абонамента. */
+  async upraviteli() {
+    try {
+      const s = (await this.sklad.zaredi())?.portal, i = s && posledenIzbor(s, 'upravlenie');
+      return i ? i.chlenove.filter((c) => c.imeyl && (i.vid !== 'savet' || c.predsedatel)).map((c) => c.imeyl) : [];
+    } catch (g) { this.#otkaz(g); return []; }
+  }
+  /** Данните за нова покана по номера на достъпа. */
+  async pokana(imeyl, vrazka) {
+    return this.#cheti(imeyl, ({ portal: s }, p, dnes) => {
+      if (rolyaVKasata(s, p.id, dnes) !== 'domoupravitel') return NYAMA;
+      const x = s.vrazki.find((y) => y.id === vrazka && (y.do == null || y.do >= dnes)), c = x && s.hora.find((y) => y.id === x.potrebitel);
+      return c ? { imeyl: c.imeyl, ime: c.ime, es: s.es.ime, adres: s.es.adres, obekt: s.obekti.find((o) => o.id === x.obekt).ime, rolya: x.rolya } : { status: 404, greshka: 'Няма такъв достъп.' };
+    });
+  }
 
   async portal(imeyl) {
     return this.#cheti(imeyl, (x, p, dnes) => ({ ...izgledPortal(x.portal, p.id, dnes, sastoyanie(x.kasa)), chakat: this.sklad.chakat() }));
@@ -142,20 +156,42 @@ export class Vhod extends DurableObject {
     return this.#cheti(imeyl, ({ kasa }) => ({ zapis: kasa[r.n - 1], novi: kasa.slice(ot), chakat: this.sklad.chakat() }));
   }
 
+  /** Какво вижда платформата за входа, когато е започнат от скрипта. */
+  async zaPlatformata() {
+    const { portal: s } = await this.sklad.zaredi(), c = posledenIzbor(s, 'upravlenie').chlenove;
+    const glaven = c.find((x) => x.predsedatel) ?? c[0];
+    return { ime: s.es.ime, adres: s.es.adres, identifikator: s.es.identifikator, obekti: s.obekti.length, upravitel: glaven.ime, podal: glaven.imeyl };
+  }
+
   // ---- начало на вход
+  /** Входът от регистрация започва тук и се прехвърля в SharePoint, щом има сайт за него. */
+  zapochni(danni) {
+    return this.#podred(async () => {
+      try {
+        if (await this.sklad.zaredi()) throw new Greshka('Този вход вече е започнат.');
+        this.#zapazi(null, otDanni(danni, dnesVSofia()));
+        return { ok: true };
+      } catch (g) { return this.#otkaz(g); }
+    });
+  }
   /** Свързва сайта. Ако в него вече има вход, той се отваря; иначе започва от данните. */
-  svarzhi(sayt, danni) {
+  svarzhi(sayt, danni, { samoPrazen = false } = {}) {
     return this.#podred(async () => {
       try {
         if (this.sayt && this.sayt !== sayt) throw new Greshka('Този вход вече е свързан с друг сайт.');
         const sklad = new SharePoint(this.ctx.storage, this.env, sayt);
         const ima = await sklad.zaredi();
-        const sled = ima ? null : danni === 'primer' ? { portal: primerPortal(), kasa: primerKasa() } : otFayla(danni);
-        if (!this.sayt) this.sklad.iztriy();
-        this.sql.exec("INSERT OR REPLACE INTO nastroyki VALUES ('sayt', ?)", sayt);
+        if (ima && samoPrazen && this.sayt !== sayt) throw new Greshka('В този сайт вече има друг вход.');
+        const tuk = this.sayt ? null : await this.sklad.zaredi();
+        const sled = ima ? null : tuk && danni !== 'primer' ? tuk : danni === 'primer' ? { portal: primerPortal(), kasa: primerKasa() } : otDanni(danni, dnesVSofia());
+        this.ctx.storage.transactionSync(() => {
+          if (!this.sayt) this.sklad.iztriy();
+          this.sql.exec("INSERT OR REPLACE INTO nastroyki VALUES ('sayt', ?)", sayt);
+          if (sled) sklad.zapishi(null, sled);
+        });
         this.sayt = sayt;
         this.sklad = sklad;
-        if (sled) { this.#zapazi(null, sled); await this.#prati(); }
+        if (sled) { sklad.prieto(sled); await this.#prati(); }
         return { ok: true, nov: Boolean(sled), chakat: sklad.chakat() };
       } catch (g) {
         const r = this.#otkaz(g);

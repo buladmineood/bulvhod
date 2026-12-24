@@ -25,26 +25,32 @@ export async function zapishi(pat, komanda, oshte = {}) {
   return r;
 }
 
-const PAMET = 'bulvhod-vhod';
-/** Влезлият човек, избраният вход и лентата горе. Без сесия води към входа. */
+const PAMET = 'bulvhod-vhod', KAM = 'bulvhod-kam';
+/** Къде да се върне човекът след влизане. Пази се само в този раздел. */
+export function kamVlizane() { sessionStorage.setItem(KAM, location.pathname + location.search + location.hash); location.replace('/vhod/'); return new Promise(() => {}); }
+export function sledVlizane() { const x = sessionStorage.getItem(KAM); sessionStorage.removeItem(KAM); return x?.startsWith('/') && !x.startsWith('//') ? x : null; }
+/** Влезлият човек или страницата за вход. */
+export async function koySam(pat = 'az') { try { return await cheti(pat); } catch (g) { if (g.status === 401) return kamVlizane(); throw g; } }
+export function izhod(b) { b.addEventListener('click', async () => { await prati('izlez').catch(() => {}); sessionStorage.clear(); location.assign('/vhod/'); }); }
+
+/** Влезлият човек, избраният вход и лентата горе. С ?op=… операторът работи в чужд вход. */
 export async function lenta(ekran) {
-  let az;
-  try { az = await cheti('az'); } catch (g) {
-    if (g.status !== 401) throw g;
-    location.replace('/vhod/');
-    return new Promise(() => {});
-  }
-  const v = az.vhodove.find((x) => x.id === sessionStorage.getItem(PAMET)) ?? az.vhodove[0];
-  if (!v) throw new Error('Имейлът Ви вече не е свързан с вход. Обърнете се към домоуправителя.');
-  sessionStorage.setItem(PAMET, v.id);
-  $('#koy').innerHTML = parche(h`<span><b>${v.ime}</b><br>${v.roli.join(', ')}</span>
+  const q = new URLSearchParams(location.search), op = /^[a-z0-9-]{2,40}$/.exec(q.get('op') ?? '')?.[0];
+  const az = await koySam(op ? `op/v/${op}/az` : 'az');
+  const v = az.vhodove.find((x) => x.id === (q.get('v') ?? sessionStorage.getItem(PAMET))) ?? az.vhodove[0];
+  if (!v) { location.replace('/profil/'); return new Promise(() => {}); }
+  if (!op) sessionStorage.setItem(PAMET, v.id);
+  const kam = (put) => `/${put}/?${op ? 'op' : 'v'}=${v.id}`;
+  const vrazki = [['portal', 'Портал', true], ['kasa', 'Каса', v.kasa], ['abonament', 'Абонамент', v.kasa === 'domoupravitel']].filter(([k, , vidima]) => vidima && k !== ekran);
+  $('#koy').innerHTML = parche(h`<span><b>${op ? 'БУЛАДМИН' : v.ime}</b><br>${op ? 'Работите като домоуправител' : v.roli.join(', ')}</span>
     ${az.vhodove.length > 1 && h`<label>Вход <select id="izbor-vhod">${az.vhodove.map((x) => h`<option value="${x.id}" ${x === v ? 'selected' : ''}>${x.vhod}</option>`)}</select></label>`}
-    ${v.kasa && (ekran === 'kasa' ? h`<a href="/portal/">Портал</a>` : h`<a href="/kasa/">Каса</a>`)}
+    ${vrazki.map(([k, t]) => h`<a href="${kam(k)}">${t}</a>`)}
+    <a href="${op ? '/operator/' : '/profil/'}">${op ? 'Към панела' : 'Профил'}</a>
     <button type="button" id="izlez">Излезте</button>`);
-  $('#izlez').addEventListener('click', async () => { await prati('izlez').catch(() => {}); location.assign('/vhod/'); });
-  $('#izbor-vhod')?.addEventListener('change', (e) => { sessionStorage.setItem(PAMET, e.target.value); location.reload(); });
-  if (az.primer) $('.dolu').hidden = false;
-  return { pat: `v/${v.id}`, primer: az.primer };
+  izhod($('#izlez'));
+  $('#izbor-vhod')?.addEventListener('change', (e) => location.assign(`/portal/?v=${e.target.value}`));
+  if (az.primer && v.id === 'primer' && $('.dolu')) $('.dolu').hidden = false;
+  return { pat: op ? `op/v/${op}` : `v/${v.id}`, primer: az.primer, v, op };
 }
 /** Записите са приети, но още не са в SharePoint. */
 export function chakat(n) {

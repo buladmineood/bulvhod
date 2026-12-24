@@ -7,10 +7,10 @@ const chakay = (ms) => new Promise((r) => setTimeout(r, ms));
 const b64url = (x) => btoa(typeof x === 'string' ? x : String.fromCharCode(...new Uint8Array(x))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /** Приложението се представя с подпис от своя сертификат. Организацията не допуска приложения с парола. */
-async function podpis({ SP_KLIENT, SP_KLYUCH, SP_SERTIFIKAT }, kade) {
+export async function podpis({ klient, klyuch: lichen, sertifikat }, kade) {
   const pss = { name: 'RSA-PSS', hash: 'SHA-256' }, sega = Math.floor(Date.now() / 1000);
-  const klyuch = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(SP_KLYUCH), (c) => c.charCodeAt(0)), pss, false, ['sign']);
-  const t = [{ alg: 'PS256', typ: 'JWT', 'x5t#S256': SP_SERTIFIKAT }, { aud: kade, iss: SP_KLIENT, sub: SP_KLIENT, jti: crypto.randomUUID(), nbf: sega - 60, exp: sega + 300 }].map((x) => b64url(JSON.stringify(x))).join('.');
+  const klyuch = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(lichen), (c) => c.charCodeAt(0)), pss, false, ['sign']);
+  const t = [{ alg: 'PS256', typ: 'JWT', 'x5t#S256': sertifikat }, { aud: kade, iss: klient, sub: klient, jti: crypto.randomUUID(), nbf: sega - 60, exp: sega + 300 }].map((x) => b64url(JSON.stringify(x))).join('.');
   return `${t}.${b64url(await crypto.subtle.sign({ ...pss, saltLength: 32 }, klyuch, new TextEncoder().encode(t)))}`;
 }
 
@@ -30,7 +30,7 @@ export class Graph {
     const kade = `https://login.microsoftonline.com/${SP_TENANT}/oauth2/v2.0/token`;
     const r = await fetch(kade, {
       method: 'POST',
-      body: new URLSearchParams({ client_id: SP_KLIENT, client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: await podpis(this.env, kade), scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
+      body: new URLSearchParams({ client_id: SP_KLIENT, client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: await podpis({ klient: SP_KLIENT, klyuch: SP_KLYUCH, sertifikat: SP_SERTIFIKAT }, kade), scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
     });
     const x = await r.json().catch(() => ({}));
     if (!r.ok) throw new GreshkaGraph(r.status, x.error ?? '', 'вход');
@@ -52,7 +52,8 @@ export class Graph {
         await chakay(opit * 300);
         continue;
       }
-      if (r.ok) return r.status === 204 || r.status === 202 ? null : r.json(); // без съдържание
+      if (r.status === 202) return r.headers.get('Location'); // приета работа и къде се следи тя
+      if (r.ok) return r.status === 204 ? null : r.json();
       if (r.status === 401) this.#token = null;
       const pak = Number(r.headers.get('Retry-After')) * 1000 || opit * 500;
       const x = await r.json().catch(() => null);

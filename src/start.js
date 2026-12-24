@@ -5,6 +5,8 @@ import { iska, imeyl } from '../public/portal/src/greshka.js';
 import { idealni } from '../public/portal/src/deklaratsii.js';
 import { idObekt, idSgrada } from '../public/portal/src/kais.js';
 import { noviyatIzbor } from '../public/portal/src/organi.js';
+import { Greshka } from '../public/portal/src/greshka.js';
+import { Greshka as GreshkaKasa } from '../public/kasa/src/dnevnik.js';
 
 const pari = (x, kakvo) => { const c = procheti(x); iska(c !== null, `${kakvo}: въведете сума като „24,00“.`); return c; };
 
@@ -21,6 +23,11 @@ export function svarzhiIzbranite(hora, chlenove) {
     }),
     hora: novi,
   };
+}
+
+/** Като `zapochni`, но всяка грешка в данните е с текст за човека, който ги е въвел. */
+export function otDanni(danni, dnes) {
+  try { return zapochni(danni, dnes); } catch (g) { throw g instanceof Greshka || g instanceof GreshkaKasa ? g : new Greshka(g instanceof TypeError ? 'Данните са непълни. Проверете всички полета.' : g.message); }
 }
 
 export function zapochni(d, dnes) {

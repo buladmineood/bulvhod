@@ -1,0 +1,19 @@
+/* Само разликите спрямо kasa/app.css */
+.gore label { flex-wrap: wrap; }
+.gore select { max-width: 100%; }
+#nav:empty { display: none; }
+.planove { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.plan { background: var(--surface-200); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: clamp(14px, 2vw, 24px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.plan:last-child { border-radius: 4px 64px 64px 4px; padding-right: clamp(30px, 5vw, 64px); }
+.plan.izbran { border: 2px solid var(--primary); }
+.plan p { margin: 0; }
+.plan .suma { font-size: clamp(26px, 4vw, 42px); }
+.plan .dolen { margin-top: auto; }
+.danni { display: grid; gap: 8px; margin: 0 0 16px; }
+.danni div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; border-top: 1px solid var(--line); padding-top: 8px; }
+.danni dt { color: var(--ink-muted); }
+.danni dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.shir { margin-top: 20px; }
+main a, .vnimanie a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+td .butoni button.link { min-height: 32px; }
+@media (max-width: 600px) { .planove { grid-template-columns: minmax(0, 1fr); } main table.karti, .karti tbody { display: block; } .karti td .znak, .istoriya .n, .istoriya .znak { white-space: normal; } .karti td .butoni { justify-content: flex-end; } }
