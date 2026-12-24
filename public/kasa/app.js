@@ -76,9 +76,10 @@ function obektPanel() {
 
 function taksi() {
   const vsichki = periodi();
-  const sl = sledvasht(vsichki.at(-1) ?? periodNa(dnes()));
-  const izb = v.period ?? vsichki.at(-1);
-  const proekt = izb === sl;
+  // Нова етажна собственост започва от този или от следващия месец. Ако падежът вече е минал, е предложен следващият.
+  const tozi = periodNa(dnes()), proekti = vsichki.length ? [sledvasht(vsichki.at(-1))] : [tozi, sledvasht(tozi)];
+  const izb = [...vsichki, ...proekti].includes(v.period) ? v.period : vsichki.at(-1) ?? proekti[Number(dnes().slice(8)) > s.nastroyki.padezhDen ? 1 : 0];
+  const proekt = proekti.includes(izb), sl = proekt ? izb : proekti[0];
   let redove, greshka = '';
   try {
     redove = proekt ? smetniTaksi(s.obekti, s.nastroyki, sl) : s.obekti.map((o) => {
@@ -87,18 +88,20 @@ function taksi() {
     });
   } catch (e) { redove = []; greshka = e.message; }
   const n = s.nastroyki;
+  let minimum = ''; // в началото на годината новата заплата може още да не е въведена
+  try { minimum = format(minimumRemont(n.zaplati, tozi)); } catch { /* казано е при проекта */ }
   const p = sbor(redove, (r) => r.poddrazhka), r = sbor(redove, (x) => x.remont);
   return h`<h1>Такси за ${pokazhiPeriod(izb)}</h1>
-  <p>${proekt ? 'Това е проект. Още нищо не е начислено.' : 'Начислени. Падежът е на ' + n.padezhDen + '-о число.'} Поддържане ${format(p)}, ремонт ${format(r)}, общо ${format(p + r)}.</p>
-  ${greshka && h`<p class="greshka">${greshka}</p>`}
-  <div class="butoni nepechat"><label for="t-period">Месец<select id="t-period" data-c="period">${opts([...vsichki.map((x) => [x, pokazhiPeriod(x)]), [sl, `${pokazhiPeriod(sl)} (проект)`]], izb)}</select></label></div>
-  ${proekt && (moga('nachislyavane') ? h`<div class="vnimanie"><span>Проверете сумите. След начисляване те стават дължими.</span><button type="button" data-a="nachisli" data-id="${sl}">Начислете за ${pokazhiPeriod(sl)}</button></div>` : samo('nachislyavane'))}
+  <p>${proekt ? 'Това е проект. Още нищо не е начислено.' : 'Начислени. Падежът е на ' + n.padezhDen + '-о число.'}${!greshka && ` Поддържане ${format(p)}, ремонт ${format(r)}, общо ${format(p + r)}.`}</p>
+  ${greshka && h`<div class="vnimanie"><span>${greshka} Полето е по-долу, в „Как се смята“. Без него таксите не могат да се сметнат.</span></div>`}
+  <div class="butoni nepechat"><label for="t-period">Месец<select id="t-period" data-c="period">${opts([...vsichki.map((x) => [x, pokazhiPeriod(x)]), ...proekti.map((x) => [x, `${pokazhiPeriod(x)} (проект)`])], izb)}</select></label></div>
+  ${proekt && !greshka && (moga('nachislyavane') ? h`<div class="vnimanie"><span>Проверете сумите. След начисляване те стават дължими.</span><button type="button" data-a="nachisli" data-id="${sl}">Начислете за ${pokazhiPeriod(sl)}</button></div>` : samo('nachislyavane'))}
   <div class="dve" style="grid-template-columns:minmax(0,1fr)"><section class="karta"><table class="karti"><thead><tr><th>Обект</th><th>Поддържане: как е сметнато</th><th class="n">Поддържане</th><th>Ремонт: как е сметнато</th><th class="n">Ремонт</th><th class="n">Общо</th></tr></thead><tbody>
   ${redove.map((x) => h`<tr><td>${obekt(x.obekt).ime}</td><td data-l="Брой"><span class="s">${x.zashtoPoddrazhka}</span></td><td class="n" data-l="Поддържане">${format(x.poddrazhka)}</td><td data-l="Дял"><span class="s">${x.zashtoRemont}</span></td><td class="n" data-l="Ремонт">${format(x.remont)}</td><td class="n" data-l="Общо"><b>${format(x.poddrazhka + x.remont)}</b></td></tr>`)}</tbody></table></section></div>
   <div class="dve"><section class="karta"><h2>Как се смята</h2>${nastroykiForma(n)}</section>
   <section class="karta"><h2>Кое е от закона и кое решава входът</h2>
     <h3>Законът</h3><p>Поддържането се дели поравно на човек, без значение от етажа. Деца под 6 години не плащат. Обект, който е необитаван или се ползва до 30 дни в годината, плаща като един човек. Животно, което се извежда, плаща като един човек за ток, вода, отопление, почистване и асансьор (чл. 51).</p>
-    <p>Вноската за ремонт е според идеалните части и не може да е под 1% от минималната заплата: ${format(minimumRemont(n.zaplati, periodNa(dnes())))} сега (чл. 50, ал. 2).</p>
+    <p>Вноската за ремонт е според идеалните части и не може да е под 1% от минималната заплата${minimum && `: ${minimum} сега`} (чл. 50, ал. 2).</p>
     <h3>Решава общото събрание</h3><p>Бюджетът, сумата за ремонт, друг начин на разпределяне и колко пъти повече плаща дейност с външни посетители: от 3 до 5.</p>
     <h3>Правила на БулВход</h3><p>Падежът. Минимумът за ремонт се прилага за всеки обект. Увеличението за дейност важи за хората с дейност, а не за цялото домакинство, и само при делене на човек. Остатъчните центове отиват при най-големия отрязан дял.</p></section></div>`;
 }
@@ -113,7 +116,7 @@ function nastroykiForma(n) {
     <label for="n-mn">Дейност с посетители<select id="n-mn" name="mnozhitel" ${dis}>${opts([['3', '3 пъти'], ['4', '4 пъти'], ['5', '5 пъти']], String(n.mnozhitel))}</select></label>
     <label for="n-pad">Падеж, ден<input id="n-pad" name="padezhDen" type="number" min="1" max="28" value="${n.padezhDen}" ${dis}></label></div>
     <div class="poleta">${n.zaplati.map((z, i) => h`<label for="n-z${i}">Минимална заплата ${z.ot.slice(0, 4)} г.<input id="n-z${i}" name="z${i}" inputmode="decimal" value="${format(z.suma).replace(/\s*€/, '')}" ${dis}></label>`)}<label for="n-zn">Минимална заплата ${Number(n.zaplati.at(-1).ot.slice(0, 4)) + 1} г. <small>(щом я приемат)</small><input id="n-zn" name="zn" inputmode="decimal" ${dis}></label></div>
-    ${!zakl && h`<label for="n-resh">Решение на общото събрание<input id="n-resh" name="reshenie" placeholder="Протокол 3 от 10.01.2027 г., т. 2"></label><p class="greshka" role="alert"></p><button>Запазете за следващите месеци</button>`}</form>`;
+    ${!zakl && h`<label for="n-resh">Решение на общото събрание<input id="n-resh" name="reshenie" placeholder="Протокол 3 от 10.01.2027 г., т. 2"><small>Не е нужно, ако въвеждате само минималната заплата.</small></label><p class="greshka" role="alert"></p><button>Запазете за следващите месеци</button>`}</form>`;
 }
 
 const ST = { chaka: ['chaka', 'Чака одобрение'], odobren: ['chaka', 'Одобрен, за плащане'], platen: ['ok', 'Платен'], otkazan: ['zle', 'Отказан'], storniran: ['zle', 'Сторниран'] };
@@ -303,7 +306,7 @@ const FORMI = {
     const zaplati = n.zaplati.map((z, i) => ({ ...z, suma: pari(f[`z${i}`]) }));
     if (f.zn) zaplati.push({ ot: `${Number(n.zaplati.at(-1).ot.slice(0, 4)) + 1}-01`, suma: pari(f.zn) });
    await zapishi({ tip: 'nastroyki', reshenie: f.reshenie, nastroyki: { nachin: f.nachin, mnozhitel: Number(f.mnozhitel), padezhDen: Number(f.padezhDen), remont: pari(f.remont), byudzhet: n.byudzhet.map((r, i) => ({ ...r, suma: pari(f[`b${i}`], true) })), zaplati } });
-    v.period = sledvasht(periodi().at(-1));
+    v.period = periodi().length ? sledvasht(periodi().at(-1)) : null;
     return 'Запазено. Вече начислените месеци не се променят.';
   },
 };

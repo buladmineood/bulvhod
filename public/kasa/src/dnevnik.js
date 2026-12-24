@@ -206,11 +206,15 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       });
       return { ...z, es: k.es, obekti: k.obekti, nastroyki: k.nastroyki, salda: k.salda, zadalzheniya };
     }
-    case 'nastroyki':
+    case 'nastroyki': {
       proveriNastroyki(k.nastroyki);
-      tekst(k.reshenie, 'Въведете номер и дата на решението на общото събрание.');
-      smetniTaksi(s.obekti, k.nastroyki, periodNa(dnes));
-      return { ...z, nastroyki: k.nastroyki, reshenie: k.reshenie.trim() };
+      // Минималната заплата се определя от държавата; за всичко друго решава общото събрание.
+      const samoZaplata = ['nachin', 'mnozhitel', 'padezhDen', 'remont', 'byudzhet'].every((x) => JSON.stringify(k.nastroyki[x]) === JSON.stringify(s.nastroyki[x]));
+      const reshenie = String(k.reshenie ?? '').trim() || (samoZaplata ? 'Нова минимална работна заплата' : '');
+      tekst(reshenie, 'Въведете номер и дата на решението на общото събрание.');
+      try { smetniTaksi(s.obekti, k.nastroyki, periodNa(dnes)); } catch (g) { throw new Greshka(g.message); }
+      return { ...z, nastroyki: k.nastroyki, reshenie };
+    }
     case 'obitateli': { // от вписана декларация; важи за следващите начисления
       iska(s.obekti.some((o) => o.id === k.obekt), 'Изберете обект.');
       const { obekt, lica, deca, zhivotni } = k;
@@ -224,7 +228,9 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       iska(!posleden || k.period === sledvasht(posleden), `Първо начислете ${posleden ? pokazhiPeriod(sledvasht(posleden)) : ''}`);
       iska(k.period <= sledvasht(periodNa(dnes)), 'Може да се начисли най-много следващият месец.');
       const padezh = `${k.period}-${String(s.nastroyki.padezhDen).padStart(2, '0')}`;
-      const redove = smetniTaksi(s.obekti, s.nastroyki, k.period).flatMap((t) => [
+      let taksi;
+      try { taksi = smetniTaksi(s.obekti, s.nastroyki, k.period); } catch (g) { throw new Greshka(g.message); }
+      const redove = taksi.flatMap((t) => [
         { id: `${t.obekt}|${k.period}|poddrazhka`, obekt: t.obekt, fond: 'poddrazhka', suma: t.poddrazhka, osnovanie: t.zashtoPoddrazhka },
         { id: `${t.obekt}|${k.period}|remont`, obekt: t.obekt, fond: 'remont', suma: t.remont, osnovanie: t.zashtoRemont },
       ]).filter((r) => r.suma > 0);
