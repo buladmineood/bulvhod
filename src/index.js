@@ -3,13 +3,15 @@ import { Registar, SESIYA_MS } from './registar.js';
 import { Vhod } from './vhod.js';
 import { Platforma } from './platforma.js';
 import { Parolnik } from './parola.js';
+import { Kadastar } from './kadastar.js';
 import * as pisma from './pisma.js';
 import { obekt } from './obekti.js';
 import * as oauth from './oauth.js';
-export { Registar, Vhod, Platforma, Parolnik };
+export { Registar, Vhod, Platforma, Parolnik, Kadastar };
 
 const PRIMEREN = 'primer';
 const MAKS_TYALO = 256 * 1024; // колкото регистрация с няколкостотин обекта
+const MAKS_KADASTAR = 2 * 1024 * 1024; // само за вносителя на кадастъра
 const otgovor = (x, status = 200, headers = {}) => Response.json(x, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const otkaz = (status, greshka) => otgovor({ greshka }, status);
 const kato = (r) => (r.greshka ? otkaz(r.status, r.greshka) : otgovor(r));
@@ -25,9 +27,9 @@ async function ednakvi(a, b) {
 const otBiskvitka = (req, ime) => new RegExp(`(?:^|;\\s*)${ime}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.get('Cookie') ?? '')?.[1] ?? null;
 const biskvitka = (url, token, sekundi, ime = 'sesiya') => `${ime}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sekundi}${url.protocol === 'https:' ? '; Secure' : ''}`;
 
-async function tyalo(req) {
+async function tyalo(req, maks) {
   const t = await req.text();
-  if (t.length > MAKS_TYALO) return null;
+  if (t.length > maks) return null;
   try { const x = JSON.parse(t); return x && typeof x === 'object' ? x : null; } catch { return null; }
 }
 
@@ -37,6 +39,7 @@ export default {
     const registar = obekt(ctx.exports, 'Registar', 'registar'), platforma = obekt(ctx.exports, 'Platforma', 'platforma');
     const vhod = (id) => obekt(ctx.exports, 'Vhod', id);
     const parolnik = () => obekt(ctx.exports, 'Parolnik', `p${crypto.getRandomValues(new Uint8Array(1))[0] % 8}`);
+    const kadastar = (ekatte) => obekt(ctx.exports, 'Kadastar', ekatte);
     const put = url.pathname.replace(/^\/api\//, '').split('/');
     const pishe = req.method === 'POST';
     if (!pishe && req.method !== 'GET') return otkaz(405, 'Непозволен метод.');
@@ -46,7 +49,7 @@ export default {
       // Чужд сайт не може да прати JSON от името на влезлия човек.
       const origin = req.headers.get('Origin');
       if ((origin && origin !== url.origin) || !req.headers.get('Content-Type')?.startsWith('application/json')) return otkaz(403, 'Заявката не идва от БулВход.');
-      t = await tyalo(req);
+      t = await tyalo(req, url.pathname === '/api/admin/kadastar' ? MAKS_KADASTAR : MAKS_TYALO);
       if (!t) return otkaz(400, 'Заявката не може да се прочете.');
     }
     const napalniPrimera = async () => {
@@ -66,6 +69,13 @@ export default {
     if (pishe && put[0] === 'admin' && put.length === 2) {
       if (!(await ednakvi(req.headers.get('Authorization') ?? '', env.ADMIN_KLYUCH && `Bearer ${env.ADMIN_KLYUCH}`))) return otkaz(404, 'Няма такъв адрес.');
       const saytVeren = /^[\w.-]+,[0-9a-f-]{36},[0-9a-f-]{36}$/i.test(t.sayt ?? '');
+      if (put[1] === 'kadastar') {
+        if (!/^\d{5}$/.test(t.ekatte ?? '') || !/^[\w-]{8,60}$/.test(t.seans ?? '')) return otkaz(422, 'Проверете ЕКАТТЕ и номера на внасянето.');
+        if (Array.isArray(t.redove)) return kato(await kadastar(t.ekatte).vnesi(t.seans, t.redove));
+        const r = await kadastar(t.ekatte).zavarshi(t.seans, t.broy);
+        if (r.ok) await kadastar('spisak').zapishiNaseleno({ ekatte: t.ekatte, ime: t.ime, obshtina: t.obshtina, broy: r.broy, kam: t.kam, lat: t.lat, lng: t.lng });
+        return kato(r);
+      }
       if (put[1] !== 'vhod') return otkaz(404, 'Няма такъв адрес.');
       const primer = t.primer === true;
       if (primer ? !env.PRIMER || t.id !== PRIMEREN : t.id === PRIMEREN) return otkaz(422, 'Името „primer“ е само за примера при локална работа.');
@@ -152,6 +162,16 @@ export default {
       if (!az.operator) return otkaz(404, 'Няма такъв адрес.');
       if (!az.silno) return otkaz(403, 'За операторския панел влезте с код по имейл, Google или Microsoft. Паролата сама не стига.');
       return operator({ put: put.slice(1), pishe, t, imeyl, registar, platforma, vhod });
+    }
+    // ---- сградите от кадастъра: kadastar, kadastar/ЕКАТТЕ?q=, kadastar/ЕКАТТЕ?karta=ю,з,с,и, kadastar/ЕКАТТЕ/идентификатор
+    if (put[0] === 'kadastar' && !pishe && put.length <= 3) {
+      if (!(await registar.dopuska(`kadastar|${imeyl}`, 1500, 3_600_000))) return otkaz(429, 'Твърде много търсения. Опитайте след час.');
+      if (put.length === 1) return otgovor({ naseleni: await kadastar('spisak').naseleni() });
+      if (!(await kadastar('spisak').ima(put[1]))) return otkaz(404, 'Това населено място още го няма в данните от кадастъра.');
+      if (put[2]) return kato(await kadastar(put[1]).sgrada(put[2]));
+      const kv = url.searchParams.get('karta')?.split(',').map(Number);
+      if (kv && (kv.length !== 4 || !kv.every(Number.isFinite))) return otkaz(422, 'Непознато място на картата.');
+      return otgovor({ sgradi: await (kv ? kadastar(put[1]).vKvadrat(kv) : kadastar(put[1]).tarsi(url.searchParams.get('q')?.slice(0, 120))) });
     }
     const vhodove = await registar.vhodove(imeyl);
 
