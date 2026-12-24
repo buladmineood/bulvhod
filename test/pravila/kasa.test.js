@@ -32,6 +32,16 @@ test('деленето е точно до цент при всякакви дя�
   }
 });
 
+test('нова ЕС: първо начисляване за този или следващия месец, а липсваща заплата се казва', () => {
+  const nachalo = primer()[0], zaplati = NASTROYKI.zaplati.filter((z) => z.ot < '2027');
+  const d = [{ ...nachalo, nastroyki: { ...nachalo.nastroyki, zaplati } }];
+  assert.equal(sazday(d, { tip: 'nachislyavane', period: '2026-12' }, domo()).period, '2026-12');
+  otkazva(() => sazday(d, { tip: 'nachislyavane', period: '2027-01' }, domo()), /минималната работна заплата за 2027/);
+  const n = { ...nachalo.nastroyki, zaplati: NASTROYKI.zaplati };
+  assert.equal(sazday(d, { tip: 'nastroyki', nastroyki: n }, domo()).tip, 'nastroyki'); // заплатата не иска решение
+  otkazva(() => sazday(d, { tip: 'nastroyki', nastroyki: { ...n, remont: n.remont + 1 } }, domo()), /решението на общото събрание/);
+});
+
 test('примерът от гайда: 24,00 + 8,43 = 32,43 €', () => {
   const o = (id, idealni, lica, deca = 0) => ({ id, ime: id, idealni, lica, deca, zhivotni: 0, deynost: 0 });
   const t = smetniTaksi([o('a', 4215, 3, 1), o('b', 95785, 18)], { ...NASTROYKI, byudzhet: [{ vid: 'II.1', suma: 24000, zhivotni: true }] }, '2027-01');
