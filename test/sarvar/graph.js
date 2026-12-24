@@ -2,7 +2,7 @@
 import opis from '../../sharepoint/spisatsi.json';
 
 export function graph() {
-  const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null };
+  const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null, pisma: [], otkazhiPisma: false };
   g.nov = (sayt) => g.saytove.set(sayt, new Map(opis.spisatsi.map((x) => [x.ime, []])));
   g.redove = (sayt, ime) => g.saytove.get(sayt).get(ime);
   const otg = (status, body, headers) => ({ status, body, headers });
@@ -44,6 +44,11 @@ export function graph() {
       const responses = telo.requests.map((r) => ({ id: r.id, ...edna(r.method, `https://graph.microsoft.com/v1.0${r.url}`, r.body) })).reverse(); // редът не е гарантиран
       if (g.izgubiOtgovor > 0) { g.izgubiOtgovor--; return Response.json({ error: { code: 'gatewayTimeout' } }, { status: 504, headers: { 'Retry-After': '60' } }); }
       return Response.json({ responses });
+    }
+    if (url.endsWith('/sendMail')) {
+      if (g.otkazhiPisma || !url.endsWith('/users/vhod@bulvhod.eu/sendMail')) return Response.json({ error: { code: 'ErrorAccessDenied' } }, { status: 403 });
+      g.pisma.push(telo);
+      return new Response(null, { status: 202 });
     }
     const r = edna(init.method ?? 'GET', url, telo);
     return Response.json(r.body, { status: r.status });

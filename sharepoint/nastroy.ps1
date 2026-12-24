@@ -9,8 +9,8 @@ param([int]$Mesetsi = 12)
 $org = Connect-Organizatsiya @('Application.ReadWrite.All', 'AppRoleAssignment.ReadWrite.All', 'Organization.Read.All')
 
 $IME = 'БулВход, данни'
-$GRAPH = '00000003-0000-0000-c000-000000000000'
-$graph = (Invoke-Graf GET "v1.0/servicePrincipals?`$filter=appId eq '$GRAPH'&`$select=id,appRoles").value[0]
+$GRAPH_ID = '00000003-0000-0000-c000-000000000000'
+$graph = (Invoke-Graf GET "v1.0/servicePrincipals?`$filter=appId eq '$GRAPH_ID'&`$select=id,appRoles").value[0]
 $pravo = $graph.appRoles | Where-Object { $_.value -eq 'Sites.Selected' }
 
 $k = Read-Klyuchove
@@ -19,7 +19,7 @@ if ($k.SP_KLIENT -and $k.SP_TENANT -eq $org.Id) { $app = (Invoke-Graf GET "v1.0/
 if (-not $app) {
   $app = Invoke-Graf POST 'v1.0/applications' @{
     displayName = $IME; signInAudience = 'AzureADMyOrg'
-    requiredResourceAccess = @(@{ resourceAppId = $GRAPH; resourceAccess = @(@{ id = $pravo.id; type = 'Role' }) })
+    requiredResourceAccess = @(@{ resourceAppId = $GRAPH_ID; resourceAccess = @(@{ id = $pravo.id; type = 'Role' }) })
   }
   Write-Host "Създадено е приложението $IME."
 }
