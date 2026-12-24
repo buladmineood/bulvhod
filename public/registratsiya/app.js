@@ -123,6 +123,7 @@ try {
   [az, usloviya] = [await koySam(), await cheti('usloviya')];
   koyE(az, h`<a href="/profil/">Профил</a>`);
   izhod($('#izlez'));
+  if (!az.registratsiya) throw new Error('Регистрацията на нови входове ще отвори скоро.');
   const c = JSON.parse(sessionStorage.getItem(CHERNOVA) ?? 'null');
   if (c) redove = c.redove;
   risuvay();

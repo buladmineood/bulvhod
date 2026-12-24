@@ -12,11 +12,11 @@ beforeEach(() => { g = graph(); vi.stubGlobal('fetch', g.fetch); vi.spyOn(consol
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 // Както е публикувано: без пример, писмата минават през Graph.
-async function api(pat, { telo, sesiya, biskvitki = '' } = {}) {
+async function api(pat, { telo, sesiya, biskvitki = '', sreda = {} } = {}) {
   const chakat = [];
   const r = await worker.fetch(new Request(`https://bulvhod.test/api/${pat}`, {
     method: telo ? 'POST' : 'GET', redirect: 'manual', headers: { ...(telo && { 'Content-Type': 'application/json' }), Cookie: `${sesiya ? `sesiya=${sesiya}; ` : ''}${biskvitki}` }, body: telo && JSON.stringify(telo),
-  }), { ...env, PRIMER: '' }, { exports, waitUntil: (p) => chakat.push(p) });
+  }), { ...env, PRIMER: '', ...sreda }, { exports, waitUntil: (p) => chakat.push(p) });
   await Promise.all(chakat);
   const nova = r.headers.getSetCookie().map((b) => /^sesiya=(\w+)/.exec(b)?.[1]).find(Boolean);
   return { status: r.status, x: r.status === 302 ? null : await r.json(), sesiya: nova, kam: r.headers.get('Location'), biskvitki: r.headers.getSetCookie().map((b) => b.split(';')[0]).join('; ') };
@@ -76,6 +76,12 @@ test('без право за нови сайтове входът работи, 
   g.bezSazdavane = false;
   await budi(2);
   expect((await platforma().pregled()).es.find((e) => e.id === r.id)).toMatchObject({ sayt: 1, greshka: '' });
+});
+
+test('докато регистрацията е затворена, нов вход прави само операторът', async () => {
+  const telo = { danni: danni(++broy), plan: 'mesechen', saglasen: true };
+  expect((await api('registratsiya', { sesiya: await vlez(chovek()), telo, sreda: { REGISTRATSIYA: '' } })).status).toBe(403);
+  expect((await api('registratsiya', { sesiya: await vlez(OPERATOR), telo, sreda: { REGISTRATSIYA: '' } })).status).toBe(200);
 });
 
 test('същата сграда не се регистрира втори път, нито без потвърждение', async () => {

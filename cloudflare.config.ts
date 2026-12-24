@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => ({
     env: {
       PRIMER: bindings.text(mode === "production" ? "" : "1"),
       OTVOREN: bindings.text("1"),
+      REGISTRATSIYA: bindings.text(mode === "production" ? "" : "1"), // празно: нови входове регистрират само операторите
       PODATEL: bindings.text("no-reply@bulvhod.eu"),
       SAYTOVE: bindings.text(mode === "production" ? "1" : ""), // локално регистрациите не правят истински сайтове
       GOOGLE_KLIENT: bindings.text(GOOGLE_KLIENT),

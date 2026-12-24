@@ -159,7 +159,7 @@ export default {
         case 'GET az': {
           const spisak = await Promise.all(vhodove.map(async (id) => ({ id, ...(await vhod(id).koy(imeyl)) })));
           if (spisak.length && spisak.every((x) => x.status === 503)) return otkaz(503, spisak[0].greshka);
-          return otgovor({ primer: Boolean(env.PRIMER), imeyl, ime: az.ime, operator: az.operator, imaParola: az.imaParola, bezStara: az.skoro || !az.imaParola, zayavki: await platforma.moite(imeyl), vhodove: spisak.filter((x) => x.ime) });
+          return otgovor({ primer: Boolean(env.PRIMER), imeyl, ime: az.ime, operator: az.operator, registratsiya: Boolean(env.REGISTRATSIYA || az.operator), imaParola: az.imaParola, bezStara: az.skoro || !az.imaParola, zayavki: await platforma.moite(imeyl), vhodove: spisak.filter((x) => x.ime) });
         }
         case 'POST novaparola': {
           const nova = String(t.parola ?? '');
@@ -176,6 +176,7 @@ export default {
         case 'GET usloviya': return otgovor(await platforma.usloviya());
         case 'GET es': return registar.dopuska(`tarsene|${imeyl}`, 200, 3_600_000).then(async (mozhe) => (mozhe ? otgovor({ es: await platforma.tarsi(url.searchParams.get('q')) }) : otkaz(429, 'Твърде много търсения. Опитайте след час.')));
         case 'POST registratsiya': {
+          if (!env.REGISTRATSIYA && !az.operator) return otkaz(403, 'Регистрацията още не е отворена.');
           const r = await platforma.registrirai(imeyl, t);
           if (r.ok) ctx.waitUntil(Promise.all([pisma.zapochnata(env, imeyl, r), registar.operatori().then((o) => o.length && pisma.novaRegistratsiya(env, o.map((x) => x.imeyl), { ...r, podal: imeyl }))]));
           return kato(r);

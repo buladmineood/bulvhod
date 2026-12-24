@@ -16,8 +16,8 @@ if ("$((Get-ConnectionInformation | Select-Object -First 1).TenantID)" -ne $k.SP
 
 $IME = 'БулВход'; $OBHVAT = 'БулВход, кутия за кодове'; $ROLYA = 'Application Mail.Send'
 $ima = Get-Recipient -Identity $Kutiya -ErrorAction SilentlyContinue
-if ($ima -and ($ima.RecipientTypeDetails -notin 'SharedMailbox', 'UserMailbox' -or "$($ima.PrimarySmtpAddress)" -ne $Kutiya)) { throw "Адресът $Kutiya не е отделна кутия, а е на „$($ima.DisplayName)“ ($($ima.RecipientTypeDetails)). Изберете друг с -Kutiya и го сменете в cloudflare.config.ts." }
-if ($ima) { Write-Host "Ползва се кутията $Kutiya, „$($ima.DisplayName)“ ($($ima.RecipientTypeDetails))." }
+if ($ima -and ($ima.RecipientTypeDetails -notin 'SharedMailbox', 'UserMailbox' -or "$($ima.PrimarySmtpAddress)" -ne $Kutiya)) { throw "Адресът $Kutiya не е отделна кутия, а е на $($ima.DisplayName) ($($ima.RecipientTypeDetails)). Изберете друг с -Kutiya и го сменете в cloudflare.config.ts." }
+if ($ima) { Write-Host "Ползва се кутията $Kutiya, $($ima.DisplayName) ($($ima.RecipientTypeDetails))." }
 if (-not $ima) {
   $null = New-Mailbox -Shared -Name 'bulvhod-no-reply' -DisplayName $IME -Alias 'bulvhod-no-reply' -PrimarySmtpAddress $Kutiya
   Write-Host "Създадена е споделената кутия $Kutiya."

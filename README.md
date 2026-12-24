@@ -61,6 +61,8 @@ powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b
 
 `nov-vhod.ps1` е само за вход, който администратор започва от файл; за публикуваната версия добавете `-Platforma https://www.bulvhod.eu`. Публикуването е с `npx cf deploy --mode production --secrets-file .dev.vars`.
 
+Докато `REGISTRATSIYA` в `cloudflare.config.ts` е празно за публикуваната версия, нови входове регистрират само операторите.
+
 Файлът за нов вход се прави по `vhodove/obrazets.json`. Останалите файлове в `vhodove/` не влизат в репото. В `.dev.vars` добавете и `OPERATORI`: имейлите на първите оператори, със запетая.
 
 - Приложението има `Sites.Selected` и `Sites.Create.All`. Второто му позволява да създава сайтове и му дава достъп само до създадените от него. До останалите сайтове на организацията няма достъп.
