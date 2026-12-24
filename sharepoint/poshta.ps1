@@ -6,13 +6,10 @@
 param([string]$Kutiya = 'vhod@bulvhod.eu')
 . (Join-Path $PSScriptRoot 'obshto.ps1')
 $k = Read-Klyuchove
-if (-not $k.SP_KLIENT) { throw 'Първо пуснете sharepoint\nastroy.ps1.' }
+if (-not $k.SP_KLIENT -or -not $k.SP_OBEKT) { throw 'Първо пуснете sharepoint\nastroy.ps1.' }
 if (-not (Get-Command Connect-ExchangeOnline -ErrorAction SilentlyContinue)) { throw 'Липсва модул. Пуснете: Install-Module ExchangeOnlineManagement -Scope CurrentUser' }
 
-# Номерът на приложението в организацията идва от собствения му ключ.
-$t = (Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$($k.SP_TENANT)/oauth2/v2.0/token" -Body @{ client_id = $k.SP_KLIENT; client_secret = $k.SP_TAYNA; scope = 'https://graph.microsoft.com/.default'; grant_type = 'client_credentials' }).access_token
-$sredata = $t.Split('.')[1].Replace('-', '+').Replace('_', '/'); $sredata += '=' * ((4 - $sredata.Length % 4) % 4)
-$obekt = ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($sredata)) | ConvertFrom-Json).oid
+$obekt = $k.SP_OBEKT
 
 if (-not (Get-ConnectionInformation)) { Connect-ExchangeOnline -ShowBanner:$false }
 if ("$((Get-ConnectionInformation | Select-Object -First 1).TenantID)" -ne $k.SP_TENANT) { throw 'Влезли сте в друга организация. Нищо не е променено.' }

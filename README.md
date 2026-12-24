@@ -51,6 +51,8 @@ powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primer -Pro
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b -Danni vhodove\primerna-5b.json
 ```
 
+Истинският вход се започва в публикуваната версия с `-Platforma https://www.bulvhod.eu`. Публикуването е с `npx cf deploy --mode production --secrets-file .dev.vars`.
+
 Файлът за нов вход се прави по `vhodove/obrazets.json`. Останалите файлове в `vhodove/` не влизат в репото.
 
 - Приложението има само `Sites.Selected` и право `write` за сайтовете, които скриптът му е дал.
@@ -58,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b
 - Източникът е колоната „Запис“. Останалите колони са за четене. Поправка направо в списъка не сменя данните в платформата, а изтрит ред от „Дневник на касата“ спира входа.
 - Приетият запис чака в Durable Object, докато стигне до SharePoint, и после се маха оттам. Екранът показва колко записа чакат.
 - Сайтът се създава през `beta` версията на Microsoft Graph. Ако Microsoft я смени, направете сайта ръчно и го подайте с `-SaytUrl`.
-- Тайната на приложението изтича след 12 месеца. Подновява се с `nastroy.ps1`.
+- Приложението се представя със сертификат, не с парола. Той изтича след 12 месеца. Подновява се с `nastroy.ps1`.
 
 ## Още не е свързано
 

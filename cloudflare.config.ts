@@ -12,13 +12,12 @@ export default defineConfig(({ mode }) => ({
     env: {
       PRIMER: bindings.text(mode === "production" ? "" : "1"),
       OTVOREN: bindings.text(""),
-      // Локално идват от .dev.vars, записан от sharepoint/nastroy.ps1.
-      ...(mode !== "production" && {
-        SP_TENANT: bindings.secret(),
-        SP_KLIENT: bindings.secret(),
-        SP_TAYNA: bindings.secret(),
-        ADMIN_KLYUCH: bindings.secret(),
-      }),
+      // Записва ги sharepoint/nastroy.ps1 в .dev.vars. Публикуване: npm run deploy -- --secrets-file .dev.vars
+      SP_TENANT: bindings.secret(),
+      SP_KLIENT: bindings.secret(),
+      SP_KLYUCH: bindings.secret(),
+      SP_SERTIFIKAT: bindings.secret(),
+      ADMIN_KLYUCH: bindings.secret(),
     },
     ...(mode === "production" && { domains: ["www.bulvhod.eu"] }),
     exports: {

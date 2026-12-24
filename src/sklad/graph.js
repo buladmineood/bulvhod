@@ -4,6 +4,16 @@ const OPITI = 3, NAY_DALGO_CHAKANE = 5_000;
 const VREMENNI = [429, 500, 502, 503, 504];
 const chakay = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const b64url = (x) => btoa(typeof x === 'string' ? x : String.fromCharCode(...new Uint8Array(x))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** Приложението се представя с подпис от своя сертификат. Организацията не допуска приложения с парола. */
+async function podpis({ SP_KLIENT, SP_KLYUCH, SP_SERTIFIKAT }, kade) {
+  const pss = { name: 'RSA-PSS', hash: 'SHA-256' }, sega = Math.floor(Date.now() / 1000);
+  const klyuch = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(SP_KLYUCH), (c) => c.charCodeAt(0)), pss, false, ['sign']);
+  const t = [{ alg: 'PS256', typ: 'JWT', 'x5t#S256': SP_SERTIFIKAT }, { aud: kade, iss: SP_KLIENT, sub: SP_KLIENT, jti: crypto.randomUUID(), nbf: sega - 60, exp: sega + 300 }].map((x) => b64url(JSON.stringify(x))).join('.');
+  return `${t}.${b64url(await crypto.subtle.sign({ ...pss, saltLength: 32 }, klyuch, new TextEncoder().encode(t)))}`;
+}
+
 /** Съобщението е за дневника на Cloudflare: код и адрес, без съдържание. */
 export class GreshkaGraph extends Error {
   constructor(status, kod, kade) { super(`Microsoft Graph ${status} ${kod} (${kade})`); this.status = status; }
@@ -15,11 +25,12 @@ export class Graph {
 
   async #vzemiToken() {
     if (this.#token?.do > Date.now()) return this.#token.t;
-    const { SP_TENANT, SP_KLIENT, SP_TAYNA } = this.env;
-    if (!SP_TENANT || !SP_KLIENT || !SP_TAYNA) throw new GreshkaGraph(0, 'липсват SP_TENANT, SP_KLIENT и SP_TAYNA', 'вход');
-    const r = await fetch(`https://login.microsoftonline.com/${SP_TENANT}/oauth2/v2.0/token`, {
+    const { SP_TENANT, SP_KLIENT, SP_KLYUCH, SP_SERTIFIKAT } = this.env;
+    if (!SP_TENANT || !SP_KLIENT || !SP_KLYUCH || !SP_SERTIFIKAT) throw new GreshkaGraph(0, 'липсват ключовете за Microsoft 365', 'вход');
+    const kade = `https://login.microsoftonline.com/${SP_TENANT}/oauth2/v2.0/token`;
+    const r = await fetch(kade, {
       method: 'POST',
-      body: new URLSearchParams({ client_id: SP_KLIENT, client_secret: SP_TAYNA, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
+      body: new URLSearchParams({ client_id: SP_KLIENT, client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: await podpis(this.env, kade), scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
     });
     const x = await r.json().catch(() => ({}));
     if (!r.ok) throw new GreshkaGraph(r.status, x.error ?? '', 'вход');

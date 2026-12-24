@@ -1,5 +1,16 @@
 // Имитация на Microsoft Graph: списъци, уникален ключ, страници, пакети и сривове по поръчка.
+import { env } from 'cloudflare:workers';
 import opis from '../../sharepoint/spisatsi.json';
+
+// Като Microsoft: пуска само с верен подпис от сертификата.
+async function verenPodpis(telo, kade) {
+  const ot = (s) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+  const x = new URLSearchParams(String(telo)), [a, b, p] = x.get('client_assertion').split('.');
+  const [h, c] = [a, b].map((s) => JSON.parse(new TextDecoder().decode(ot(s)))), sega = Date.now() / 1000;
+  const k = await crypto.subtle.importKey('jwk', JSON.parse(env.PROBA_JAVEN), { name: 'RSA-PSS', hash: 'SHA-256' }, false, ['verify']);
+  return !x.has('client_secret') && h.alg === 'PS256' && h['x5t#S256'] === 'test-otpechatak' && c.aud === kade && c.iss === 'test-klient' && c.sub === c.iss && c.nbf <= sega && c.exp > sega
+    && crypto.subtle.verify({ name: 'RSA-PSS', saltLength: 32 }, k, ot(p), new TextEncoder().encode(`${a}.${b}`));
+}
 
 export function graph() {
   const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null, pisma: [], otkazhiPisma: false };
@@ -32,7 +43,7 @@ export function graph() {
   }
   g.fetch = async (vhod, init = {}) => {
     const url = String(vhod?.url ?? vhod);
-    if (url.startsWith('https://login.microsoftonline.com/test-tenant/')) return Response.json({ access_token: 'token', expires_in: 3600 });
+    if (url.startsWith('https://login.microsoftonline.com/test-tenant/')) return await verenPodpis(init.body, url) ? Response.json({ access_token: 'token', expires_in: 3600 }) : Response.json({ error: 'invalid_client' }, { status: 401 });
     if (!url.startsWith('https://graph.microsoft.com/')) throw new Error(`Неочаквана заявка към ${url}`);
     if (init.headers?.Authorization !== 'Bearer token') return Response.json({}, { status: 401 });
     g.zayavki++;
