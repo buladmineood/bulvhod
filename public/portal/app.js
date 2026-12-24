@@ -198,7 +198,7 @@ function obshtina() {
     <p class="greshka" role="alert"></p><button>Запишете</button></form>
     <p class="s" style="margin-top:12px">БулВход подготвя данните и следи сроковете. Подаването става от Вас, на гише или по реда на общината.</p></section>
   <section class="karta"><h2>Досега</h2>${s.obshtina.length ? h`<table><tbody>${[...s.obshtina].reverse().map((z) => h`<tr><td>${pokazhiData(z.data)}</td><td>${STAPKI[z.stapka]}${z.nomer && `, № ${z.nomer}`}${z.belezhka && h`<br><span class="s">${z.belezhka}</span>`}</td></tr>`)}</tbody></table>` : h`<p>Няма записани стъпки.</p>`}</section></div>
-  <div class="butoni" style="margin:28px 0 12px"><button type="button" class="vtori" data-a="svaliObshtina">Свалете данните за печат</button></div>${listObshtina()}`;
+  <div class="butoni" style="margin:28px 0 12px"><button type="button" class="vtori" data-a="svaliObshtina">Свалете PDF</button></div>${listObshtina()}`;
 }
 
 function kniga() {
@@ -282,7 +282,7 @@ const DEYSTVIYA = {
     const o = obekt(d.obekt), x = d.danni;
     const razliki = [x.idealni !== o.idealni && `идеални части ${pokazhiProcent(x.idealni)}, а при Вас са ${pokazhiProcent(o.idealni)}`, x.plosht !== o.plosht && `площ ${kvm(x.plosht)}, а при Вас е ${kvm(o.plosht)}`].filter(Boolean);
     otvori(h`${listDeklaratsiya(d)}${vpisva && razliki.length > 0 && h`<div class="vnimanie">Декларирано е друго: ${razliki.join('; ')}. Вписването не променя данните на обекта.</div>`}
-    <div class="butoni">${vpisva && h`<button type="button" data-a="vpishi" data-id="${d.id}">Впишете в книгата</button><button type="button" class="vtori" data-a="varni" data-id="${d.id}">Върнете за поправка</button>`}<button type="button" class="vtori" data-a="svaliDekl" data-id="${d.id}">Свалете за печат</button><button type="button" class="vtori" data-a="zatvori">Затворете</button></div>`, null, true);
+    <div class="butoni">${vpisva && h`<button type="button" data-a="vpishi" data-id="${d.id}">Впишете в книгата</button><button type="button" class="vtori" data-a="varni" data-id="${d.id}">Върнете за поправка</button>`}<button type="button" class="vtori" data-a="svaliDekl" data-id="${d.id}">Свалете PDF</button><button type="button" class="vtori" data-a="zatvori">Затворете</button></div>`, null, true);
   },
   svaliDekl: (id) => svali($('#prozorets .list'), `deklaratsiya-${id}`),
   svaliObshtina: () => svali($('#list'), 'danni-za-obshtinata'),

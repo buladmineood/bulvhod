@@ -197,7 +197,7 @@ function otcheti() {
   const filtri = { mesechen: () => pole('o-mesets', 'Месец', m, v.mesets), period: () => h`${pole('o-otPeriod', 'От', m, v.otPeriod)}${pole('o-doPeriod', 'До', m, v.doPeriod)}`, obekt: () => pole('o-spravkaObekt', 'Обект', s.obekti.map((o) => [o.id, o.ime]), v.spravkaObekt) };
   const pub = s.otcheti.get(v.mesets);
   return h`<h1>Отчети</h1><div class="poleta nepechat" style="align-items:end;max-width:760px">${pole('o-dokument', 'Документ', Object.entries(DOKUMENTI), v.dokument)}${filtri[v.dokument]?.()}</div>
-  <div class="butoni nepechat" style="margin:16px 0"><button type="button" class="vtori" data-a="svali">Свалете за печат</button><button type="button" class="vtori" data-a="excel">Свалете за Excel</button></div>
+  <div class="butoni nepechat" style="margin:16px 0"><button type="button" class="vtori" data-a="svali">Свалете PDF</button><button type="button" class="vtori" data-a="excel">Свалете за Excel</button></div>
   ${v.dokument === 'mesechen' && h`<div class="nepechat">${pub ? h`<p>${znak('ok', `Публикуван на ${pokazhiData(pub.data)}`)} Месецът е заключен.</p>` : moga('otchet') ? h`<form data-f="otchet" class="karta" style="max-width:860px;margin-bottom:20px"><h2>Публикувайте отчета за ${pokazhiPeriod(v.mesets)}</h2><p class="s">Въведете салдата от банковите извлечения към ${pokazhiData(posledenDen(v.mesets))} Ако не съвпадат до цент, отчетът не се публикува.</p><div class="poleta"><label for="b-p">${MESTA.smetka_poddrazhka}<input id="b-p" name="p" inputmode="decimal" placeholder="0,00" required></label><label for="b-r">${MESTA.smetka_remont}<input id="b-r" name="r" inputmode="decimal" placeholder="0,00" required></label></div><p class="greshka" role="alert"></p><button>Публикувайте и заключете месеца</button></form>` : h`<p>${znak('chaka', 'Не е публикуван')} Публикува го домоуправителят.</p>`}</div>`}
   <article class="list" id="list">${({ mesechen: () => listOtchet(v.mesets, v.mesets), period: () => listOtchet(v.otPeriod, v.doPeriod < v.otPeriod ? v.otPeriod : v.doPeriod), obekt: listObekt, kniga: listKniga, predavane: listPredavane })[v.dokument]()}</article>`;
 }
@@ -243,7 +243,7 @@ function listPredavane() {
   const chakat = [...s.razhodi.values()].filter((r) => ['chaka', 'odobren'].includes(r.st));
   return h`${glava('Протокол за предаване на касата', `Към ${pokazhiData(dnes())}`)}
   <table><thead><tr><th>Къде</th>${Object.values(FONDOVE).map((f) => h`<th class="n">${f}</th>`)}<th class="n">Общо</th></tr></thead><tbody>${Object.entries(MESTA).map(([m, t]) => h`<tr><td>${t}</td>${Object.keys(FONDOVE).map((f) => h`<td class="n">${format(saldo(s, { fond: f, myasto: m }))}</td>`)}<td class="n">${format(saldo(s, { myasto: m }))}</td></tr>`)}<tr class="obshto"><td>Общо</td>${Object.keys(FONDOVE).map((f) => h`<td class="n">${format(saldo(s, { fond: f }))}</td>`)}<td class="n">${format(saldo(s))}</td></tr></tbody></table>
-  <h3>Преди подписване</h3><p>Неприключени дни в касата: ${neprikl.length ? neprikl.map(pokazhiData).join(', ') : 'няма'}.</p><p>Последен номер на документ: ${s.nomer - 1}. Чакащи разходи: ${chakat.length ? `${chakat.length}, общо ${format(sbor(chakat, (r) => r.suma))}` : 'няма'}.</p><p>Неплатени вноски: ${format(sbor(s.nachisleniya, (x) => x.ostatak))}.</p>
+  <h3>Преди подписване</h3><p>Неприключени дни в касата: ${neprikl.length ? neprikl.map(pokazhiData).join(', ') : 'няма.'}</p><p>Последен номер на документ: ${s.nomer - 1}. Чакащи разходи: ${chakat.length ? `${chakat.length}, общо ${format(sbor(chakat, (r) => r.suma))}` : 'няма'}.</p><p>Неплатени вноски: ${format(sbor(s.nachisleniya, (x) => x.ostatak))}.</p>
   <div class="podpisi"><span>Предал касиер</span><span>Приел касиер</span><span>Домоуправител</span></div>`;
 }
 function listKvitantsiya(p) {
@@ -272,7 +272,7 @@ const zatvori = () => $('#prozorets').close();
 const pitay = (zaglavie, tyalo, buton, pri) => otvori(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`, pri);
 const prichina = h`<label for="d-pr">Причина<input id="d-pr" name="prichina" required></label>`;
 function pokazhiKvitantsiya(nomer) {
-  otvori(h`<article class="list" id="dz">${listKvitantsiya(s.plashtaniya.find((p) => p.nomer === nomer))}</article><div class="butoni"><button type="button" class="vtori" data-a="svaliKv" data-id="${nomer}">Свалете за печат</button><button type="button" data-a="zatvori">Готово</button></div>`);
+  otvori(h`<article class="list" id="dz">${listKvitantsiya(s.plashtaniya.find((p) => p.nomer === nomer))}</article><div class="butoni"><button type="button" class="vtori" data-a="svaliKv" data-id="${nomer}">Свалете PDF</button><button type="button" data-a="zatvori">Готово</button></div>`);
 }
 
 // ---- действия
