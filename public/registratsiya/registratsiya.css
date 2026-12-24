@@ -1,0 +1,19 @@
+.stapki { max-width: 1100px; gap: 24px; margin-top: 24px; }
+.stapki > section { margin: 0 !important; display: grid; gap: 14px; }
+.stapki h2, .stapki p { margin: 0; }
+.obekti input { min-height: 40px; padding: 6px 8px; margin: 0; font-size: 15px; line-height: 22px; }
+.obekti td { padding: 4px 6px 4px 0; border: 0; }
+.obekti td:first-child { min-width: 96px; }
+.obekti td:last-child { width: 44px; }
+.obekti .maha { min-height: 40px; padding: 4px 12px; }
+.redove { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.redove label { width: 130px; }
+.sbor { font-weight: 600; }
+@media (max-width: 700px) {
+  .obekti table, .obekti tbody { display: block; }
+  .obekti thead { display: none; }
+  .obekti tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .obekti td { display: block; padding: 0; min-width: 0; }
+  .obekti td::before { content: attr(data-l); display: block; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .obekti td:last-child { width: auto; align-self: end; }
+}

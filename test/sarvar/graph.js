@@ -2,6 +2,8 @@
 import { env } from 'cloudflare:workers';
 import opis from '../../sharepoint/spisatsi.json';
 
+const SAYT = (pat) => `test.sharepoint.com,${pat.replace(/\W/g, '').padEnd(8, '0').slice(-8)}-0000-4000-8000-000000000000,00000000-0000-4000-8000-000000000001`;
+
 // Като Microsoft: пуска само с верен подпис от сертификата.
 async function verenPodpis(telo, kade) {
   const ot = (s) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
@@ -13,7 +15,7 @@ async function verenPodpis(telo, kade) {
 }
 
 export function graph() {
-  const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null, pisma: [], otkazhiPisma: false };
+  const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null, pisma: [], otkazhiPisma: false, noviSaytove: [], bavenSayt: 0, bezSazdavane: false };
   g.nov = (sayt) => g.saytove.set(sayt, new Map(opis.spisatsi.map((x) => [x.ime, []])));
   g.redove = (sayt, ime) => g.saytove.get(sayt).get(ime);
   const otg = (status, body, headers) => ({ status, body, headers });
@@ -21,9 +23,21 @@ export function graph() {
 
   function edna(metod, url, telo) {
     const u = new URL(url, 'https://graph.microsoft.com/v1.0/');
+    const poPat = /^\/v1\.0\/sites\/test\.sharepoint\.com:(\/sites\/[\w-]+)$/.exec(decodeURIComponent(u.pathname));
+    if (poPat) {
+      const x = SAYT(poPat[1]);
+      if (!g.saytove.has(x) || g.bavenSayt-- > 0) return otg(403, { error: { code: 'accessDenied' } });
+      return otg(200, { id: x });
+    }
     const m = /\/sites\/([^/]+)\/lists(?:\/([^/]+)\/items(?:\/(\d+)\/fields)?)?$/.exec(decodeURIComponent(u.pathname));
     const s = m && g.saytove.get(m[1]);
     if (!s) return otg(403, { error: { code: 'accessDenied' } });
+    if (!m[2] && metod === 'POST') {
+      const { ime } = opis.spisatsi.find((x) => x.ime === telo.displayName);
+      if (s.has(ime) || !telo.columns.find((c) => c.name === 'Klyuch').enforceUniqueValues) return otg(409, { error: { code: 'nameAlreadyExists' } });
+      s.set(ime, []);
+      return otg(201, {});
+    }
     if (!m[2]) return otg(200, { value: [...s.keys()].map((ime) => ({ id: `L-${opis.spisatsi.find((x) => x.ime === ime).id}`, displayName: ime })) });
     const { ime } = opis.spisatsi.find((x) => `L-${x.id}` === m[2]);
     const r = s.get(ime);
@@ -57,10 +71,17 @@ export function graph() {
       return Response.json({ responses });
     }
     if (url.endsWith('/sendMail')) {
-      if (g.otkazhiPisma || !url.endsWith('/users/vhod@bulvhod.eu/sendMail')) return Response.json({ error: { code: 'ErrorAccessDenied' } }, { status: 403 });
+      if (g.otkazhiPisma || !url.endsWith('/users/no-reply@bulvhod.eu/sendMail')) return Response.json({ error: { code: 'ErrorAccessDenied' } }, { status: 403 });
       g.pisma.push(telo);
       return new Response(null, { status: 202 });
     }
+    if (url === 'https://graph.microsoft.com/beta/sites') {
+      if (g.bezSazdavane) return Response.json({ error: { code: 'accessDenied' } }, { status: 403 });
+      g.noviSaytove.push(telo);
+      g.saytove.set(SAYT(new URL(telo.webUrl).pathname), new Map());
+      return new Response(null, { status: 202, headers: { Location: 'https://graph.microsoft.com/beta/sites/getOperationStatus(operationId=1)' } });
+    }
+    if (url.includes('getOperationStatus')) return Response.json({ status: 'running' });
     const r = edna(init.method ?? 'GET', url, telo);
     return Response.json(r.body, { status: r.status });
   };

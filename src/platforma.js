@@ -1,0 +1,218 @@
+// Всички етажни собствености в платформата: регистрация, сайтове, заявки за достъп и абонамент.
+// Данните на самия вход са в Vhod; тук е само това, което трябва, за да се намери и таксува.
+import { DurableObject } from 'cloudflare:workers';
+import { dnesVSofia, pokazhiData } from '../public/kasa/src/dati.js';
+import { format } from '../public/kasa/src/pari.js';
+import { Greshka as GreshkaAbonament, pozvoleno, sastoyanie, sastoyanieNa, sazday, uvedomleniya, zaIzdavane } from '../public/abonament/src/abonament.js';
+import { Greshka, iska, tekst } from '../public/portal/src/greshka.js';
+import { otDanni } from './start.js';
+import * as pisma from './pisma.js';
+import { Graph } from './sklad/graph.js';
+import { stapka } from './sklad/nov-sayt.js';
+
+const REGISTRATSII = 3, ZAYAVKI = 10;
+const PROVERKA = 10_000, NAY_RYADKO = 60 * 60_000; // колко често се следи новият сайт
+const mesets = (d) => new Date(Date.parse(d) - 30 * 86_400_000).toISOString().slice(0, 10);
+const zaTarsene = (t) => t.toLowerCase().replace(/[„“"'.,№]/g, ' ').replace(/\s+/g, ' ').trim();
+const noviyatId = () => `es-${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')}`;
+const otkaz = (g) => {
+  if (g instanceof Greshka || g instanceof GreshkaAbonament) return { status: 422, greshka: g.message };
+  console.error('Платформа:', g?.stack);
+  return { status: 400, greshka: 'Данните са непълни. Презаредете страницата и опитайте пак.' };
+};
+
+export class Platforma extends DurableObject {
+  #red = Promise.resolve();
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS es (id TEXT PRIMARY KEY, ime TEXT NOT NULL, adres TEXT NOT NULL, tarsene TEXT NOT NULL, identifikator TEXT NOT NULL, upravitel TEXT NOT NULL, podal TEXT NOT NULL, st TEXT NOT NULL, sayt TEXT, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS saytove (es TEXT PRIMARY KEY, url TEXT NOT NULL, stapka TEXT, koga INTEGER NOT NULL DEFAULT 0, neuspeshni INTEGER NOT NULL DEFAULT 0, greshka TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS zayavki (id INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT NOT NULL, imeyl TEXT NOT NULL, ime TEXT NOT NULL, obekt TEXT NOT NULL, rolya TEXT NOT NULL, belezhka TEXT NOT NULL, st TEXT NOT NULL, prichina TEXT NOT NULL DEFAULT '', data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS abonament (n INTEGER PRIMARY KEY, zapis TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS pisma (klyuch TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS zhurnal (n INTEGER PRIMARY KEY AUTOINCREMENT, koga TEXT NOT NULL, koy TEXT NOT NULL, kakvo TEXT NOT NULL, es TEXT);
+    `);
+  }
+  #vsichki(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  #podred(f) { const r = this.#red.then(f); this.#red = r.catch(() => {}); return r; }
+  zhurnal(koy, kakvo, es = null) { this.sql.exec('INSERT INTO zhurnal (koga, koy, kakvo, es) VALUES (?, ?, ?, ?)', new Date().toISOString(), koy, kakvo, es); }
+  /** true само първия път. Пази от повторно писмо при повторена заявка. */
+  vednazh(klyuch) { return this.#vsichki('INSERT OR IGNORE INTO pisma VALUES (?, ?) RETURNING 1 AS x', klyuch, dnesVSofia()).length > 0; }
+
+  // ---- етажните собствености
+  /** Входът тръгва веднага, с пробен период. Одобрение не се чака. */
+  registrirai(imeyl, k) {
+    return this.#podred(async () => {
+      try {
+        const dnes = dnesVSofia(), danni = structuredClone(k.danni);
+        const upravlenie = danni?.izbori?.find((i) => i.organ === 'upravlenie');
+        const glaven = upravlenie?.vid === 'savet' ? upravlenie.chlenove?.find((c) => c.predsedatel) : upravlenie?.chlenove?.[0];
+        iska(glaven, 'Въведете кой управлява входа.');
+        glaven.imeyl = imeyl; // регистрира се само от свое име
+        iska(k.saglasen === true, 'Потвърдете, че сте избрани да управлявате този вход.');
+        const { portal } = otDanni(danni, dnes), { es } = portal;
+        for (const x of ['ime', 'adres']) tekst(es[x], 'Въведете име и адрес на етажната собственост.');
+        iska(es.ime.length <= 120 && es.adres.length <= 200, 'Името или адресът е твърде дълъг.');
+        iska(this.#vsichki('SELECT 1 FROM es WHERE podal = ? AND data > ?', imeyl, mesets(dnes)).length < REGISTRATSII, `От един профил се регистрират до ${REGISTRATSII} етажни собствености на месец. За повече пишете на БУЛАДМИН.`);
+        const veche = this.#vsichki("SELECT ime FROM es WHERE st = 'aktivna' AND (tarsene = ? OR (identifikator <> '' AND identifikator = ? AND ime = ?))", zaTarsene(`${es.ime} ${es.adres}`), es.identifikator, es.ime)[0];
+        iska(!veche, 'Тази етажна собственост вече е регистрирана. Намерете я от профила си и поискайте достъп. Ако не я е регистрирал домоуправителят, пишете на БУЛАДМИН.');
+
+        const id = noviyatId();
+        const abonament = this.#noviyat({ tip: 'vhod', vhod: id, ime: es.ime, eik: String(k.eik ?? '').trim(), obekti: portal.obekti.length, plan: k.plan }, { rolya: 'buladmin', koy: 'Регистрация', dnes });
+        const v = this.ctx.exports.Vhod.getByName(id), r = await v.zapochni(danni);
+        if (r.greshka) return r;
+        await this.ctx.exports.Registar.getByName('registar').obnovi(id, await v.imeyli());
+        this.ctx.storage.transactionSync(() => {
+          this.sql.exec("INSERT INTO es VALUES (?, ?, ?, ?, ?, ?, ?, 'aktivna', NULL, ?)", id, es.ime, es.adres, zaTarsene(`${es.ime} ${es.adres}`), es.identifikator, glaven.ime, imeyl, dnes);
+          this.sql.exec('INSERT INTO saytove (es, url) VALUES (?, ?)', id, `https://${this.env.SP_DOMEYN}/sites/bulvhod-${id}`);
+          this.#dobavi(abonament);
+          this.zhurnal(imeyl, 'Регистрация', id);
+        });
+        await this.ctx.storage.setAlarm(Date.now() + 100);
+        return { ok: true, id, ime: es.ime, adres: es.adres, probenDo: abonament.probenDo };
+      } catch (g) { return otkaz(g); }
+    });
+  }
+  /** Вход, започнат със скрипта за администратора. */
+  dobaviEs({ id, ime, adres, identifikator, upravitel, podal, obekti, sayt }) {
+    if (this.#vsichki('SELECT 1 FROM es WHERE id = ?', id).length) return;
+    const dnes = dnesVSofia(), a = this.#noviyat({ tip: 'vhod', vhod: id, ime, obekti, plan: 'mesechen' }, { rolya: 'buladmin', koy: 'Скрипт', dnes });
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO es VALUES (?, ?, ?, ?, ?, ?, ?, 'aktivna', ?, ?)", id, ime, adres, zaTarsene(`${ime} ${adres}`), identifikator, upravitel, podal, sayt, dnes);
+      this.#dobavi(a);
+    });
+  }
+  /** Само това, по което човек познава сградата си. */
+  tarsi(q) {
+    const dumi = zaTarsene(String(q ?? '')).split(' ').filter(Boolean).slice(0, 6);
+    if (dumi.join('').length < 3) return [];
+    return this.#vsichki(`SELECT id, ime, adres, upravitel FROM es WHERE st = 'aktivna'${' AND instr(tarsene, ?) > 0'.repeat(dumi.length)} ORDER BY ime LIMIT 20`, ...dumi);
+  }
+  spryana(id) { return this.#vsichki("SELECT 1 FROM es WHERE id = ? AND st = 'spryana'", id).length > 0; }
+  smeniSt(id, st, koy) {
+    if (!this.#vsichki('UPDATE es SET st = ? WHERE id = ? RETURNING id', st, id).length) return { status: 404, greshka: 'Няма такава етажна собственост.' };
+    this.zhurnal(koy, st === 'spryana' ? 'Спря достъпа' : 'Пусна достъпа', id);
+    return { ok: true };
+  }
+
+  // ---- сайтовете в SharePoint
+  /**
+   * Прави отделен сайт за всеки нов вход и прехвърля данните му там. Дотогава входът работи от Durable Object.
+   * Един вход на събуждане; нови регистрации не чакат Microsoft.
+   */
+  async alarm() {
+    if (!this.env.SAYTOVE) return;
+    const sega = Date.now();
+    const x = this.#vsichki('SELECT s.*, e.ime FROM saytove s JOIN es e ON e.id = s.es WHERE e.sayt IS NULL AND s.koga <= ? ORDER BY s.koga, s.es LIMIT 1', sega)[0];
+    if (x) {
+      const pred = x.stapka && JSON.parse(x.stapka);
+      try {
+        if (!this.env.SP_DOMEYN || !this.env.SP_SOBSTVENIK) throw new Error('липсват SP_DOMEYN и SP_SOBSTVENIK');
+        this.graph ??= new Graph(this.env);
+        const s = await stapka(this.graph, { url: x.url, ime: `БулВход, ${x.ime}`, sobstvenik: this.env.SP_SOBSTVENIK }, pred, sega);
+        if (s.sayt) {
+          const r = await this.ctx.exports.Vhod.getByName(x.es).svarzhi(s.sayt, null, { samoPrazen: true });
+          if (r.greshka) throw new Error(r.greshka);
+          await this.ctx.exports.Registar.getByName('registar').zapishiSayt(x.es, s.sayt);
+          this.sql.exec('UPDATE es SET sayt = ? WHERE id = ?', s.sayt, x.es);
+          this.sql.exec("UPDATE saytove SET stapka = NULL, greshka = '' WHERE es = ?", x.es);
+        } else this.sql.exec("UPDATE saytove SET stapka = ?, koga = ?, neuspeshni = 0, greshka = '' WHERE es = ?", JSON.stringify(s), sega + PROVERKA, x.es);
+      } catch (g) {
+        console.error('Сайт за', x.es, g?.message);
+        this.sql.exec('UPDATE saytove SET stapka = ?, koga = ?, neuspeshni = neuspeshni + 1, greshka = ? WHERE es = ?', g?.otnachalo ? null : x.stapka, sega + Math.min(NAY_RYADKO, 30_000 * 2 ** x.neuspeshni), String(g?.message).slice(0, 300), x.es);
+      }
+    }
+    const { koga } = this.#vsichki('SELECT min(s.koga) AS koga FROM saytove s JOIN es e ON e.id = s.es WHERE e.sayt IS NULL')[0];
+    if (koga !== null) await this.ctx.storage.setAlarm(Math.max(Date.now() + 100, koga));
+  }
+  /** От панела: опитва пак веднага, например след поправено право. */
+  async opitaySayt(id) {
+    this.sql.exec('UPDATE saytove SET koga = 0, neuspeshni = 0 WHERE es = ?', id);
+    await this.ctx.storage.setAlarm(Date.now() + 100);
+    return { ok: true };
+  }
+
+  // ---- заявки от собственици
+  zayavi(imeyl, k) {
+    try {
+      const es = this.#vsichki("SELECT id, ime FROM es WHERE id = ? AND st = 'aktivna'", String(k.es ?? ''))[0];
+      iska(es, 'Изберете етажната собственост от списъка.');
+      const x = { ime: tekst(k.ime, 'Въведете трите си имена.').slice(0, 120), obekt: tekst(k.obekt, 'Въведете обекта, например „Ап. 7“.').slice(0, 60), belezhka: String(k.belezhka ?? '').trim().slice(0, 500) };
+      iska(['sobstvenik', 'polzvatel'].includes(k.rolya), 'Изберете собственик или ползвател.');
+      const chakat = this.#vsichki("SELECT es, obekt FROM zayavki WHERE imeyl = ? AND st = 'chaka'", imeyl);
+      iska(!chakat.some((z) => z.es === es.id && zaTarsene(z.obekt) === zaTarsene(x.obekt)), 'Вече сте изпратили заявка за този обект. Домоуправителят трябва да я разгледа.');
+      iska(chakat.length < ZAYAVKI, 'Имате твърде много чакащи заявки.');
+      this.sql.exec("INSERT INTO zayavki (es, imeyl, ime, obekt, rolya, belezhka, st, data) VALUES (?, ?, ?, ?, ?, ?, 'chaka', ?)", es.id, imeyl, x.ime, x.obekt, k.rolya, x.belezhka, dnesVSofia());
+      return { ok: true, es: es.ime, id: es.id, ime: x.ime, obekt: x.obekt };
+    } catch (g) { return otkaz(g); }
+  }
+  moite(imeyl) { return this.#vsichki("SELECT z.id, z.obekt, z.st, z.prichina, z.data, e.ime AS es FROM zayavki z JOIN es e ON e.id = z.es WHERE z.imeyl = ? AND z.st <> 'prieta' ORDER BY z.id DESC LIMIT 20", imeyl); }
+  zayavki(es) { return this.#vsichki("SELECT id, imeyl, ime, obekt, rolya, belezhka, data FROM zayavki WHERE es = ? AND st = 'chaka' ORDER BY id", es); }
+  /** Приема се само заявката на човека, който е получил достъпа. */
+  prieta(es, id, imeyl) { this.sql.exec("UPDATE zayavki SET st = 'prieta' WHERE es = ? AND id = ? AND imeyl = ? AND st = 'chaka'", es, Number(id), imeyl); }
+  otkazhiZayavka(es, id, prichina) {
+    try {
+      const p = tekst(prichina, 'Напишете причина. Човекът ще я види.').slice(0, 500);
+      const z = this.#vsichki("UPDATE zayavki SET st = 'otkazana', prichina = ? WHERE es = ? AND id = ? AND st = 'chaka' RETURNING imeyl, obekt", p, es, Number(id))[0];
+      iska(z, 'Тази заявка вече не чака.');
+      return { ok: true, ...z, prichina: p, es: this.#vsichki('SELECT ime FROM es WHERE id = ?', es)[0]?.ime ?? '' };
+    } catch (g) { return otkaz(g); }
+  }
+
+  // ---- абонаментът
+  #dnevnik() { return this.#vsichki('SELECT zapis FROM abonament ORDER BY n').map((r) => JSON.parse(r.zapis)); }
+  #noviyat(k, o) { return sazday(this.#dnevnik(), k, { vhod: null, ...o }); }
+  #dobavi(z) { this.sql.exec('INSERT INTO abonament VALUES (?, ?)', z.n, JSON.stringify(z)); }
+  abonamentZapis(k, { rolya, koy, vhod = null }) {
+    try {
+      const z = this.#noviyat(k, { rolya, koy, vhod, dnes: dnesVSofia() });
+      this.#dobavi(z);
+      return { ok: true, dnevnik: rolya === 'buladmin' ? this.#dnevnik() : this.abonamentNa(vhod) };
+    } catch (g) { return otkaz(g); }
+  }
+  /** Само записите за един вход и общите цени, без имената на операторите. */
+  abonamentNa(vhod) {
+    const iskaniya = new Set();
+    return this.#dnevnik().filter((z) => { if (z.tip === 'iskane' && z.vhod === vhod) iskaniya.add(z.nomer); return z.tip === 'nastroyki' || z.vhod === vhod || (z.tip !== 'iskane' && iskaniya.has(z.iskane)); })
+      .map((z) => (z.rolya === 'buladmin' ? { ...z, koy: 'БУЛАДМИН' } : z));
+  }
+  /** Дните и цените, които се виждат преди регистрация. */
+  usloviya() { const { iban, ...n } = sastoyanie(this.#dnevnik()).nastroyki; return n; }
+  /** Може ли входът да записва в касата. Без абонамент е само примерът. */
+  mozheDaZapisva(vhod) {
+    const s = sastoyanie(this.#dnevnik());
+    return !s.vhodove.has(vhod) || pozvoleno(sastoyanieNa(s, vhod, dnesVSofia()), 'zapis');
+  }
+
+  // ---- панелът на операторите
+  pregled() {
+    return {
+      es: this.#vsichki('SELECT e.id, e.ime, e.adres, e.upravitel, e.podal, e.st, e.data, e.sayt IS NOT NULL AS sayt, s.url, s.greshka FROM es e LEFT JOIN saytove s ON s.es = e.id ORDER BY e.data DESC, e.id'),
+      dnevnik: this.#dnevnik(), zhurnal: this.#vsichki('SELECT koga, koy, kakvo, es FROM zhurnal ORDER BY n DESC LIMIT 100'),
+    };
+  }
+
+  /** Веднъж на ден: писмата за абонамента и за забавени сайтове. */
+  async dnevno() {
+    const dnes = dnesVSofia(), s = sastoyanie(this.#dnevnik());
+    const TEKST = {
+      iskane: (u) => ['Искане за плащане за БулВход', [`Сумата е ${format(u.suma)}. Платете до ${pokazhiData(u.padezh)}`]],
+      napomnyane: (u) => ['Абонаментът за БулВход се плаща до 3 дни', [`Сумата е ${format(u.suma)}. Срокът е ${pokazhiData(u.padezh)}`]],
+      prosrochen: (u) => ['Абонаментът за БулВход изтече', [`Всичко работи до ${pokazhiData(u.ogranichavaneSled)} След това входът остава само за четене, докато не бъде платен.`]],
+      ogranichen: () => ['Входът е само за четене', ['Справките, документите и декларациите работят. Новите такси, плащания и разходи се отключват след плащане.']],
+      kray_na_abonamenta: (u) => ['Абонаментът за БулВход приключва', [`Последният ден е ${pokazhiData(u.do)} След това входът остава само за четене.`]],
+    };
+    for (const u of uvedomleniya(s, dnes)) {
+      if (this.#vsichki('SELECT 1 FROM pisma WHERE klyuch = ?', u.klyuch).length) continue;
+      const komu = await this.ctx.exports.Vhod.getByName(u.vhod).upraviteli();
+      const [zaglavie, redove] = TEKST[u.vid](u);
+      if (komu.length && await pisma.zaAbonamenta(this.env, komu, { zaglavie, redove: [s.vhodove.get(u.vhod).ime, ...redove], id: u.vhod })) this.vednazh(u.klyuch);
+    }
+    const izdavane = zaIzdavane(s, dnes).length, bezSayt = this.#vsichki("SELECT count(*) AS n FROM es e JOIN saytove s ON s.es = e.id WHERE e.sayt IS NULL AND s.greshka <> ''")[0].n;
+    const redove = [izdavane && `Чакат искане за плащане: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`].filter(Boolean);
+    const operatori = (await this.ctx.exports.Registar.getByName('registar').operatori()).map((x) => x.imeyl);
+    if (redove.length && operatori.length && !this.#vsichki('SELECT 1 FROM pisma WHERE klyuch = ?', `op|${dnes}`).length && await pisma.zaOperatorite(this.env, operatori, 'БулВход: какво чака днес', redove)) this.vednazh(`op|${dnes}`);
+  }
+}

@@ -32,7 +32,7 @@ export function naRedove({ portal: p, kasa }) {
   };
   const s = sastoyanie(kasa);
   const ime = (id) => p.obekti.find((o) => o.id === id)?.ime ?? id ?? '';
-  const chovek = (id) => p.hora.find((x) => x.id === id)?.ime ?? '';
+  const chovek = (id) => (id?.startsWith('op:') ? `БУЛАДМИН, ${id.slice(3)}` : p.hora.find((x) => x.id === id)?.ime ?? '');
 
   dobavi('vhod', 'vhod', p.es.ime, { Adres: p.es.adres, Identifikator: p.es.identifikator }, p.es, 0);
   p.obekti.forEach((o, i) => {
