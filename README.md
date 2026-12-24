@@ -46,21 +46,25 @@ npm run build   # версията за публикуване
 ```
 Install-Module Microsoft.Graph.Authentication -Scope CurrentUser    # ако липсва
 powershell -ExecutionPolicy Bypass -File sharepoint\nastroy.ps1     # веднъж
+powershell -ExecutionPolicy Bypass -File sharepoint\poshta.ps1      # веднъж, за писмата; иска и модула ExchangeOnlineManagement
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primer -Proba
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b -Danni vhodove\primerna-5b.json
 ```
 
+Истинският вход се започва в публикуваната версия с `-Platforma https://www.bulvhod.eu`. Публикуването е с `npx cf deploy --mode production --secrets-file .dev.vars`.
+
 Файлът за нов вход се прави по `vhodove/obrazets.json`. Останалите файлове в `vhodove/` не влизат в репото.
 
 - Приложението има само `Sites.Selected` и право `write` за сайтовете, които скриптът му е дал.
+- Правото за писма се дава в Exchange и е само за кутията `vhod@bulvhod.eu`. Не добавяйте `Mail.Send` в Entra: там то важи за всички кутии.
 - Източникът е колоната „Запис“. Останалите колони са за четене. Поправка направо в списъка не сменя данните в платформата, а изтрит ред от „Дневник на касата“ спира входа.
 - Приетият запис чака в Durable Object, докато стигне до SharePoint, и после се маха оттам. Екранът показва колко записа чакат.
 - Сайтът се създава през `beta` версията на Microsoft Graph. Ако Microsoft я смени, направете сайта ръчно и го подайте с `-SaytUrl`.
-- Тайната на приложението изтича след 12 месеца. Подновява се с `nastroy.ps1`.
+- Приложението се представя със сертификат, не с парола. Той изтича след 12 месеца. Подновява се с `nastroy.ps1`.
 
 ## Още не е свързано
 
-- **Писма.** Кодът за вход се показва на екрана само в примера. Публикуваната версия няма примерен вход и не пуска никого.
+- **Отваряне на входа.** Кодът се изпраща през Exchange от споделената кутия `vhod@bulvhod.eu`. Докато `OTVOREN` в `cloudflare.config.ts` е празно, публикуваната версия не пуска никого.
 - **Срокове и напомняния** през Cloudflare Workflows.
 - **Общо събрание:** покана, кворум и протокол.
 - **Абонамент** на входа.

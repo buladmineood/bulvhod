@@ -22,11 +22,15 @@ function Read-Klyuchove {
 }
 function Connect-Organizatsiya([string[]]$Prava) {
   if (-not (Get-Command Connect-MgGraph -ErrorAction SilentlyContinue)) { throw 'Липсва модул. Пуснете: Install-Module Microsoft.Graph.Authentication -Scope CurrentUser' }
-  Connect-MgGraph -Scopes $Prava -NoWelcome -ContextScope Process
+  # Вече влязла сесия се ползва само ако организацията е посочена предварително с номера си.
+  $gotova = $env:BULVHOD_ORG -and (Get-MgContext)
+  if (-not $gotova) { Connect-MgGraph -Scopes $Prava -NoWelcome -ContextScope Process }
   $org = (Invoke-Graf GET 'v1.0/organization?$select=id,displayName').value[0]
   $akaunt = (Get-MgContext).Account
+  if (-not $akaunt) { $akaunt = (Invoke-Graf GET 'v1.0/me?$select=userPrincipalName').userPrincipalName }
   Write-Host "Организация: $($org.displayName)"
   Write-Host "Влезли сте като: $akaunt"
-  if ((Read-Host 'Това ли е организацията на БУЛАДМИН? Напишете да') -ne 'да') { throw 'Спряно. Нищо не е променено.' }
+  if ($gotova) { if ($org.id -ne $env:BULVHOD_ORG) { throw 'Това не е посочената организация. Нищо не е променено.' } }
+  elseif ((Read-Host 'Това ли е организацията на БУЛАДМИН? Напишете да') -ne 'да') { throw 'Спряно. Нищо не е променено.' }
   [pscustomobject]@{ Id = $org.id; Akaunt = $akaunt }
 }
