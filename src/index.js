@@ -72,6 +72,7 @@ export default {
       if (put[1] === 'kadastar') {
         if (!/^\d{5}$/.test(t.ekatte ?? '') || !/^[\w-]{8,60}$/.test(t.seans ?? '')) return otkaz(422, 'Проверете ЕКАТТЕ и номера на внасянето.');
         if (Array.isArray(t.redove) && Number.isInteger(t.partida)) return kato(await kadastar(t.ekatte).vnesi(t.seans, t.partida, t.redove));
+        if (t.q) return otgovor({ sgradi: await kadastar(t.ekatte).tarsi(String(t.q)) }); // проверка след внасяне
         const r = await kadastar(t.ekatte).zavarshi(t.seans, t.broy);
         if (r.ok) await kadastar('spisak').zapishiNaseleno({ ekatte: t.ekatte, ime: t.ime, obshtina: t.obshtina, broy: r.broy, kam: t.kam, lat: t.lat, lng: t.lng });
         return kato(r);

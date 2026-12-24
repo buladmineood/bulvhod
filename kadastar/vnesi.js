@@ -104,6 +104,8 @@ async function vnesi(x) {
   }
   await izprati();
   await prati({ ekatte: x.ekatte, seans, broy: red.length, ime: x.ime, obshtina: x.obshtina, kam: data, lat: sreda('lat'), lng: sreda('lng') });
+  const { sgradi: proba } = await prati({ ekatte: x.ekatte, seans, q: red[0].id });
+  if (proba[0]?.id !== red[0].id) throw new Error('внесено е, но търсенето не намира първата сграда');
   pishiJson(imeVneseno, { ...chetiJson(imeVneseno, {}), [x.ekatte]: data });
   return `${red.length} сгради, ${red.reduce((a, s) => a + s.obekti.length, 0)} обекта`;
 }

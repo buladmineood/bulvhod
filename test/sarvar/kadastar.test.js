@@ -22,6 +22,7 @@ test('кадастърът се внася наведнъж, търси се и 
   expect((await vnesi({ seans: 'seans-0001', broy: 4, ...kray })).status).toBe(409);
   expect((await vnesi({ seans: 'seans-0001', broy: 3, ...kray })).x).toEqual({ ok: true, broy: 3 });
 
+  expect((await vnesi({ seans: 'seans-0001', q: '00001.1.8.1' })).x.sgradi).toHaveLength(1);
   expect((await api('kadastar')).status).toBe(401);
   expect((await api('kadastar', { sesiya })).x.naseleni).toMatchObject([{ ekatte: '00001', broy: 3 }]);
   const tarsi = async (q) => (await api(`kadastar/00001?q=${encodeURIComponent(q)}`, { sesiya })).x.sgradi.map((s) => s.id);
