@@ -137,7 +137,9 @@ export async function pdfOt(list, zaglavie) {
   const linia = (x1, y1, x2, debela = 0.6, tsvyat = LINIYA) => d.moveTo(x1, y1).lineTo(x2, y1).lineWidth(debela).strokeColor(tsvyat).stroke();
 
   function tekst(el, stil, predi, sled, zaedno = 0) {
-    const rr = redove(dumi(el, stil), SH);
+    const d_ = dumi(el, stil);
+    if (el.tagName === 'LI') d_.unshift({ t: '–', b: false, r: 9.5, c: MASTILO, sled: true });
+    const rr = redove(d_, SH);
     if (y > GORE) y += predi;
     mestoZa(visRed(rr[0]) * Math.min(rr.length, 2) + zaedno);
     for (const r of rr) { mestoZa(visRed(r)); y = pishi([r], L, y, SH); }
@@ -244,6 +246,7 @@ export async function pdfOt(list, zaglavie) {
       else if (x.tagName === 'H2') tekst(x, { b: true, r: 15 }, 0, 3, 40);
       else if (x.tagName === 'H3') tekst(x, { b: true, r: 11 }, 12, 4, 46);
       else if (x.tagName === 'P') tekst(x, x.classList.contains('s') ? { r: 8.7, c: TIHO } : {}, 0, 5);
+      else if (x.tagName === 'LI') tekst(x, {}, 0, 3);
       else if (x.tagName === 'TABLE') tablitsa(x);
       else if (x.classList.contains('podpisi')) podpisi(x);
       else if (x.classList.contains('koloni')) koloni(x);

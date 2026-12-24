@@ -1,22 +1,22 @@
 // Един вход = един Durable Object. Всички промени минават оттук една по една,
 // затова поредните номера на квитанциите не могат да се повторят.
 import { DurableObject } from 'cloudflare:workers';
-import { sazday, sastoyanie, PRAVA as PRAVA_KASA, Greshka as GreshkaKasa } from '../public/kasa/src/dnevnik.js';
+import { sastoyanie, Greshka as GreshkaKasa } from '../public/kasa/src/dnevnik.js';
 import { dnesVSofia } from '../public/kasa/src/dati.js';
 import { primer as primerKasa } from '../public/kasa/src/primer.js';
-import { napravi, roliNa, Greshka } from '../public/portal/src/portal.js';
+import { roliNa, Greshka } from '../public/portal/src/portal.js';
 import { primer as primerPortal } from '../public/portal/src/primer.js';
 import { posledenIzbor } from '../public/portal/src/organi.js';
 import { moga } from '../public/portal/src/prava.js';
-import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from './izgled.js';
-import { svarzhiIzbranite, otDanni } from './start.js';
+import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from '../public/portal/src/izgled.js';
+import { vPortala, vKasata } from '../public/portal/src/zapis.js';
+import { otDanni } from './start.js';
 import { Lokalen } from './sklad/lokalen.js';
 import { SharePoint } from './sklad/sharepoint.js';
 import { GreshkaGraph } from './sklad/graph.js';
 
 const NYAMA = { status: 403, greshka: 'Нямате достъп до този вход.' };
 const NE_OTGOVARYA = { status: 503, greshka: 'Данните на входа временно не са достъпни. Опитайте след минута.' };
-const KOMANDI_PORTAL = ['izbor', 'kontakt', 'obshtina', 'sgrada', 'obekt', 'dostap', 'kraydostap', 'pomoshtnik', 'deklaratsiya', 'vpishi', 'varni'];
 const NAY_RYADKO = 60 * 60_000;
 
 export class Vhod extends DurableObject {
@@ -139,35 +139,11 @@ export class Vhod extends DurableObject {
   }
 
   zapishiPortal(imeyl, k, klyuch) {
-    return this.#vednazh(imeyl, klyuch, (pred, p, dnes) => {
-      if (!KOMANDI_PORTAL.includes(k?.tip)) throw new Greshka('Непознато действие.');
-      let { portal: s, kasa } = pred;
-      if (k.tip === 'izbor') {
-        const { chlenove, hora } = svarzhiIzbranite(s.hora, k.chlenove);
-        s = { ...s, hora };
-        k = { ...k, chlenove };
-      }
-      const portal = napravi(s, k, { koy: p.id, dnes, vnoska: sastoyanie(kasa).nastroyki.remont });
-      if (k.tip === 'vpishi') kasa = this.#sBroya(s, k, kasa, p);
-      return { sled: { portal, kasa }, rezultat: { ok: true } };
-    });
+    return this.#vednazh(imeyl, klyuch, (pred, p, dnes) => ({ sled: vPortala(pred, k, p, dnes), rezultat: { ok: true } }));
   }
-  /** Вписаната декларация и броят хора за таксите се записват заедно или никак. */
-  #sBroya(s, k, kasa, p) {
-    const { obekt } = s.deklaratsii.find((x) => x.id === k.id);
-    const sega = sastoyanie(kasa).obekti.find((o) => o.id === obekt);
-    const broy = { lica: k.lica, deca: k.deca, zhivotni: k.zhivotni };
-    if (Object.keys(broy).every((x) => broy[x] === sega[x])) return kasa;
-    return [...kasa, sazday(kasa, { tip: 'obitateli', obekt, ...broy }, { rolya: 'domoupravitel', koy: p.ime })];
-  }
-
   async zapishiKasa(imeyl, k, klyuch, ot) {
     const r = await this.#vednazh(imeyl, klyuch, (pred, p, dnes) => {
-      const rolya = rolyaVKasata(pred.portal, p.id, dnes);
-      if (!rolya) throw new Greshka(NYAMA.greshka);
-      if (!Object.hasOwn(PRAVA_KASA, String(k?.tip))) throw new Greshka('Непознато действие.');
-      if (rolya === 'pomoshtnik' && !zapisiNaPomoshtnika(pred.portal, p.id, dnes).includes(k.tip)) throw new Greshka('Домоуправителят не Ви е дал това право.');
-      const z = sazday(pred.kasa, k, { rolya, koy: p.ime });
+      const z = vKasata(pred, k, p, dnes);
       return { sled: { ...pred, kasa: [...pred.kasa, z] }, rezultat: { n: z.n } }; // само номер: личните данни са в склада
     });
     if (r.greshka) return r;

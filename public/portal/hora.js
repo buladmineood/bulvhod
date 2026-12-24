@@ -1,13 +1,13 @@
 // „Хора и достъп“: кой какъв е във входа, докъде е стигнал с профила си и какво му е позволено.
 import { h, znak } from '../kasa/src/html.js';
-import { dnesVSofia, pokazhiData, pokazhiChas } from '../kasa/src/dati.js';
+import { dnesVSofia, sega, pokazhiData, pokazhiChas } from '../kasa/src/dati.js';
 import { GRUPI, spisak, pokritie, segashni, sastoyanieNaDostapa } from './src/dostap.js';
 import { ROLI, POMOSHTNIK, deystva } from './src/prava.js';
 
 const DEN = 86_400_000;
 const den = (ms) => dnesVSofia(new Date(ms));
 /** „днес“, „вчера“ или датата. */
-const koga = (ms) => (den(ms) === den(Date.now()) ? 'днес' : den(ms) === den(Date.now() - DEN) ? 'вчера' : pokazhiData(den(ms)));
+const koga = (ms) => (den(ms) === den(sega()) ? 'днес' : den(ms) === den(sega() - DEN) ? 'вчера' : pokazhiData(den(ms)));
 const NACHIN = { parola: 'с парола', vrazka: 'с връзка по имейл', google: 'с Google', microsoft: 'с Microsoft' };
 const SAST = {
   aktiven: () => znak('ok', 'Активен'),
@@ -22,7 +22,7 @@ const b = (a, id, t, kl = 'link') => h`<button type="button" class="${kl}" data-
 const DEYSTVIE = { pokanen: 'Нова връзка', iztekla: 'Нова връзка', nepokanen: 'Поканете' };
 
 export function hora({ s, sastoyaniya, zayavki, dnes, filtar }) {
-  const vsichki = spisak(s, sastoyaniya, dnes, Date.now()), p = pokritie(s, sastoyaniya, dnes);
+  const vsichki = spisak(s, sastoyaniya, dnes, sega()), p = pokritie(s, sastoyaniya, dnes);
   const broy = Object.fromEntries(Object.keys(GRUPI).map((g) => [g, vsichki.filter((x) => x.grupi.includes(g)).length])), g = broy[filtar] ? filtar : 'vsichki';
   const bez = vsichki.filter((x) => x.vrazka && ['iztekla', 'nepokanen'].includes(x.dostap.st)).length;
   return h`<div class="gl"><h1>${sastoyaniya ? `${p.s} от ${p.ot} обекта имат достъп` : 'Хора и достъп'}</h1><div class="butoni">${bez > 0 && b('pokaniVsichki', '', `Поканете всички без достъп (${bez})`, 'vtori')}${b('spisak', '', 'Добавете от списък', 'vtori')}<button type="button" data-a="dostap">Добавете човек</button></div></div>
@@ -35,7 +35,7 @@ export function hora({ s, sastoyaniya, zayavki, dnes, filtar }) {
 export function chovek({ s, sastoyaniya, dnes, id, dom }) {
   const c = s.hora.find((x) => x.id === id);
   if (!c) return h`<p><a href="#hora">Хора и достъп</a></p><h1>Няма такъв човек</h1>`;
-  const roli = segashni(s, id, dnes), prof = sastoyaniya?.[id], d = sastoyanieNaDostapa(s, id, prof, dnes, Date.now());
+  const roli = segashni(s, id, dnes), prof = sastoyaniya?.[id], d = sastoyanieNaDostapa(s, id, prof, dnes, sega());
   const minali = s.vrazki.filter((x) => x.potrebitel === id && x.obekt !== null && x.do && x.do < dnes);
   const ime = (x) => (x.obekt === null ? ROLI[x.rolya] : `${ROLI[x.rolya]} на ${s.obekti.find((o) => o.id === x.obekt)?.ime}`);
   const izbran = roli.some((x) => !x.id && x.rolya !== 'pomoshtnik'), pomoshtnik = roli.find((x) => x.rolya === 'pomoshtnik');

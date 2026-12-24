@@ -1,7 +1,7 @@
 import { Html, parche, h, $, znak, opts } from '../kasa/src/html.js';
 import { svaliList } from '../kasa/src/svali.js';
 import { format } from '../kasa/src/pari.js';
-import { dnesVSofia, pokazhiData } from '../kasa/src/dati.js';
+import { dnesVSofia, sega, pokazhiData } from '../kasa/src/dati.js';
 import { pokazhiProcent } from '../kasa/src/taksi.js';
 import { cheti, prati, zapishi as naSarvara, lenta, kamVlizane, neTragna, chakat } from '../obshto/api.js';
 import { moiteObekti, upravlenieto, knigata, horaV, Greshka } from './src/portal.js';
@@ -264,7 +264,7 @@ const zatvori = () => $('#prozorets').close();
 const pitay = (zaglavie, tyalo, buton, pri) => otvori(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`, pri);
 const svali = (el, ime) => svaliList(el, ime).catch(() => kazhi('Файлът не беше свален.'));
 
-const dostapatNa = (id) => horata(s, sastoyaniya, dnes(), Date.now()).find((x) => x.id === id);
+const dostapatNa = (id) => horata(s, sastoyaniya, dnes(), sega()).find((x) => x.id === id);
 const ednakvo = (a, b) => { const x = (t) => String(t).toLowerCase().replace(/апартамент/g, 'ап').replace(/[^\p{L}\d]/gu, ''); return x(a) === x(b); };
 const dostapPoleta = (z) => h`<div class="poleta"><label for="d-i">Три имена<input id="d-i" name="ime" value="${z?.ime ?? ''}" required></label><label for="d-e">Имейл за вход<input id="d-e" name="imeyl" type="email" value="${z?.imeyl ?? ''}" ${z ? 'disabled' : ''} required></label><label for="d-r">Качество<select id="d-r" name="rolya">${opts([['sobstvenik', 'Собственик'], ['polzvatel', 'Ползвател']], z?.rolya)}</select></label><label for="d-o">От дата<input id="d-o" name="ot" type="date" value="${dnes()}" required></label></div><p class="s">Човекът получава писмо. От тази дата тече и 15-дневният срок за декларация. Проверете документа за собственост, преди да дадете достъп.</p>`;
 /** Редовете от списъка с покани. Всичко се проверява, преди да тръгне първото писмо. */
@@ -426,7 +426,7 @@ try {
   const l = await lenta('portal');
   ({ pat, primer } = l);
   primer &&= l.v.id === 'primer';
-  kam = (put, ekran) => `/${put}/?${l.op ? 'op' : 'v'}=${l.v.id}#${ekran}`;
+  kam = (put, ekran) => `/${put}/?${l.dopalva}#${ekran}`;
   priemi(await cheti(`${pat}/portal`));
   await Promise.all([novini(), zarediKasata()]);
   addEventListener('hashchange', ekran);

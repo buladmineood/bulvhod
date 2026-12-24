@@ -1,29 +1,15 @@
 // Начало на нов вход от файл: обектите, началните салда и първото управление.
 import { sazday } from '../public/kasa/src/dnevnik.js';
 import { procheti } from '../public/kasa/src/pari.js';
-import { iska, imeyl } from '../public/portal/src/greshka.js';
+import { iska } from '../public/portal/src/greshka.js';
 import { idealni } from '../public/portal/src/deklaratsii.js';
 import { idObekt, idSgrada } from '../public/portal/src/kais.js';
+import { svarzhiIzbranite } from '../public/portal/src/zapis.js';
 import { noviyatIzbor } from '../public/portal/src/organi.js';
 import { Greshka } from '../public/portal/src/greshka.js';
 import { Greshka as GreshkaKasa } from '../public/kasa/src/dnevnik.js';
 
 const pari = (x, kakvo) => { const c = procheti(x); iska(c !== null, `${kakvo}: въведете сума като „24,00“.`); return c; };
-
-/** Достъпът на избраните се определя по имейла за вход, а не от изпратеното от браузъра. */
-export function svarzhiIzbranite(hora, chlenove) {
-  const novi = [...hora];
-  return {
-    chlenove: chlenove.map((c) => {
-      const m = imeyl(c.imeyl, false);
-      if (!m) return { ...c, potrebitel: null };
-      let p = novi.find((x) => x.imeyl === m);
-      if (!p) novi.push((p = { id: `u${novi.length + 1}`, ime: String(c.ime ?? '').trim(), imeyl: m }));
-      return { ...c, potrebitel: p.id };
-    }),
-    hora: novi,
-  };
-}
 
 /** Като `zapochni`, но всяка грешка в данните е с текст за човека, който ги е въвел. */
 export function otDanni(danni, dnes) {

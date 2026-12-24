@@ -1,10 +1,10 @@
 // Какво напуска сървъра. Екранът получава само това, което се полага на влезлия човек,
 // в същата форма като пълното състояние, за да работят върху него функциите от portal.js.
-import { chlenstva, deystva, moga, pomaga } from '../public/portal/src/prava.js';
-import { ORGANI, posledenIzbor } from '../public/portal/src/organi.js';
-import { dalzhi, saldo } from '../public/kasa/src/dnevnik.js';
-import { otchet } from '../public/kasa/src/otcheti.js';
-import { sbor } from '../public/kasa/src/pari.js';
+import { chlenstva, deystva, moga, pomaga } from './prava.js';
+import { ORGANI, posledenIzbor } from './organi.js';
+import { dalzhi, saldo } from '../../kasa/src/dnevnik.js';
+import { otchet } from '../../kasa/src/otcheti.js';
+import { sbor } from '../../kasa/src/pari.js';
 
 const V_KASATA = ['kasier', 'domoupravitel', 'kontrolyor'];
 

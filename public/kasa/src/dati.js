@@ -2,8 +2,11 @@
 
 const MESETSI = ['януари', 'февруари', 'март', 'април', 'май', 'юни', 'юли', 'август', 'септември', 'октомври', 'ноември', 'декември'];
 
-export const dnesVSofia = (sega = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(sega);
+let fiksiran = null; // само демонстрацията спира часовника, за да са верни измислените ѝ дати
+export const spriChasovnika = (ms) => { fiksiran = ms; };
+export const sega = () => fiksiran ?? Date.now();
+export const dnesVSofia = (x = new Date(sega())) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(x);
 
 export function validnaData(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? '')) return false;
