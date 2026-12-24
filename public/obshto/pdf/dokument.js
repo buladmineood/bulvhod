@@ -55,7 +55,7 @@ export async function pdfOt(list, zaglavie) {
     // Отваря се без парола. Паролата на собственика не се пази никъде, затова никой не може да вдигне забраната с нея.
     ownerPassword: kod,
     permissions: { printing: 'highResolution', copying: true, contentAccessibility: true, modifying: false, annotating: false, fillingForms: false, documentAssembly: false },
-    info: { Title: zaglavie, Author: KOY, Creator: KAKVO, Producer: `${KOY}, ${KAKVO}`, Subject: 'Документ на етажна собственост', Keywords: 'БулВход, БУЛАДМИН, етажна собственост', CreationDate: sega, ModDate: sega },
+    info: { Title: zaglavie, Author: KOY, Creator: KAKVO, Producer: `${KOY}, ${KAKVO}`, Subject: list.dataset.predmet ?? 'Документ на етажна собственост', Keywords: 'БулВход, БУЛАДМИН, етажна собственост', CreationDate: sega, ModDate: sega },
   });
   const chasti = [], kray = new Promise((da, ne) => { d.on('data', (x) => chasti.push(x)); d.on('end', da); d.on('error', ne); });
   for (const [ime, x] of shriftove) d.registerFont(ime, x);
@@ -199,6 +199,34 @@ export async function pdfOt(list, zaglavie) {
     k.forEach((x, i) => { linia(L + i * (w + razst), y, L + i * (w + razst) + w, 0.7, '#85806f'); pishi(redove(dumi(x, { r: 9 }), w), L + i * (w + razst), y + 4, w); });
     y += 24;
   }
+  /** Текст един до друг: всяко дете е колона от абзаци. */
+  const abzatsi = (el, w) => [...el.children].map((p) => redove(dumi(p, p.classList.contains('s') ? { r: 8.7, c: TIHO } : {}), w));
+  function koloni(el) {
+    const k = [...el.children], razst = 24, w = (SH - razst * (k.length - 1)) / k.length, vs = k.map((x) => abzatsi(x, w));
+    const v = Math.max(...vs.map((a) => a.reduce((s, rr) => s + visoko(rr) + 1.5, 0)));
+    y += 8;
+    mestoZa(v);
+    vs.forEach((a, i) => { let yy = y; for (const rr of a) yy = pishi(rr, L + i * (w + razst), yy, w) + 1.5; });
+    y += v + 10;
+  }
+  /** Кутията за плащане: вляво текст, вдясно QR код. */
+  function kutiya(el) {
+    const svg = el.querySelector('svg'), q = svg ? 92 : 0, p = 14, w = SH - 9 - 3 * p - q, a = abzatsi(el.firstElementChild, w);
+    const v = Math.max(q, a.reduce((s, rr) => s + visoko(rr) + 2, 0)) + 2 * p;
+    y += 8;
+    mestoZa(v);
+    d.rect(L, y, SH, v).fill(FON);
+    d.rect(L, y, 9, v).fill(ZLATO);
+    let yy = y + p;
+    for (const rr of a) yy = pishi(rr, L + 9 + p, yy, w) + 2;
+    if (svg) {
+      const n = svg.viewBox.baseVal?.width || Number(svg.getAttribute('viewBox').split(' ')[2]), x = L + SH - p - q;
+      d.rect(x, y + p, q, q).fill('#ffffff');
+      d.save().translate(x + 6, y + p + 6).scale((q - 12) / n).path(svg.querySelector('path').getAttribute('d')).fill('#000000');
+      d.restore();
+    }
+    y += v + 12;
+  }
   function glava(el) {
     const m = 128 / 286;
     d.save().translate(L, y).scale(m);
@@ -218,6 +246,8 @@ export async function pdfOt(list, zaglavie) {
       else if (x.tagName === 'P') tekst(x, x.classList.contains('s') ? { r: 8.7, c: TIHO } : {}, 0, 5);
       else if (x.tagName === 'TABLE') tablitsa(x);
       else if (x.classList.contains('podpisi')) podpisi(x);
+      else if (x.classList.contains('koloni')) koloni(x);
+      else if (x.classList.contains('kutiya')) kutiya(x);
       else blok(x);
     }
   }

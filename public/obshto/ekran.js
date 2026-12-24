@@ -7,8 +7,10 @@ export function kazhi(x) { clearTimeout(t); $('#saobshtenie').textContent = x; t
 export const zatvori = () => $('#prozorets').close();
 export function pitay(zaglavie, tyalo, buton, pri) {
   sled = pri;
-  $('#prozorets').innerHTML = parche(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`);
-  $('#prozorets').showModal();
+  const p = $('#prozorets');
+  p.classList.remove('shirok');
+  p.innerHTML = parche(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`);
+  if (!p.open) p.showModal();
 }
 /** `deystviya` са по data-a, `formi` по data-f. След успешна форма екранът се рисува наново. */
 export function svarzhi({ deystviya, formi = {}, risuvay }) {

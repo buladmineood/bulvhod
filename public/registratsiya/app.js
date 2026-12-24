@@ -42,7 +42,11 @@ function risuvay() {
   <section class="karta"><h2>5. Парите днес</h2><p class="s">Колко има в деня на регистрацията. Празно поле е нула.</p><div class="poleta">${pole('s-poddrazhka-kasa', 'В брой, за поддържане, €', { pari: true, po: true })}${pole('s-remont-kasa', 'В брой, за ремонт, €', { pari: true, po: true })}${pole('s-poddrazhka-smetka_poddrazhka', 'По сметката за поддържане, €', { pari: true, po: true })}${pole('s-remont-smetka_remont', 'По сметката за ремонт, €', { pari: true, po: true })}</div></section>
   <section class="karta"><h2>6. Абонамент</h2><fieldset>${Object.entries(PLANOVE).map(([k, p]) => h`<label class="izbor"><input type="radio" name="plan" value="${k}" ${k === 'mesechen' ? 'checked' : ''}><span>${p.ime}, <span data-tsena="${k}">${tsena(k)}</span></span></label>`)}</fieldset>
     <p class="s">През пробния период не се плаща. Ако след него няма плащане, още ${usloviya.gratisniDni} дни всичко работи, после касата остава само за четене.</p></section>
-  <label class="izbor"><input type="checkbox" name="saglasen" required>Общото събрание ме е избрало да управлявам този вход и данните са верни</label>
+  <section class="karta"><h2>7. Потвърдете от името на входа</h2>
+    <label class="izbor potvardi"><input type="checkbox" name="saglasen" required><span>Общото събрание ме избра да управлявам този вход и данните са верни.</span></label>
+    <label class="izbor potvardi"><input type="checkbox" name="usloviya" required><span>Приемам <a href="/usloviya/" target="_blank" rel="noopener">условията за ползване</a> от името на етажната собственост.</span></label>
+    <label class="izbor potvardi"><input type="checkbox" name="dogovor" required><span>Приемам <a href="/dogovor/" target="_blank" rel="noopener">договора за обработване на лични данни</a>. БУЛАДМИН пази данните на входа по указания на етажната собственост.</span></label>
+    <p class="s">Записват се версията, датата и кой е приел. При нова версия питаме отново при влизане.</p></section>
   <p class="greshka" role="alert"></p><div class="butoni"><button>Регистрирайте входа</button></div></form>`);
   savet = 0;
   sboruvay();
@@ -109,7 +113,7 @@ svarzhi({
   },
   formi: {
     registratsiya: async (f) => {
-      const r = await prati('registratsiya', { danni: danni(f), plan: f.plan, eik: f.eik, saglasen: f.saglasen === 'on' });
+      const r = await prati('registratsiya', { danni: danni(f), plan: f.plan, eik: f.eik, saglasen: f.saglasen === 'on', usloviya: f.usloviya === 'on', dogovor: f.dogovor === 'on' });
       clearTimeout(sled);
       sessionStorage.removeItem(CHERNOVA);
       $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><h1>Входът е регистриран</h1></div><p style="margin-top:20px">${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>

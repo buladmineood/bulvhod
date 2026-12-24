@@ -1,6 +1,7 @@
 import { cheti, prati, sledVlizane } from '../obshto/api.js';
-import { pokazhiChas } from '../kasa/src/dati.js';
+import { pokazhiChas, pokazhiData } from '../kasa/src/dati.js';
 import { h, parche, $ } from '../kasa/src/html.js';
+import { VERSII } from '../obshto/versii.js';
 
 const vlyazoh = () => location.assign(sledVlizane() ?? '/profil/');
 let t = null; // жетонът от връзката
@@ -29,9 +30,19 @@ async function otvori(zheton) {
   if (v.nyama) return ekran('poiskay', 'Връзката вече е използвана', 'Всяка връзка работи веднъж. Влезте с паролата си или поискайте нова връзка.');
   if (!v.vazhi) return ekran('iztekla', 'Връзката е изтекла', `Важеше до ${pokazhiChas(v.do)} Ще Ви пратим нова на ${v.imeyl}.`);
   $('#imeyl-n').value = v.imeyl;
+  $('#u-nova').hidden = v.usloviya;
+  $('#u-nova input').required = !v.usloviya;
   $('#bez-parola').textContent = v.imaParola ? 'Влезте, без да сменяте паролата' : 'Продължете без парола';
   ekran('nova', v.imaParola ? 'Сложете нова парола' : 'Изберете парола', v.vid === 'aktivirane' ? `Имейлът ${v.imeyl} е потвърден.` : `За профила ${v.imeyl}.`);
 }
+const zapomni = () => $('.zapomni').checked;
+const izbori = () => ({ zapomni: zapomni(), ...(!$('#u-nova').hidden && { usloviya: $('#u-nova input').checked }) });
+for (const x of document.querySelectorAll('.versiya')) x.textContent = `версия ${VERSII.usloviya.nomer} от ${pokazhiData(VERSII.usloviya.ot)}`;
+// Отметката е една и съща на всички екрани и важи и за Google и Microsoft.
+for (const x of document.querySelectorAll('.zapomni')) x.addEventListener('change', () => {
+  for (const y of document.querySelectorAll('.zapomni')) y.checked = x.checked;
+  for (const d of ['google', 'microsoft']) $(`#d-${d}`).href = `/api/oauth/${d}/nachalo${x.checked ? '?zapomni=1' : ''}`;
+});
 function forma(id, pri) {
   $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -42,11 +53,12 @@ function forma(id, pri) {
     b.disabled = false;
   });
 }
-forma('#f-parola', async () => { await prati('parola', { imeyl: $('#imeyl-p').value.trim(), parola: $('#parola').value }); vlyazoh(); });
+forma('#f-parola', async () => { await prati('parola', { imeyl: $('#imeyl-p').value.trim(), parola: $('#parola').value, zapomni: zapomni() }); vlyazoh(); });
 forma('#f-imeyl', async () => { const m = $('#imeyl').value.trim(), r = await prati('vrazka', { imeyl: m }); if (r.t) await otvori(r.t); else prateno(m); });
-forma('#f-nova', async () => { await prati('aktivirai', { t, parola: $('#nova').value }); vlyazoh(); });
+forma('#f-nova', async () => { await prati('aktivirai', { t, parola: $('#nova').value, ...izbori() }); vlyazoh(); });
+forma('#f-usloviya', async () => { await prati('priemi', { usloviya: true }); vlyazoh(); });
 forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
-$('#bez-parola').addEventListener('click', async () => { try { await prati('aktivirai', { t }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; } });
+$('#bez-parola').addEventListener('click', async () => { if (!$('#u-nova input').reportValidity()) return; try { await prati('aktivirai', { t, ...izbori() }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; } });
 $('#s-zabravena').addEventListener('click', () => poiskay(false));
 $('#s-nov').addEventListener('click', () => poiskay(true));
 for (const b of document.querySelectorAll('[data-nazad]')) b.addEventListener('click', vhod);
@@ -65,10 +77,11 @@ if (primer) {
   $('#hora').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]');
     if (!b) return;
-    try { await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; }
+    try { await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t, usloviya: true }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; }
   });
 }
 if (otvoren === false) { ekran('prateno', 'Входът още не е отворен', 'Подготвяме платформата. Влизането ще започне скоро.'); $('[data-ekran=prateno] .link').hidden = true; }
 else if (zheton) await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+else if (q.has('usloviya')) ekran('usloviya', 'Преди да продължите', 'Условията за ползване са нови. Прочетете ги и решете дали да ги приемете.');
 else if (q.has('potvardi')) ekran('prateno', 'Потвърдете имейла си', `Изпратихме връзка на ${sNachalo}. Отворете я в този браузър и следващия път ще влизате направо.`);
 else { vhod(); if (sNachalo) $('#obshta').textContent = 'Влизането не завърши. Опитайте пак или влезте с имейл.'; }

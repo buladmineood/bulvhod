@@ -24,7 +24,7 @@
       <a href="/api/oauth/microsoft/nachalo" id="d-microsoft" hidden><svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg>Продължете с Microsoft</a>
     </div>
     <p class="ili" id="ili" hidden>или с имейл</p>
-    <form id="f-parola"><label>Имейл<input id="imeyl-p" type="email" autocomplete="username" placeholder="ime@primer.bg" required></label><label>Парола<input id="parola" type="password" autocomplete="current-password" required></label><p class="greshka" role="alert"></p><button class="buton">Влезте</button></form>
+    <form id="f-parola"><label>Имейл<input id="imeyl-p" type="email" autocomplete="username" placeholder="ime@primer.bg" required></label><label>Парола<input id="parola" type="password" autocomplete="current-password" required></label><label class="otmetka"><input type="checkbox" class="zapomni"><span>Запомнете това устройство за 30 дни</span></label><p class="greshka" role="alert"></p><button class="buton">Влезте</button></form>
     <p class="dve-vrazki"><button type="button" class="link" id="s-zabravena">Забравена парола</button><button type="button" class="link" id="s-nov">Нов профил</button></p>
   </section>
   <section data-ekran="poiskay" hidden>
@@ -32,12 +32,16 @@
   </section>
   <section data-ekran="prateno" hidden><button type="button" class="link" data-nazad>Обратно към входа</button></section>
   <section data-ekran="nova" hidden>
-    <form id="f-nova"><input id="imeyl-n" type="email" autocomplete="username" hidden><label>Парола<input id="nova" type="password" autocomplete="new-password" minlength="10" maxlength="200" required><small>Поне 10 знака. Най-лесно се помни кратко изречение.</small></label><p class="greshka" role="alert"></p><button class="buton">Запазете и влезте</button><button type="button" class="link" id="bez-parola">Продължете без парола</button></form>
+    <form id="f-nova"><input id="imeyl-n" type="email" autocomplete="username" hidden><label>Парола<input id="nova" type="password" autocomplete="new-password" minlength="10" maxlength="200" required><small>Поне 10 знака. Най-лесно се помни кратко изречение.</small></label><div class="uslovie" id="u-nova"><label class="otmetka"><input type="checkbox" required><span>Приемам <a href="/usloviya/" target="_blank" rel="noopener">условията за ползване</a>, <span class="versiya"></span></span></label><div class="kutiya"><b>Личните Ви данни</b><p>Пазим имейла, името и влизанията Ви, за да имате достъп. Пълният текст е в <a href="/poveritelnost/" target="_blank" rel="noopener">Лични данни</a>. За това не се иска съгласие.</p></div></div><label class="otmetka"><input type="checkbox" class="zapomni"><span>Запомнете това устройство за 30 дни</span></label><p class="greshka" role="alert"></p><button class="buton">Запазете и влезте</button><button type="button" class="link" id="bez-parola">Продължете без парола</button></form>
   </section>
   <section data-ekran="iztekla" hidden>
     <form id="f-iztekla"><p class="greshka" role="alert"></p><button class="buton">Изпратете нова връзка</button><button type="button" class="link" data-nazad>Обратно към входа</button></form>
   </section>
+  <section data-ekran="usloviya" hidden>
+    <form id="f-usloviya"><div class="uslovie" id="u-otnovo"><label class="otmetka"><input type="checkbox" required><span>Приемам <a href="/usloviya/" target="_blank" rel="noopener">условията за ползване</a>, <span class="versiya"></span></span></label><div class="kutiya"><b>Личните Ви данни</b><p>Пазим имейла, името и влизанията Ви, за да имате достъп. Пълният текст е в <a href="/poveritelnost/" target="_blank" rel="noopener">Лични данни</a>. За това не се иска съгласие.</p></div></div><p class="greshka" role="alert"></p><button class="buton">Приемам и продължавам</button><p class="s">Копие от условията идва на имейла Ви. Без приемане може само да <a href="/profil/#danni">свалите данните си или да изтриете профила</a>.</p></form>
+  </section>
   <section class="primer" id="primer" hidden><h2 style="font-size:20px">Разгледайте примерния вход</h2><p class="s">Хората и сумите са измислени. Изберете като кого да влезете.</p><div id="hora"></div></section>
+  <p class="s dolna"><a href="/usloviya/">Условия за ползване</a> <a href="/poveritelnost/">Лични данни</a></p>
 </div></main>
 <script type="module" src="app.js"></script>
 </body>

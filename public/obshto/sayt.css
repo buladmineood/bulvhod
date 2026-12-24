@@ -86,3 +86,12 @@ input { display: block; width: 100%; min-height: 50px; margin-top: 6px; padding:
 .ili::before, .ili::after { content: ''; border-top: 1px solid var(--line-strong); }
 .buton.vtori { background: transparent; color: var(--ink); }
 .vlizane .buton.vtori:hover { background: var(--surface-300); }
+/* отметки и условия */
+.otmetka { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; font-size: 16px; line-height: 24px; cursor: pointer; }
+.otmetka input { width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; padding: 0; flex: none; accent-color: var(--primary); }
+.otmetka a, .kutiya a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.uslovie { display: grid; gap: 16px; }
+.kutiya { background: var(--surface-300); border-radius: var(--radius-md); padding: 14px 16px; font-size: 15px; line-height: 23px; }
+.kutiya p { margin: 2px 0 0; }
+.vlizane .dolna { margin-top: 32px; display: flex; gap: 20px; }
+.vlizane .s a { color: inherit; }

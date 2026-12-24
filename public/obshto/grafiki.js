@@ -13,23 +13,24 @@ export function vrah(nay) {
 }
 const legenda = (redove) => h`<ul class="legenda">${redove.map(([k, t]) => h`<li class="${k}">${t}</li>`)}</ul>`;
 
-/** Двойни колони по месеци: [{ period, a, b }]. Същите числа стоят и в таблицата под тях. */
+/** Колони по месеци, една или две редици: [{ period, a, b }]. Същите числа стоят и в таблицата под тях. */
 export function koloni(danni, [imeA, imeB]) {
-  const W = 640, H = 220, L = 46, D = 26, G = 12, V = H - D - G, nay = vrah(Math.max(...danni.map((x) => Math.max(x.a, x.b))));
+  const dve = Boolean(imeB), zaglavie = dve ? `${imeA} и ${imeB.toLowerCase()} по месеци` : `${imeA} по месеци`;
+  const W = 640, H = 220, L = 46, D = 26, G = 12, V = H - D - G, nay = vrah(Math.max(...danni.map((x) => Math.max(x.a, x.b ?? 0))));
   const st = (W - L) / danni.length, w = Math.min(22, st / 2 - 6), y = (v) => G + V - V * Math.max(0, v) / nay;
   const kolona = (x, v, kl) => { const r = Math.min(4, y(0) - y(v)); return v > 0 && h`<path class="${kl}" d="M${x} ${y(0)}V${y(v) + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${y(0)}Z"/>`; };
-  return h`<div class="gr-gore"><h2>${imeA} и ${imeB.toLowerCase()} по месеци</h2>${legenda([['a', imeA], ['b', imeB]])}</div>
-  <svg class="grafika" viewBox="0 0 ${W} ${H}" role="img" aria-label="${imeA} и ${imeB.toLowerCase()} по месеци. Числата са в таблицата под графиката.">
+  return h`<div class="gr-gore"><h2>${zaglavie}</h2>${dve && legenda([['a', imeA], ['b', imeB]])}</div>
+  <svg class="grafika" viewBox="0 0 ${W} ${H}" role="img" aria-label="${zaglavie}. Числата са в таблицата под графиката.">
     ${[0, nay / 2, nay].map((t) => h`<line class="os" x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${String(t / 100).replace('.', ',')}</text>`)}
-    ${danni.map((x, i) => { const c = L + st * (i + 0.5); return h`<g class="mesets" data-kazva="${kratak(x.period)} ${x.period.slice(0, 4)}|${imeA}: ${format(x.a)}|${imeB}: ${format(x.b)}"><rect class="hvat" x="${L + st * i}" y="0" width="${st}" height="${H}"/>${kolona(c - w - 1, x.a, 'a')}${kolona(c + 1, x.b, 'b')}<text x="${c}" y="${H - 6}" text-anchor="middle">${kratak(x.period)}</text></g>`; })}
+    ${danni.map((x, i) => { const c = L + st * (i + 0.5); return h`<g class="mesets" data-kazva="${kratak(x.period)} ${x.period.slice(0, 4)}|${imeA}: ${format(x.a)}${dve ? `|${imeB}: ${format(x.b)}` : ''}"><rect class="hvat" x="${L + st * i}" y="0" width="${st}" height="${H}"/>${dve ? [kolona(c - w - 1, x.a, 'a'), kolona(c + 1, x.b, 'b')] : kolona(c - w / 2, x.a, 'a')}<text x="${c}" y="${H - 6}" text-anchor="middle">${kratak(x.period)}</text></g>`; })}
   </svg>
-  <details class="chisla"><summary>Числата в таблица</summary><table><thead><tr><th>Месец</th><th class="n">${imeA}</th><th class="n">${imeB}</th></tr></thead><tbody>${danni.map((x) => h`<tr><td>${kratak(x.period)} ${x.period.slice(0, 4)}</td><td class="n">${format(x.a)}</td><td class="n">${format(x.b)}</td></tr>`)}</tbody></table></details>`;
+  <details class="chisla"><summary>Числата в таблица</summary><table><thead><tr><th>Месец</th><th class="n">${imeA}</th>${dve && h`<th class="n">${imeB}</th>`}</tr></thead><tbody>${danni.map((x) => h`<tr><td>${kratak(x.period)} ${x.period.slice(0, 4)}</td><td class="n">${format(x.a)}</td>${dve && h`<td class="n">${format(x.b)}</td>`}</tr>`)}</tbody></table></details>`;
 }
 
-/** Хоризонтални ленти: [[текст, центове]]. Сумата е изписана до всяка, затова няма ос. */
-export function lenti(redove) {
+/** Хоризонтални ленти: [[текст, стойност]], в центове или както каже `pokazvane`. Сумата е изписана до всяка, затова няма ос. */
+export function lenti(redove, pokazvane = format) {
   const nay = Math.max(1, ...redove.map(([, x]) => x));
-  return h`<dl class="lenti">${redove.map(([t, x]) => h`<div><dt>${t}</dt><dd><i style="width:${(Math.max(0, x) / nay * 100).toFixed(1)}%"></i></dd><dd class="n">${format(x)}</dd></div>`)}</dl>`;
+  return h`<dl class="lenti">${redove.map(([t, x]) => h`<div><dt>${t}</dt><dd><i style="width:${(Math.max(0, x) / nay * 100).toFixed(1)}%"></i></dd><dd class="n">${pokazvane(x)}</dd></div>`)}</dl>`;
 }
 /** Напредък към цел; над сто процента лентата е пълна. */
 export const napredak = (dyal) => h`<div class="napredak" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, dyal * 100)).toFixed(1)}%"></i></div>`;

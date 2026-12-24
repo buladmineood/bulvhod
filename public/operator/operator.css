@@ -1,0 +1,74 @@
+/* Операторският панел: синя страница вляво със златната вертикала и етажите като меню. */
+body.panel { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100dvh; }
+#stranichno { background: #10294c; color: #fff; border-right: 14px solid #e3b04b; padding: 28px 0 24px 24px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; box-sizing: border-box; }
+#stranichno :focus-visible { outline-color: #e3b04b; }
+.kade-sam { color: #c4d0e4; font-size: 14px; margin: 0 0 18px; }
+.panel #nav { display: grid; gap: 6px; align-content: start; padding: 0 16px 0 0; background: none; border: 0; position: static; overflow: visible; }
+.panel #nav a { background: #25426d; color: #fff; min-height: 44px; border: 0; border-radius: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; margin: 0; font-weight: 600; font-size: 15px; text-decoration: none; box-sizing: border-box; }
+.panel #nav a:hover { background: #31517f; }
+.panel #nav a[aria-current=page] { background: #fff; color: #10294c; border-radius: 4px 22px 22px 4px; }
+.panel #nav em { font-style: normal; background: #e3b04b; color: #10294c; border-radius: 8px; padding: 0 8px; font-size: 13px; line-height: 20px; }
+.panel #koy { display: grid; gap: 8px; justify-items: start; padding: 18px 16px 0 0; color: #c4d0e4; overflow-wrap: anywhere; }
+.panel #koy b { color: #fff; }
+.panel main { padding: 30px clamp(16px, 3vw, 40px) 60px; max-width: 1280px; margin: 0; box-sizing: border-box; }
+.panel main h1 { margin: 0; }
+.telo { min-width: 0; }
+.panel #saobshtenie { position: sticky; top: 0; z-index: 5; }
+.gl { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+.gl h2, .gl p { margin: 0; }
+.panel .karta { margin: 0 0 20px; min-width: 0; }
+.dve-kol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.red-chaka { list-style: none; margin: 0; padding: 0; }
+.red-chaka li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.red-chaka li:first-child { border-top: 0; }
+.red-chaka .butoni { gap: 4px 18px; }
+.dolu-dve { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.dolu-dve p { margin: 0; }
+.chislo { font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -.02em; }
+.chipove { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+button.chip { background: var(--surface-200); color: var(--ink); border: 1px solid var(--line-strong); font-size: 15px; padding: 7px 14px; min-height: 40px; }
+button.chip:hover { background: var(--surface-300); }
+button.chip span { font-weight: 400; color: var(--ink-muted); margin-left: 4px; }
+button.chip[aria-pressed=true] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+button.chip[aria-pressed=true] span { color: inherit; }
+.izbrani { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border: 1px solid var(--primary); border-radius: var(--radius-md); background: var(--surface-200); padding: 12px 18px; margin-bottom: 16px; }
+.izbrani b { margin-right: auto; }
+.glava-vhod { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.glava-vhod p { margin: 0; }
+.glava-vhod .sr { font-size: 20px; line-height: 28px; font-weight: 650; }
+.fn { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px solid var(--line); padding: 10px 0; font-size: 15px; line-height: 21px; }
+.fn:first-of-type { border-top: 0; }
+.fn > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.fn button { text-align: right; flex: none; }
+.izbor-golyam { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.izbor-golyam label { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); cursor: pointer; text-align: center; padding: 0 8px; }
+.izbor-golyam input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.izbor-golyam label:has(:checked) { border: 2px solid var(--primary); background: var(--g-fon); }
+.izbor-golyam label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.os-vreme { display: flex; gap: 2px; height: 16px; }
+.os-vreme i { border-radius: 4px; background: var(--accent); min-width: 3px; }
+.os-vreme .ostava { background: var(--accent-soft); border: 1px solid var(--accent); box-sizing: border-box; }
+.os-vreme .novo { background: var(--g1); }
+.os-tekst { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; font-size: 14px; color: var(--ink-muted); margin: 8px 0 0; }
+.smetka-banka { border-left: 12px solid var(--accent); background: var(--surface-100); padding: 16px 18px; display: grid; gap: 14px; }
+.forma-karta { display: grid; gap: 14px; }
+.forma-karta h2, .forma-karta p { margin: 0; }
+.panel form.goliyama { display: block; }
+.rolya { display: inline-block; border: 1px solid var(--line-strong); border-radius: 6px 14px 14px 6px; padding: 2px 12px 2px 9px; font-size: 14px; line-height: 20px; font-weight: 600; margin: 2px 6px 2px 0; }
+.sreda, .panel main th.sreda { text-align: center; }
+.panel main th input, .panel main td input[type=checkbox] { display: inline-block; }
+@media (max-width: 1000px) {
+  body.panel { display: block; }
+  #stranichno { position: static; height: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 16px; border-right: 0; border-bottom: 8px solid #e3b04b; }
+  .kade-sam { margin: 0; }
+  .panel #nav { order: 5; width: 100%; padding: 0; display: flex; overflow-x: auto; }
+  .panel #nav a { flex: none; }
+  .panel #koy { display: flex; padding: 0; }
+  .dve-kol { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 600px) {
+  .glava-vhod { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .red-chaka li { grid-template-columns: 20px minmax(0, 1fr); } .red-chaka .butoni { grid-column: 2; }
+  .panel table.karti, .panel .karti tbody { display: block; } .panel .karti td .znak { white-space: normal; }
+}
+@media (max-width: 600px) { .panel .karti td:has([data-c=vhod]) + td { display: block; text-align: left; font-size: 17px; } .panel .karti td:has([data-c=vhod]) + td::before { display: none; } }

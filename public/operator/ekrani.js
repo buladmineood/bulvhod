@@ -1,0 +1,141 @@
+// Екраните на операторския панел. Само рисуват; промените са в app.js.
+import { Html, h, znak, opts } from '../kasa/src/html.js';
+import { format, sbor } from '../kasa/src/pari.js';
+import { pokazhiData as data, pokazhiChas } from '../kasa/src/dati.js';
+import { koloni, lenti } from '../obshto/grafiki.js';
+import { PLANOVE, EDINITSI, sastoyanieNa, sledvasht, otvoreno, prechki, sledvashtNomer } from '../abonament/src/abonament.js';
+import { pokazhiIban } from '../abonament/src/firma.js';
+import { dniMezhdu, dobaviDni } from '../abonament/src/srokove.js';
+import { broyObekti, znakSt, stIskane, kakESmetnato } from '../abonament/izgled.js';
+import { ROLI, MOZHE, mozhe } from './src/prava.js';
+import { GRUPI, grupa, poGrupi, poMesetsi, prevarnati, zaFakturi, chaka } from './src/danni.js';
+
+const kratko = (c) => (c === null || c === undefined ? '' : format(c).replace(/\s*€/, ''));
+const bezGod = (d) => data(d).replace(/\.\d{4} г\./, '.');
+export const pole = (id, etiket, val, oshte = '', sled = '') => h`<label for="f-${id}">${etiket}<input id="f-${id}" name="${id}" value="${val ?? ''}" ${new Html(oshte)}>${sled && h`<small>${sled}</small>`}</label>`;
+const buton = (x, [d, id, t, pravo], kl = 'link') => (!pravo || mozhe(x.p.rolya, pravo)) && h`<button type="button" class="${kl}" data-a="${d}" data-id="${id}">${t}</button>`;
+const broyat = (n, edno, mnogo) => (n === 1 ? edno : `${n} ${mnogo}`);
+
+/** За бутона в менюто: колко фактури чакат издаване. */
+export const broyFakturi = ({ p, s, dnes }) => zaFakturi(s, p.es, dnes).length;
+
+export function pregled(x) {
+  const { p, s, dnes } = x, b = poGrupi(s, p.es, dnes), zadachi = chaka(p, s, dnes), mesets = dnes.slice(0, 7), pr = prevarnati(s, p.es, dnes);
+  const izt = p.es.filter((e) => e.st === 'aktivna' && s.vhodove.has(e.id) && sastoyanieNa(s, e.id, dnes).st === 'proben' && sastoyanieNa(s, e.id, dnes).kray <= dobaviDni(dnes, 7) && !otvoreno(s, e.id)).length;
+  const pros = [...s.iskaniya.values()].filter((i) => i.st === 'chaka' && i.padezh < dnes), za = zaFakturi(s, p.es, dnes).filter((f) => !f.lipsva.length).length;
+  const zagl = pros.length ? `Просрочени са ${format(sbor(pros, (i) => i.smetka.obshto))}` : izt ? broyat(izt, 'Един пробен период изтича тази седмица', 'пробни периода изтичат тази седмица') : zadachi.length ? broyat(zadachi.length, 'Едно нещо чака екипа', 'неща чакат екипа') : p.es.length ? 'Днес нищо не чака' : 'Още няма регистриран вход';
+  return h`<div class="gl"><h1>${zagl}</h1>${za > 0 && mozhe(p.rolya, 'fakturi') && h`<a class="kopche" href="#fakturi">Издайте ${broyat(za, 'фактурата', 'фактури')}</a>`}</div>
+  <div class="dve-kol"><section class="karta"><h2>Входове по състояние: ${p.es.length}</h2>${lenti(Object.entries(GRUPI).filter(([k]) => b[k] || ['proben', 'aktiven'].includes(k)).map(([k, t]) => [t, b[k]]), String)}
+    <div class="dolu-dve"><div><p class="s">Нови този месец</p><p class="chislo">${p.es.filter((e) => e.data.startsWith(mesets)).length}</p></div><div><p class="s">Платили след пробния период</p><p class="chislo">${pr.ot ? `${pr.platili} от ${pr.ot}` : 'още няма'}</p></div></div></section>
+  <section class="karta">${koloni(poMesetsi(s, dnes), ['Получени плащания, €'])}</section></div>
+  <section class="karta"><h2>Чака Вас</h2>${zadachi.length ? h`<ul class="red-chaka">${zadachi.slice(0, 20).map((z) => h`<li>${znak(z.znak, '')}<span>${z.tekst}</span><span class="butoni">${z.deystviya.map((d) => buton(x, d))}</span></li>`)}</ul>${zadachi.length > 20 && h`<p class="s">и още ${zadachi.length - 20}</p>`}` : h`<p>Няма изтичащи периоди, просрочени фактури и непратени документи.</p>`}</section>`;
+}
+
+export function vhodove(x) {
+  const { p, s, dnes, filtar, izbrani } = x, g = filtar.grupa, b = poGrupi(s, p.es, dnes), t = filtar.q.toLowerCase();
+  const vidimi = p.es.filter((e) => (!g || grupa(s, e, dnes) === g) && `${e.ime} ${e.adres} ${e.upravitel} ${e.podal} ${s.vhodove.get(e.id)?.kupuvach.eik ?? ''}`.toLowerCase().includes(t));
+  const n = p.es.filter((e) => izbrani.has(e.id)).length;
+  return h`<div class="gl"><h1>Входове</h1><label for="tarsi" class="s" style="flex:0 1 340px">Търсете по адрес, име или ЕИК<input id="tarsi" type="search" value="${filtar.q}" autocomplete="off"></label></div>
+  <div class="chipove" role="group" aria-label="Състояние">${[['', 'Всички', p.es.length], ...Object.entries(GRUPI).filter(([k]) => b[k]).map(([k, i]) => [k, i, b[k]])].map(([k, i, broy]) => h`<button type="button" class="chip" data-a="grupa" data-id="${k}" aria-pressed="${g === k}">${i}<span>${broy}</span></button>`)}</div>
+  ${n > 0 && h`<div class="izbrani"><b>Избрани: ${broyat(n, '1 вход', 'входа')}</b>${buton(x, ['udalzhiMnogo', '', 'Удължете пробния период', 'poddrazhka'], 'vtori')}${buton(x, ['izdayMnogo', 'izbrani', 'Издайте фактури', 'fakturi'], 'vtori')}${buton(x, ['pishi', '', 'Изпратете съобщение', 'poddrazhka'], 'vtori')}<button type="button" class="link" data-a="nishto">Махнете избора</button></div>`}
+  <section class="karta">${vidimi.length ? h`<table class="karti"><thead><tr><th><input type="checkbox" data-c="vsichki" aria-label="Изберете всички показани" ${vidimi.every((e) => izbrani.has(e.id)) ? 'checked' : ''}></th><th>Вход</th><th>Домоуправител</th><th class="n">Обекти</th><th>Абонамент</th><th class="n">На период</th><th></th></tr></thead><tbody>${vidimi.map((e) => {
+    const v = s.vhodove.get(e.id), c = v && sledvasht(s, e.id, dnes).smetka;
+    return h`<tr><td><input type="checkbox" data-c="vhod" value="${e.id}" aria-label="Изберете ${e.ime}" ${izbrani.has(e.id) ? 'checked' : ''}></td><td><b>${e.ime}</b><br><span class="s">${e.adres}</span></td><td data-l="Домоуправител"><span>${e.upravitel}<br><span class="s">${e.podal}</span></span></td><td class="n" data-l="Обекти">${v?.obekti ?? ''}</td><td data-l="Абонамент"><span>${e.st !== 'aktivna' ? znak('zle', 'Спрян от нас') : v ? znakSt(sastoyanieNa(s, e.id, dnes)) : 'Няма'}</span></td><td class="n" data-l="На период">${c ? format(c.obshto) : 'няма цена'}</td><td><a href="#vhod/${e.id}">Отворете</a></td></tr>`;
+  })}</tbody></table>` : h`<p>${p.es.length ? 'Няма такъв вход.' : 'Още никой не е регистрирал вход.'}</p>`}</section>`;
+}
+
+const fn = (zagl, opis, deystvie = '') => h`<div class="fn"><span><b>${zagl}</b><br><span class="s">${opis}</span></span>${deystvie}</div>`;
+export const opisUslovie = (u) => (u.vid === 'otstapka' ? `Отстъпка ${u.protsent}%` : `Своя цена: ${Object.entries(u.tseni).filter(([, c]) => c !== null).map(([k, c]) => `${format(c)} ${PLANOVE[k].na}`).join(', ')}`) + (u.do ? ` за периоди до ${data(u.do)}` : '');
+const SASTOYANIE = (y, sega) => (y.profil ? `последно ползване ${pokazhiChas(y.posledno ?? sega)}` : y.pokana ? (y.pokana > sega ? `връзката важи до ${pokazhiChas(y.pokana)}` : 'връзката е изтекла') : 'няма профил');
+
+export function vhod(x) {
+  const { p, s, dnes, id, vhodat } = x, e = p.es.find((y) => y.id === id), v = s.vhodove.get(id);
+  if (!e) return h`<h1>Няма такъв вход</h1><p><a href="#vhodove">Към всички входове</a></p>`;
+  if (!v) return h`<h1>${e.ime}</h1><p>Този вход е без абонамент.</p>`;
+  const st = sastoyanieNa(s, id, dnes), o = otvoreno(s, id), sl = sledvasht(s, id, dnes), k = v.kupuvach, l = prechki(s, id), dni = dniMezhdu(dnes, st.kray), sega = Date.now();
+  const fakturi = [...s.iskaniya.values()].filter((i) => i.vhod === id).reverse(), platil = fakturi.some((i) => i.st === 'plateno'), cena = s.nastroyki.tseni[v.plan];
+  return h`<div class="gl"><div><p class="s"><a href="#vhodove">Входове</a></p><h1>${e.ime}</h1><p class="s">${e.adres}</p></div><div class="butoni">${mozhe(p.rolya, 'vliza') && h`<a class="kopche vtori" href="/portal/?op=${id}">Влезте като поддръжка</a>`}${o ? h`<button type="button" data-a="faktura" data-id="${o.faktura?.nomer}">Фактура ${o.faktura?.nomer} чака</button>` : !v.prekraten && buton(x, ['izday', id, 'Издайте фактура', 'fakturi'], '')}</div></div>
+  <section class="karta glava-vhod"><div><p class="s">Абонамент</p>${e.st !== 'aktivna' ? znak('zle', 'Спрян от нас') : znakSt(st)}</div><div><p class="s">План</p><p class="sr">${PLANOVE[v.plan].ime}</p></div><div><p class="s">Обекти</p><p class="sr">${v.obekti}</p></div><div><p class="s">${o ? 'Неплатена фактура' : 'Следваща фактура'}</p><p class="sr">${o ? format(o.smetka.obshto) : v.prekraten ? 'няма' : sl.smetka ? format(sl.smetka.obshto) : 'няма цена'}</p></div></section>
+  <div class="dve-kol"><section class="karta"><h2>Абонамент</h2>
+    ${!platil && !v.podarenDo && fn('Пробен период', st.st === 'proben' ? (dni === 0 ? 'Изтича днес' : `Изтича след ${broyat(dni, '1 ден', 'дни')}, на ${data(st.kray)}`) : `Изтекъл на ${data(v.probenDo)}`, buton(x, ['udalzhi', id, 'Удължете', 'poddrazhka']))}
+    ${fn('Безплатни месеци', v.podarenDo ? `Подарени до ${data(v.podarenDo)}` : 'Няма', buton(x, ['podari', id, 'Подарете', 'otstapki']))}
+    ${fn('Цена', v.uslovie ? opisUslovie(v.uslovie) : cena === null ? 'Още не е обявена' : `${format(cena)} ${EDINITSI[s.nastroyki.edinitsa]}, по ценоразписа`, buton(x, ['uslovie', id, v.uslovie ? 'Променете' : 'Отстъпка', 'otstapki']))}
+    ${fn('План', PLANOVE[v.plan].ime, buton(x, ['plan', id, 'Сменете', 'otstapki']))}
+    ${fn('Брой обекти', `${v.obekti}, по тях се смята фактурата`, buton(x, ['obekti', id, 'Променете', 'fakturi']))}
+    ${fn('Подновяване', v.prekraten ? `Прекратено на ${data(v.prekraten)}` : `Следващият период е от ${data(sl.ot)}`, buton(x, [v.prekraten ? 'vazobnovi' : 'prekrati', id, v.prekraten ? 'Подновете' : 'Прекратете', 'otstapki']))}</section>
+  <div><section class="karta"><h2>Домоуправител и достъп</h2>
+    ${!vhodat ? h`<p class="s">Зарежда се.</p>` : vhodat.upraviteli.length ? vhodat.upraviteli.map((u) => fn(u.imeyl, SASTOYANIE(u, sega))) : fn(e.upravitel, 'Няма записан имейл')}
+    ${fn('Нов домоуправител', 'Сменя се с нов избор, след протокол от общото събрание', mozhe(p.rolya, 'vliza') && h`<a href="/portal/?op=${id}#organi">Запишете избор</a>`)}
+    ${fn('Връзка за вход', 'Праща се на имейла на домоуправителя', buton(x, ['vrazka', id, 'Изпратете нова', 'poddrazhka']))}
+    ${fn('Достъп на целия вход', e.st === 'aktivna' ? 'Включен' : 'Спрян, никой не може да влезе', buton(x, [e.st === 'aktivna' ? 'spri' : 'pusni', id, e.st === 'aktivna' ? 'Спрете' : 'Пуснете', 'spira']))}
+    ${fn('Хранилище в SharePoint', e.sayt ? h`<a href="${e.url || '#'}" target="_blank" rel="noopener">Отворете сайта</a>` : e.greshka || 'Създава се', !e.sayt && buton(x, ['sayt', id, 'Опитайте пак', 'poddrazhka']))}</section>
+  <section class="karta"><h2>Данни за фактурата</h2>${fn(k.ime, [k.eik ? `ЕИК ${k.eik}` : k.bezEik ? 'Без ЕИК' : 'Няма ЕИК', k.adres || 'няма адрес', k.mol ? `МОЛ ${k.mol}` : 'няма МОЛ'].join(', '), buton(x, ['kupuvach', id, 'Поправете', 'fakturi']))}${l.length > 0 && znak('zle', `Липсва: ${l.join(', ')}`)}</section></div></div>
+  <section class="karta"><h2>Фактури</h2>${fakturi.length ? tablitsaFakturi(x, fakturi) : h`<p class="s">Още няма.</p>`}</section>
+  <div class="dve-kol"><section class="karta"><h2>Бележки на екипа</h2><p class="s">Домоуправителят не ги вижда.</p>${vhodat?.belezhki.map((b) => h`<p>${b.tekst}<br><span class="s">${b.koy}, ${pokazhiChas(Date.parse(b.koga))}</span></p>`)}<form data-f="belezhka" data-id="${id}"><label for="bel">Нова бележка<textarea id="bel" name="tekst" rows="2" required></textarea></label><p class="greshka" role="alert"></p><div><button class="vtori">Добавете бележка</button></div></form></section>
+  <section class="karta"><h2>История</h2>${istoriya(x, id, e, vhodat)}</section></div>`;
+}
+const V_ISTORIYATA = {
+  vhod: (z) => `Регистрация, пробен период до ${data(z.probenDo)}`, obekti: (z) => `Брой обекти: ${z.obekti}`, plan: (z) => `План: ${PLANOVE[z.plan].ime.toLowerCase()}`, prekrati: () => 'Подновяването е спряно', vazobnovi: () => 'Абонаментът се подновява',
+  proben: (z) => `Пробният период е удължен до ${data(z.do)}: ${z.prichina}`, podarak: (z) => `Подарени месеци: ${z.meseci}, до ${data(z.do)}: ${z.prichina}`, uslovie: (z) => `${z.uslovie ? opisUslovie(z.uslovie) : 'Цена по ценоразписа'}: ${z.prichina}`, kupuvach: () => 'Поправени данни за фактурата',
+  iskane: (z) => `Фактура ${z.faktura?.nomer ?? z.nomer} за ${format(z.smetka.obshto)}`, plateno: (z) => `Платено на ${data(z.dataPlashtane)}, ${z.referentsiya}`, storno: (z) => `Плащането е върнато: ${z.prichina}`, kreditno: (z) => `Кредитно известие ${z.nomer}: ${z.prichina}`,
+};
+function istoriya({ p, s }, id, e, vhodat) {
+  const ot = p.dnevnik.filter((z) => z.vhod === id || (z.iskane && s.iskaniya.get(z.iskane)?.vhod === id)).filter((z) => V_ISTORIYATA[z.tip]).map((z) => [z.data, V_ISTORIYATA[z.tip](z), z.koy]);
+  const drugi = (vhodat?.istoriya ?? []).filter((z) => !z.kakvo.startsWith('Абонамент:') && z.kakvo !== 'Регистрация').map((z) => [z.koga.slice(0, 10), z.kakvo, z.koy]);
+  const r = [...ot, ...drugi].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30);
+  return h`<table><tbody>${r.map(([d, t, koy]) => h`<tr><td class="s" style="white-space:nowrap">${data(d)}</td><td>${t}<br><span class="s">${koy}</span></td></tr>`)}</tbody></table>`;
+}
+
+function tablitsaFakturi(x, spisak, saVhod = false) {
+  const { s, p, dnes } = x;
+  return h`<table class="karti"><thead><tr><th>Номер</th>${saVhod && h`<th>Вход</th>`}<th>Дата</th><th>Период</th><th class="n">Сума</th><th>Състояние</th><th></th></tr></thead><tbody>${spisak.map((i) => {
+    const n = i.faktura?.nomer;
+    return h`<tr><td>${n ?? `Искане ${i.nomer}`}</td>${saVhod && h`<td data-l="Вход"><a href="#vhod/${i.vhod}">${s.vhodove.get(i.vhod).ime}</a></td>`}<td data-l="Дата">${data(i.faktura?.data ?? i.data)}</td><td data-l="Период">${bezGod(i.ot)} до ${data(i.do)}</td><td class="n" data-l="Сума">${format(i.smetka.obshto)}</td>
+    <td data-l="Състояние"><span>${i.kreditno ? znak('chaka', `Сторнирана с ${i.kreditno}`) : stIskane(i, dnes)}${n && !p.prateni.includes(n) && i.st !== 'otkazano' && h`<br>${znak('zle', 'Писмото не е тръгнало')}`}</span></td>
+    <td><div class="butoni">${n && buton(x, ['faktura', n, 'Отворете'])}${i.st === 'chaka' && buton(x, ['plateno', i.nomer, 'Платена', 'fakturi'])}${i.st === 'chaka' && i.padezh < dnes && buton(x, ['napomni', n, 'Напомнете', 'fakturi'])}</div></td></tr>`;
+  })}</tbody></table>`;
+}
+export function fakturi(x) {
+  const { p, s, dnes, filtar } = x, za = zaFakturi(s, p.es, dnes), gotovi = za.filter((f) => !f.lipsva.length), vsichki = [...s.iskaniya.values()].reverse();
+  const G = { '': ['Издадени', () => true], chaka: ['Чакат', (i) => i.st === 'chaka' && i.padezh >= dnes], pros: ['Просрочени', (i) => i.st === 'chaka' && i.padezh < dnes], platena: ['Платени', (i) => i.st === 'plateno'], kred: ['Сторнирани', (i) => i.st === 'otkazano'] };
+  const g = Object.hasOwn(G, filtar.fakturi) ? filtar.fakturi : '', vidimi = vsichki.filter(G[g][1]);
+  return h`<div class="gl"><h1>Фактури</h1><div class="butoni">${buton(x, ['iznos', '', 'Свалете за счетоводството'], 'vtori')}${buton(x, ['novaFaktura', '', 'Нова фактура', 'fakturi'], 'vtori')}</div></div>
+  <section class="karta"><div class="gl"><div><h2>${za.length ? `За издаване днес: ${za.length}${gotovi.length ? `, общо ${format(sbor(gotovi, (f) => f.smetka.obshto))}` : ''}` : 'Днес няма фактури за издаване'}</h2><p class="s">Фактурата се издава ${s.nastroyki.dniPredi} дни преди новия период${s.firma ? `. Следващият номер е ${sledvashtNomer(s)}` : ''}. Тръгва по имейл като PDF.</p></div>${gotovi.length > 0 && buton(x, ['izdayMnogo', 'dnes', 'Прегледайте и издайте', 'fakturi'], '')}</div>
+  ${za.length > 0 && h`<table class="karti"><thead><tr><th>Вход</th><th>Период</th><th>Данни за фактурата</th><th class="n">Сума</th></tr></thead><tbody>${za.map((f) => h`<tr><td><a href="#vhod/${f.id}">${s.vhodove.get(f.id).ime}</a></td><td data-l="Период">${bezGod(f.ot)} до ${data(f.do)}</td><td data-l="Данни"><span>${f.lipsva.length ? znak('zle', `Липсва: ${f.lipsva.join(', ')}`) : znak('ok', 'Пълни')}</span></td><td class="n" data-l="Сума">${f.smetka ? format(f.smetka.obshto) : 'няма цена'}</td></tr>`)}</tbody></table>`}</section>
+  <div class="chipove" role="group" aria-label="Състояние">${Object.entries(G).map(([k, [t, f]]) => h`<button type="button" class="chip" data-a="grupaF" data-id="${k}" aria-pressed="${g === k}">${t}<span>${vsichki.filter(f).length}</span></button>`)}</div>
+  <section class="karta">${vidimi.length ? tablitsaFakturi(x, vidimi, true) : h`<p>${vsichki.length ? 'Няма такива.' : 'Още няма издадени фактури.'}</p>`}</section>
+  ${s.kreditni.size > 0 && h`<section class="karta"><h2>Кредитни известия</h2><table class="karti"><thead><tr><th>Номер</th><th>Към фактура</th><th>Дата</th><th>Основание</th><th class="n">Сума</th><th></th></tr></thead><tbody>${[...s.kreditni.values()].reverse().map((k) => h`<tr><td>${k.nomer}</td><td data-l="Към фактура">${k.iskane.faktura.nomer}</td><td data-l="Дата">${data(k.data)}</td><td data-l="Основание">${k.prichina}</td><td class="n" data-l="Сума">${format(-k.iskane.smetka.obshto)}</td><td>${buton(x, ['faktura', k.nomer, 'Отворете'])}</td></tr>`)}</tbody></table></section>`}`;
+}
+
+/** Данните на дружеството са от Търговския регистър и са предложение, докато не бъдат записани. */
+const OT_REGISTARA = { ime: 'БУЛАДМИН ЕООД', eik: '209083825', mol: 'Филип Александров Цветков', adres: 'гр. Долни Дъбник, п.к. 5870, ул. „Генерал Скобелев“ № 29', imeyl: 'call@buladmin.eu', telefon: '+359 877 699 609', dds: null, ddsNomer: '', osnovanie: '', smetki: [{ banka: '', iban: '', bic: '', titulyar: 'БУЛАДМИН ЕООД' }], glavna: 0, parviNomer: '', sastavitel: '' };
+export const nachalnaFirma = (s) => structuredClone(s.firma ?? OT_REGISTARA);
+export function firma(x) {
+  const { s, p } = x, f = x.firma, zaklyucheno = !mozhe(p.rolya, 'firma');
+  return h`<form data-f="firma" class="goliyama"><div class="gl"><h1>Фирма и банка</h1>${!zaklyucheno && h`<button>Запазете</button>`}</div>
+  <p class="s">Тези данни излизат на фактурите. Промяната важи за следващите, издадените остават, както са.${!s.firma && ' Името, ЕИК, адресът и управителят са попълнени от Търговския регистър. Проверете ги.'}</p><p class="greshka" role="alert"></p>
+  <fieldset ${zaklyucheno ? 'disabled' : ''}><div class="dve-kol" style="margin-top:20px"><div><section class="karta forma-karta"><h2>Фирма</h2>${pole('ime', 'Име', f.ime, 'required')}<div class="poleta">${pole('eik', 'ЕИК', f.eik, 'inputmode="numeric" required')}${pole('mol', 'МОЛ', f.mol, 'required')}</div>${pole('adres', 'Адрес на управление', f.adres, 'required')}<div class="poleta">${pole('imeyl', 'Имейл за фактури', f.imeyl, 'type="email" required')}${pole('telefon', 'Телефон', f.telefon, 'type="tel"')}</div></section>
+  <section class="karta forma-karta"><h2>ДДС</h2><div class="izbor-golyam"><label><input type="radio" name="dds" value="20" data-c="dds" ${f.dds === 20 ? 'checked' : ''} required>Регистрирана</label><label><input type="radio" name="dds" value="0" data-c="dds" ${f.dds === 0 ? 'checked' : ''}>Не е регистрирана</label></div>
+  ${f.dds === 20 && h`<div class="poleta">${pole('ddsNomer', 'ДДС номер', f.ddsNomer, 'placeholder="BG и ЕИК" required')}<label>Ставка<input value="20%" disabled></label></div>`}${f.dds === 0 && pole('osnovanie', 'Основание да не се начислява ДДС', f.osnovanie, 'required', 'Излиза на всяка фактура. Точния текст дава счетоводителят.')}${f.dds === null && h`<p class="s">Изберете, за да се издават фактури.</p>`}</section></div>
+  <div><section class="karta forma-karta"><div class="gl" style="margin:0"><h2>Банкови сметки</h2>${!zaklyucheno && h`<button type="button" class="link" data-a="dobaviSmetka">Добавете сметка</button>`}</div>${f.smetki.map((b, i) => h`<div class="smetka-banka"><label class="izbor"><input type="radio" name="glavna" value="${i}" ${f.glavna === i ? 'checked' : ''}>Излиза на фактурите</label>${pole(`banka|${i}`, 'Банка', b.banka, 'required')}${pole(`iban|${i}`, 'IBAN', pokazhiIban(b.iban ?? ''), 'autocomplete="off" required')}<div class="poleta">${pole(`bic|${i}`, 'BIC', b.bic, 'autocomplete="off" required')}<label>Валута<input value="EUR" disabled></label></div>${pole(`titulyar|${i}`, 'Титуляр', b.titulyar, 'required')}${f.smetki.length > 1 && !zaklyucheno && h`<div><button type="button" class="link" data-a="mahniSmetka" data-id="${i}">Махнете сметката</button></div>`}</div>`)}</section>
+  <section class="karta forma-karta"><h2>Номера на фактурите</h2><div class="poleta">${pole('parviNomer', 'Започват от', f.parviNomer, `inputmode="numeric" placeholder="0000000001" required ${s.posledenNomer ? 'readonly' : ''}`)}${pole('sastavitel', 'Съставител', f.sastavitel, 'required')}</div><p class="s">${s.posledenNomer ? `Последният издаден номер е ${String(s.posledenNomer).padStart(10, '0')}, затова началото вече не се сменя.` : 'Номерата вървят подред, без пропуски. Уговорете първия със счетоводителя, за да не съвпадне с номер от друга програма.'}</p></section></div></div></fieldset></form>`;
+}
+export function tseni(x) {
+  const n = x.s.nastroyki, zaklyucheno = !mozhe(x.p.rolya, 'firma');
+  return h`<form data-f="tseni" class="goliyama"><div class="gl"><h1>Цени и срокове</h1>${!zaklyucheno && h`<button>Запазете</button>`}</div><p class="s">Нова цена важи за следващите фактури. Пробният период важи за нови регистрации. Докато цената е празна, на сайта се вижда само пробният срок.</p><p class="greshka" role="alert"></p>
+  <fieldset ${zaklyucheno ? 'disabled' : ''}><div class="dve-kol" style="margin-top:20px"><section class="karta forma-karta"><h2>Цени</h2><div class="poleta">${pole('mesechen', 'На месец, без ДДС', kratko(n.tseni.mesechen), 'inputmode="decimal" placeholder="Още не е решена"')}${pole('godishen', 'На година, без ДДС', kratko(n.tseni.godishen), 'inputmode="decimal" placeholder="Още не е решена"')}<label for="f-edinitsa">Цената е<select id="f-edinitsa" name="edinitsa">${opts(Object.entries(EDINITSI), n.edinitsa)}</select></label></div><p id="sravnenie" class="pregled" aria-live="polite"></p></section>
+  <section class="karta forma-karta"><h2>Срокове</h2><div class="poleta">${pole('probniDni', 'Пробен период, дни', n.probniDni, 'type="number" min="0" max="365" required')}${pole('dniPredi', 'Фактура преди края, дни', n.dniPredi, 'type="number" min="0" max="28" required')}${pole('gratisniDni', 'Пълен достъп след края, дни', n.gratisniDni, 'type="number" min="0" max="90" required')}</div><p>След тези дни без плащане касата остава само за четене. Декларациите, справките и документите работят. Щом преводът бъде отбелязан, всичко се отключва.</p></section></div></fieldset></form>`;
+}
+
+export function operatori(x) {
+  const { p } = x, admin = mozhe(p.rolya, 'firma'), sega = Date.now(), r = Object.keys(ROLI);
+  return h`<div class="gl"><h1>Оператори</h1>${admin && h`<button type="button" data-a="novOperator">Добавете оператор</button>`}</div>
+  <section class="karta"><table class="karti"><thead><tr><th>Човек</th><th>Роля</th><th>Достъп</th><th>Последно ползване</th><th></th></tr></thead><tbody>${p.operatori.map((o) => h`<tr><td><b>${o.ime || o.imeyl}</b>${o.ime && h`<br><span class="s">${o.imeyl}</span>`}</td><td data-l="Роля"><span class="rolya">${ROLI[o.rolya]}</span></td><td data-l="Достъп">${o.profil ? znak('ok', 'Активен') : o.pokana && o.pokana < sega ? znak('zle', 'Връзката изтече') : znak('chaka', 'Чака активиране')}</td><td data-l="Последно ползване">${o.posledno ? pokazhiChas(o.posledno) : 'още няма'}</td>
+  <td>${o.imeyl === p.az ? h`<span class="s">това сте Вие</span>` : o.postoyanen ? h`<span class="s">постоянен</span>` : admin && h`<div class="butoni">${!o.profil && h`<button type="button" class="link" data-a="vrazkaOperator" data-id="${o.imeyl}">Нова връзка</button>`}<button type="button" class="link" data-a="rolyaOperator" data-id="${o.imeyl}">Променете</button></div>`}</td></tr>`)}</tbody></table></section>
+  <section class="karta"><h2>Какво може всяка роля</h2><div class="scroll"><table><thead><tr><th></th>${r.map((k) => h`<th class="sreda">${ROLI[k]}</th>`)}</tr></thead><tbody>${Object.entries(MOZHE).map(([k, [t]]) => h`<tr><td>${t}</td>${r.map((y) => h`<td class="sreda">${mozhe(y, k) ? h`<b>да</b>` : h`<span class="s">не</span>`}</td>`)}</tr>`)}</tbody></table></div><p class="s" style="margin-top:12px">Панелът се отваря с връзка по имейл, Google или Microsoft. Само с парола не може.</p></section>`;
+}
+export function zhurnal({ p }) {
+  const ime = (id) => p.es.find((e) => e.id === id)?.ime ?? id;
+  return h`<div class="gl"><h1>Журнал</h1></div><p class="s">Последните ${p.zhurnal.length} действия в панела. Записите не се трият.</p><section class="karta" style="margin-top:20px">${p.zhurnal.length ? h`<table class="karti"><thead><tr><th>Кога</th><th>Кой</th><th>Какво</th><th>Вход</th></tr></thead><tbody>${p.zhurnal.map((z) => h`<tr><td>${pokazhiChas(Date.parse(z.koga))}</td><td data-l="Кой">${z.koy}</td><td data-l="Какво">${z.kakvo}</td><td data-l="Вход">${z.es ? h`<a href="#vhod/${z.es}">${ime(z.es)}</a>` : ''}</td></tr>`)}</tbody></table>` : h`<p>Още няма записи.</p>`}</section>`;
+}
+export { kakESmetnato, broyObekti, kratko };

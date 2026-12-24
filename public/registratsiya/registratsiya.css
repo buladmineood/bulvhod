@@ -17,3 +17,6 @@
   .obekti td::before { content: attr(data-l); display: block; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
   .obekti td:last-child { width: auto; align-self: end; }
 }
+.izbor.potvardi { align-items: flex-start; font-size: 16px; line-height: 24px; padding: 6px 0; }
+.izbor.potvardi input { margin-top: 2px; }
+.izbor.potvardi a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }

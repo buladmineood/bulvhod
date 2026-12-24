@@ -253,7 +253,7 @@ export default {
           if (spisak.length && spisak.every((x) => x.status === 503)) return otkaz(503, spisak[0].greshka);
           return otgovor({ primer: Boolean(env.PRIMER), imeyl, ime: az.ime, operator: az.operator, registratsiya: Boolean(env.REGISTRATSIYA || az.operator), imaParola: az.imaParola, bezStara: az.skoro || !az.imaParola, zayavki: await platforma.moite(imeyl), vhodove: spisak.filter((x) => x.ime) });
         }
-        case 'GET profil': return otgovor({ ...(await registar.profil(imeyl)), tekushta: az.sesiya, imaParola: az.imaParola, postoyanen: az.operator === 'admin' });
+        case 'GET profil': return otgovor({ ...(await registar.profil(imeyl)), tekushta: az.sesiya, usloviya: az.usloviya, imaParola: az.imaParola, postoyanen: az.operator === 'admin' });
         case 'POST izlezot': await registar.krayNaSesiya(imeyl, t.id ? String(t.id) : null, az.sesiya); return otgovor(await registar.profil(imeyl));
         case 'POST promeniprofil': {
           const ime = t.ime === undefined ? undefined : String(t.ime).trim().replace(/\s+/g, ' ').slice(0, 120);

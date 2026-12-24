@@ -8,6 +8,7 @@ async function zayavka(pat, telo) {
   } catch { throw new Error('Няма връзка със сървъра. Проверете интернет и опитайте пак.'); }
   const x = await r.json().catch(() => ({ greshka: 'Сървърът не отговори. Опитайте пак.' }));
   if (r.ok) return x;
+  if (x.usloviya) return kamVlizane('?usloviya=1'); // нова версия на условията
   const g = new Error(x.greshka);
   g.status = r.status;
   throw g;
@@ -27,7 +28,7 @@ export async function zapishi(pat, komanda, oshte = {}) {
 
 const PAMET = 'bulvhod-vhod', KAM = 'bulvhod-kam';
 /** Къде да се върне човекът след влизане. Пази се само в този раздел. */
-export function kamVlizane() { sessionStorage.setItem(KAM, location.pathname + location.search + location.hash); location.replace('/vhod/'); return new Promise(() => {}); }
+export function kamVlizane(q = '') { sessionStorage.setItem(KAM, location.pathname + location.search + location.hash); location.replace(`/vhod/${q}`); return new Promise(() => {}); }
 export function sledVlizane() { const x = sessionStorage.getItem(KAM); sessionStorage.removeItem(KAM); return x?.startsWith('/') && !x.startsWith('//') ? x : null; }
 /** Влезлият човек или страницата за вход. */
 export async function koySam(pat = 'az') { try { return await cheti(pat); } catch (g) { if (g.status === 401) return kamVlizane(); throw g; } }

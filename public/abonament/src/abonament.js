@@ -264,6 +264,6 @@ export function sazday(dnevnik, k, { rolya, koy, vhod = null, dnes }) {
   bezOtvorena(s, v.id);
   const l = prechki(s, v.id);
   iska(l.length === 0, `Първо въведете: ${l.join(', ')}.`);
-  const { smetki, glavna, parviNomer, ...prodavach } = s.firma;
+  const { smetki, glavna, parviNomer, imeyl, telefon, dds, ...prodavach } = s.firma;
   return { ...z, vhod: v.id, nomer: s.iskaniya.size + 1, plan: v.plan, ...sledvasht(s, v.id, dnes), faktura: { nomer: sledvashtNomer(s), data: dnes, prodavach, smetka: smetki[glavna], kupuvach: v.kupuvach } };
 }
