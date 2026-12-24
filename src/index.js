@@ -1,6 +1,7 @@
 // Входната точка: проверява сесията и препраща към входа. Правилата са в Vhod.
 import { Registar, SESIYA_MS } from './registar.js';
 import { Vhod } from './vhod.js';
+import { pratiKod } from './pisma.js';
 export { Registar, Vhod };
 
 const PRIMEREN = 'primer';
@@ -65,16 +66,18 @@ export default {
     if (put.length === 1) {
       switch (`${req.method} ${put[0]}`) {
         case 'GET rezhim': {
-          if (!env.PRIMER) return otgovor({ primer: false, otvoren: false }); // до свързването на SharePoint и писмата
+          if (!env.PRIMER) return otgovor({ primer: false, otvoren: Boolean(env.OTVOREN) });
           if (await registar.prazen()) await napalniPrimera();
           const hora = await Promise.all((await vhod(PRIMEREN).imeyli()).map(async (imeyl) => ({ imeyl, ...(await vhod(PRIMEREN).koy(imeyl)) })));
           return otgovor({ primer: true, hora: hora.filter((x) => x.ime).map(({ imeyl, ime, roli }) => ({ imeyl, ime, roli })) });
         }
         case 'POST kod': {
-          if (!env.PRIMER) return otkaz(503, 'Входът още не е отворен.');
-          if (await registar.prazen()) await napalniPrimera();
-          const samoPrimer = (await registar.vhodove(poshta(t.imeyl))).every((id) => id === PRIMEREN);
+          if (!env.PRIMER && !env.OTVOREN) return otkaz(503, 'Входът още не е отворен.');
+          if (env.PRIMER && await registar.prazen()) await napalniPrimera();
+          const samoPrimer = Boolean(env.PRIMER) && (await registar.vhodove(poshta(t.imeyl))).every((id) => id === PRIMEREN);
           const kod = await registar.novKod(poshta(t.imeyl), samoPrimer);
+          // Без изчакване: по времето на отговора не личи дали имейлът е познат.
+          if (kod && !samoPrimer) ctx.waitUntil(pratiKod(env, poshta(t.imeyl), kod));
           // Кодът се показва само в примера. Отговорът иначе е еднакъв за познат и непознат имейл.
           return otgovor({ ok: true, ...(kod && samoPrimer && { kod }) });
         }

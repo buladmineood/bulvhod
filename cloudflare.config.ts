@@ -1,7 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
-// Примерният вход работи само локално и в тестовете. Публикуваната версия няма данни,
-// докато не бъдат свързани SharePoint и изпращането на кодове по имейл.
+// Примерният вход работи само локално и в тестовете. Публикуваната версия не пуска никого,
+// докато OTVOREN е празно: първо трябва да работят SharePoint и писмата с кодове.
 export default defineConfig(({ mode }) => ({
   worker: {
     name: "bulvhod",
@@ -11,6 +11,9 @@ export default defineConfig(({ mode }) => ({
     assets: { runWorkerFirst: ["/api/*"], notFoundHandling: "404-page" },
     env: {
       PRIMER: bindings.text(mode === "production" ? "" : "1"),
+      OTVOREN: bindings.text(""),
+      // Локално писмата не се изпращат, а се записват от симулатора.
+      POSHTA: bindings.sendEmail({ allowedSenderAddresses: ["vhod@poshta.bulvhod.eu"] }),
       // Локално идват от .dev.vars, записан от sharepoint/nastroy.ps1.
       ...(mode !== "production" && {
         SP_TENANT: bindings.secret(),
