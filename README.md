@@ -64,6 +64,7 @@ npm run build   # версията за публикуване
 Install-Module Microsoft.Graph.Authentication -Scope CurrentUser    # ако липсва
 powershell -ExecutionPolicy Bypass -File sharepoint\nastroy.ps1     # веднъж
 powershell -ExecutionPolicy Bypass -File sharepoint\poshta.ps1      # веднъж, за писмата; иска и модула ExchangeOnlineManagement
+powershell -ExecutionPolicy Bypass -File sharepoint\dkim.ps1        # веднъж, писмата да се подписват с bulvhod.eu
 powershell -ExecutionPolicy Bypass -File sharepoint\vlizane.ps1     # веднъж, за входа с Microsoft
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primer -Proba
 powershell -ExecutionPolicy Bypass -File sharepoint\nov-vhod.ps1 -Id primerna-5b -Danni vhodove\primerna-5b.json
