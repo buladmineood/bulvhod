@@ -5,20 +5,23 @@ import { dnesVSofia, pokazhiData } from '../kasa/src/dati.js';
 import { pokazhiProcent } from '../kasa/src/taksi.js';
 import { cheti, prati, zapishi as naSarvara, lenta, kamVlizane, neTragna, chakat } from '../obshto/api.js';
 import { moiteObekti, upravlenieto, knigata, horaV, Greshka } from './src/portal.js';
-import { moga } from './src/prava.js';
+import { moga, POMOSHTNIK } from './src/prava.js';
+import { segashni, spisak as horata } from './src/dostap.js';
 import { ORGANI, VIDOVE, STAPKI, posledenIzbor, imeOrgan, dlazhnost, mandat, nayKasenKray, vpisvane, vazmozhniStapki, danniZaObshtinata, predavane } from './src/organi.js';
 import { POVODI } from './src/deklaratsii.js';
 import { razglobi } from './src/kais.js';
 import { sastoyanie } from '../kasa/src/dnevnik.js';
 import * as tabla from './tabla.js';
+import * as dostapat from './hora.js';
 
 const LOGO = new URL('../brand/logos/bulvhod-logo-color.svg', import.meta.url).href;
 
 // ---- състояние на екрана
 // `s` е само частта, която сървърът е решил, че този човек може да види (src/izgled.js).
 let s, vnoskata, dalgove, broyki, pat, pari, vKasata, zayavki = [], kasata = null, primer = false, kam = null;
+let sastoyaniya = null; // профилите на хората: активен, поканен, последен вход
 let kad = null, kartata = null; // сградата в кадастъра и картата ѝ
-const v = { ekran: null, koy: null, obekt: null, chernova: null };
+const v = { ekran: null, koy: null, obekt: null, chernova: null, chovek: null, grupa: 'vsichki' };
 let sled = null;
 
 const dnes = () => dnesVSofia();
@@ -30,6 +33,7 @@ const obekt = (id) => s.obekti.find((o) => o.id === id);
 const imamObekt = () => moiteObekti(s, v.koy, dnes()).length > 0;
 const EKRANI = {
   tablo: ['Табло', () => Boolean(vKasata)],
+  hora: ['Хора и достъп', () => moga_('hora.kani')],
   vhod: ['Моят вход', () => !vKasata || imamObekt()],
   moite: ['Моите обекти', imamObekt],
   razhodi: ['Разходи', () => !vKasata || imamObekt()],
@@ -38,7 +42,7 @@ const EKRANI = {
   organi: ['Избор и мандат', () => moga_('organi.zapishi')],
   obshtina: ['Община', () => moga_('organi.zapishi')],
   kniga: ['Декларации', () => moga_('kniga.vizh')],
-  obekti: ['Обекти и достъп', () => moga_('obekti.promeni')],
+  obekti: ['Обекти', () => moga_('obekti.promeni')],
 };
 function priemi(x) {
   if (x.bezDostap) { location.assign('/profil/'); return; } // току-що е предал управлението и няма обект тук
@@ -246,15 +250,12 @@ function nameriDeklaratsiya(id) {
 
 function obekti() {
   const vr = (o) => s.vrazki.filter((x) => x.obekt === o.id && (x.do == null || x.do >= dnes()));
-  return h`<h1>Обекти и достъп</h1><p class="s">Човек вижда само обектите, към които е свързан тук. Разпознава се по имейла, с който влиза.</p>
-  ${zayavki.length > 0 && h`<section class="karta" style="margin-top:20px"><h2>${zayavki.length === 1 ? '1 заявка за достъп' : `${zayavki.length} заявки за достъп`}</h2><p class="s">Сверете с документа за собственост или договора за наем. Имената и обекта ги е написал човекът.</p>
-  ${zayavki.map((z) => h`<div class="chovek"><p><b>${z.ime}</b>, ${z.obekt}<br><span class="s">${z.rolya === 'polzvatel' ? 'Ползвател' : 'Собственик'}, подадена на ${pokazhiData(z.data)}</span></p><p>${z.imeyl}${z.belezhka && h`<br><span class="s">${z.belezhka}</span>`}</p><div class="butoni"><button type="button" data-a="priemi" data-id="${z.id}">Дайте достъп</button><button type="button" class="vtori" data-a="otkazhi" data-id="${z.id}">Откажете</button></div></div>`)}</section>`}
-  <div class="butoni" style="margin-top:20px"><button type="button" data-a="spisak">Поканете собствениците от списък</button></div>
+  return h`<h1>${s.obekti.length === 1 ? '1 обект' : `${s.obekti.length} обекта`}</h1><p class="s">Кой има достъп до всеки обект, се променя от <a href="#hora">Хора и достъп</a>.</p>
   <section class="karta" style="margin-top:20px"><h2>Сградата в кадастъра</h2><form data-f="sgrada"><label for="s-id">Идентификатор на сградата<input id="s-id" name="identifikator" value="${s.es.identifikator}" placeholder="00000.1234.567.1" required></label><p class="greshka" role="alert"></p><div><button class="vtori">Запазете</button></div></form>
   <p class="s" id="k-kazva" style="margin-top:12px"></p><div class="karta-myasto" id="k-karta" role="region" aria-label="Карта на сградата" hidden></div></section>
-  <section class="karta"><table class="karti"><thead><tr><th>Обект</th><th>Идентификатор и площ</th><th>Достъп</th><th></th></tr></thead><tbody>${s.obekti.map((o) => h`<tr><td data-l="Обект">${o.ime}</td><td data-l="Кадастър">${o.identifikator || 'Няма идентификатор'}<br>${kvm(o.plosht)}, ${o.prednaznachenie}</td>
-  <td data-l="Достъп"><span class="ryadko">${vr(o).length ? vr(o).map((x) => h`<span>${s.hora.find((p) => p.id === x.potrebitel).ime}, ${x.rolya === 'polzvatel' ? 'ползвател' : 'собственик'} ${x.do ? `до ${pokazhiData(x.do)}` : h`<button type="button" class="link" data-a="pokani" data-id="${x.id}">Пратете покана</button> <button type="button" class="link" data-a="spri" data-id="${x.id}">Спрете достъпа</button>`}</span>`) : 'Никой'}</span></td>
-  <td><div class="butoni"><button type="button" class="link" data-a="dostap" data-id="${o.id}">Дайте достъп</button><button type="button" class="link" data-a="obekt" data-id="${o.id}">Поправете данните</button></div></td></tr>`)}</tbody></table></section>`;
+  <section class="karta"><table class="karti"><thead><tr><th>Обект</th><th>Идентификатор и площ</th><th>Хора</th><th></th></tr></thead><tbody>${s.obekti.map((o) => h`<tr><td data-l="Обект">${o.ime}</td><td data-l="Кадастър">${o.identifikator || 'Няма идентификатор'}<br>${kvm(o.plosht)}, ${o.prednaznachenie}</td>
+  <td data-l="Хора"><span class="ryadko">${vr(o).length ? vr(o).map((x) => h`<span><a href="#hora/${x.potrebitel}">${s.hora.find((p) => p.id === x.potrebitel).ime}</a>, ${x.rolya === 'polzvatel' ? 'ползвател' : 'собственик'}${x.do ? ` до ${pokazhiData(x.do)}` : ''}</span>`) : 'Никой'}</span></td>
+  <td><button type="button" class="link" data-a="obekt" data-id="${o.id}">Поправете данните</button></td></tr>`)}</tbody></table></section>`;
 }
 
 // ---- прозорец
@@ -263,6 +264,7 @@ const zatvori = () => $('#prozorets').close();
 const pitay = (zaglavie, tyalo, buton, pri) => otvori(h`<form data-f="prozorets"><h2 id="dz">${zaglavie}</h2>${tyalo}<p class="greshka" role="alert"></p><div class="butoni"><button>${buton}</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`, pri);
 const svali = (el, ime) => svaliList(el, ime).catch(() => kazhi('Файлът не беше свален.'));
 
+const dostapatNa = (id) => horata(s, sastoyaniya, dnes(), Date.now()).find((x) => x.id === id);
 const ednakvo = (a, b) => { const x = (t) => String(t).toLowerCase().replace(/апартамент/g, 'ап').replace(/[^\p{L}\d]/gu, ''); return x(a) === x(b); };
 const dostapPoleta = (z) => h`<div class="poleta"><label for="d-i">Три имена<input id="d-i" name="ime" value="${z?.ime ?? ''}" required></label><label for="d-e">Имейл за вход<input id="d-e" name="imeyl" type="email" value="${z?.imeyl ?? ''}" ${z ? 'disabled' : ''} required></label><label for="d-r">Качество<select id="d-r" name="rolya">${opts([['sobstvenik', 'Собственик'], ['polzvatel', 'Ползвател']], z?.rolya)}</select></label><label for="d-o">От дата<input id="d-o" name="ot" type="date" value="${dnes()}" required></label></div><p class="s">Човекът получава писмо. От тази дата тече и 15-дневният срок за декларация. Проверете документа за собственост, преди да дадете достъп.</p>`;
 /** Редовете от списъка с покани. Всичко се проверява, преди да тръгне първото писмо. */
@@ -277,7 +279,7 @@ function otSpisak(t) {
 }
 /** Дневникът на касата е само за управлението; сървърът го отказва на останалите. */
 async function zarediKasata() { if (vKasata) kasata = sastoyanie((await cheti(`${pat}/kasa`)).dnevnik); }
-async function novini() { zayavki = moga_('obekti.promeni') ? (await cheti(`${pat}/zayavki`)).zayavki : []; }
+async function novini() { [{ zayavki }, { sastoyaniya }] = moga_('hora.kani') ? await Promise.all([cheti(`${pat}/zayavki`), cheti(`${pat}/hora`)]) : [{ zayavki: [] }, { sastoyaniya: null }]; }
 
 const DEYSTVIYA = {
   otchet: async (period) => { try { v.otchet = await cheti(`${pat}/otchet?period=${period}`); if (v.ekran === 'otcheti') { risuvay(); $('#list').scrollIntoView({ block: 'nearest' }); } else location.hash = 'otcheti'; } catch (g) { if (g.status === 401) return kamVlizane(); kazhi(g.message); } },
@@ -316,17 +318,32 @@ const DEYSTVIYA = {
     const [organ, n] = id.split('|'), c = posledenIzbor(s, organ).chlenove[n];
     pitay(c.ime, h`<div class="poleta"><label for="d-t">Телефон<input id="d-t" name="telefon" type="tel" value="${c.telefon}" required></label><label for="d-m">Имейл<input id="d-m" name="imeyl" type="email" value="${c.imeyl}" ${organ === 'upravlenie' ? 'required' : ''}></label></div>${organ !== 'upravlenie' && h`<label class="izbor"><input type="checkbox" name="pokazhiImeyl" ${c.pokazhiImeyl ? 'checked' : ''}>Съгласен е имейлът да се вижда от собствениците</label>`}<p class="s">Ако данните са вписани в общината, след промяната се подава ново уведомление.</p>`, 'Запазете', async (f) => { await zapishi({ ...f, tip: 'kontakt', organ, chlen: Number(n) }); return 'Контактите са променени.'; });
   },
-  dostap: (id) => pitay(`Дайте достъп до ${obekt(id).ime}`, dostapPoleta(), 'Дайте достъп', async (f) => { await zapishi({ ...f, tip: 'dostap', obekt: id }); return `Достъпът до ${obekt(id).ime} е записан, поканата е изпратена.`; }),
+  grupa: (k) => { v.grupa = k; risuvay(); $(`[data-a=grupa][data-id=${k}]`)?.focus(); },
+  dostap: () => pitay('Добавете човек', h`<label for="d-ob">Обект<select id="d-ob" name="obekt" required><option value="">Изберете</option>${opts(s.obekti.map((o) => [o.id, o.ime]))}</select></label>${dostapPoleta()}`, 'Дайте достъп', async (f) => { await zapishi({ ...f, tip: 'dostap' }); await novini(); return `Достъпът до ${obekt(f.obekt).ime} е записан, поканата е изпратена.`; }),
+  dostapNa: (id) => { const c = s.hora.find((x) => x.id === id); pitay(`Обект за ${c.ime}`, h`<div class="poleta"><label for="d-ob">Обект<select id="d-ob" name="obekt" required><option value="">Изберете</option>${opts(s.obekti.map((o) => [o.id, o.ime]))}</select></label><label for="d-r">Качество<select id="d-r" name="rolya">${opts([['sobstvenik', 'Собственик'], ['polzvatel', 'Ползвател']])}</select></label><label for="d-o">От дата<input id="d-o" name="ot" type="date" value="${dnes()}" required></label></div><p class="s">Проверете документа за собственост или договора за наем. Човекът получава писмо.</p>`, 'Дайте достъп', async (f) => { await zapishi({ ...f, tip: 'dostap', ime: c.ime, imeyl: c.imeyl }); await novini(); return 'Достъпът е записан.'; }); },
+  pokaniChovek: async (id) => {
+    const c = dostapatNa(id);
+    try { await prati(`${pat}/pokana`, c.vrazka && !sastoyaniya?.[id]?.profil ? { vrazka: c.vrazka } : { chovek: id }); await novini(); risuvay(); kazhi(`Писмото до ${c.imeyl} е изпратено.`); } catch (g) { if (g.status === 401) return kamVlizane(); kazhi(g.message); }
+  },
+  pokaniVsichki: () => pitay('Поканете всички без достъп', h`<p>Писмо с връзка получава всеки, който няма активен профил и няма действаща покана.</p>`, 'Изпратете поканите', async () => {
+    let n = 0, r;
+    do { r = await prati(`${pat}/pokanivsichki`); n += r.prateni; } while (r.ostavat && r.prateni);
+    await novini();
+    return n ? `Изпратени покани: ${n}.` : 'Днес на тези хора вече са изпратени по три покани.';
+  }),
+  spriVsichko: (id) => {
+    const c = dostapatNa(id), vr = segashni(s, id, dnes()).filter((x) => x.id && x.do == null);
+    pitay('Спрете достъпа', h`<p>${c.ime} няма да вижда ${c.obekti.join(', ')} след тази дата. Записите за обектите остават.</p><label for="d-d">Последен ден<input id="d-d" name="do" type="date" value="${dnes()}" required></label>`, 'Спрете достъпа', async (f) => { for (const x of vr) await zapishi({ tip: 'kraydostap', vrazka: x.id, do: f.do }); await novini(); return 'Краят на достъпа е записан.'; });
+  },
   priemi: (id) => {
     const z = zayavki.find((x) => x.id === Number(id)), ednakav = s.obekti.find((o) => ednakvo(o.ime, z.obekt));
     pitay('Дайте достъп', h`<p>Човекът е написал обекта като „${z.obekt}“.</p><label for="d-ob">Обект<select id="d-ob" name="obekt" required>${!ednakav && h`<option value="">Изберете</option>`}${opts(s.obekti.map((o) => [o.id, o.ime]), ednakav?.id)}</select></label>${dostapPoleta(z)}`, 'Дайте достъп', async (f) => { await zapishi({ ...f, imeyl: z.imeyl, tip: 'dostap' }, { zayavka: z.id }); await novini(); return `${z.ime} има достъп и получава писмо.`; });
   },
   otkazhi: (id) => pitay('Откажете заявката', h`<label for="d-pr">Причина<textarea id="d-pr" name="prichina" rows="3" required></textarea><small>Човекът ще я получи по имейл.</small></label>`, 'Откажете', async (f) => { ({ zayavki } = await prati(`${pat}/zayavka`, { id: Number(id), prichina: f.prichina })); return 'Заявката е отказана.'; }),
-  pokani: async (id) => { try { await prati(`${pat}/pokana`, { vrazka: id }); kazhi('Поканата е изпратена.'); } catch (g) { kazhi(g.message); } },
   spisak: () => otvori(h`<form data-f="spisak"><h2 id="dz">Поканете собствениците от списък</h2><p>По един човек на ред: обект, три имена, имейл. Може да копирате трите колони от Excel. За ползвател добавете четвърта колона „ползвател“.</p>
     <label for="d-sp">Списък<textarea id="d-sp" name="spisak" rows="10" required placeholder="${s.obekti[0].ime}; Име Презиме Фамилия; ime@primer.bg"></textarea></label><label for="d-o">Достъп от дата<input id="d-o" name="ot" type="date" value="${dnes()}" required></label>
     <p class="s">Всеки получава писмо с покана. От датата тече и 15-дневният срок за декларация.</p><p class="greshka" role="alert"></p><div class="butoni"><button>Поканете</button><button type="button" class="vtori" data-a="zatvori">Назад</button></div></form>`, null, true),
-  spri: (id) => { const x = s.vrazki.find((y) => y.id === id); pitay('Спрете достъпа', h`<p>${s.hora.find((p) => p.id === x.potrebitel).ime} няма да вижда ${obekt(x.obekt).ime} след тази дата.</p><label for="d-d">Последен ден<input id="d-d" name="do" type="date" value="${dnes()}" required></label>`, 'Спрете достъпа', async (f) => { await zapishi({ tip: 'kraydostap', vrazka: id, do: f.do }); return 'Краят на достъпа е записан.'; }); },
+  spri: (id) => { const x = s.vrazki.find((y) => y.id === id); if (x.rolya === 'pomoshtnik') return pitay('Махнете правата', h`<p>${s.hora.find((p) => p.id === x.potrebitel).ime} спира да е помощник веднага.</p>`, 'Махнете правата', async () => { await zapishi({ tip: 'kraydostap', vrazka: id }); return 'Правата са махнати.'; }); pitay('Спрете достъпа', h`<p>${s.hora.find((p) => p.id === x.potrebitel).ime} няма да вижда ${obekt(x.obekt).ime} след тази дата.</p><label for="d-d">Последен ден<input id="d-d" name="do" type="date" value="${dnes()}" required></label>`, 'Спрете достъпа', async (f) => { await zapishi({ tip: 'kraydostap', vrazka: id, do: f.do }); return 'Краят на достъпа е записан.'; }); },
   obekt: (id) => { const o = obekt(id); pitay(o.ime, h`${kad?.id === s.es.identifikator && h`<label for="d-kad">От кадастъра<select id="d-kad"><option value="">Изберете, за да се попълнят полетата</option>${opts(kad.obekti.map((x) => [x[0], `${x[1]}${x[5] && `, вх. ${x[5]}`}, ет. ${x[2]}, ${kvm(x[3])}${x[6] ? ' по контура' : ''}`]))}</select></label>`}<div class="poleta"><label for="d-id">Идентификатор <small>(ако е известен)</small><input id="d-id" name="identifikator" value="${o.identifikator}" placeholder="${s.es.identifikator}.12"></label><label for="d-p">Площ, м²<input id="d-p" name="plosht" inputmode="decimal" value="${String(o.plosht).replace('.', ',')}" required></label><label for="d-n">Предназначение<input id="d-n" name="prednaznachenie" value="${o.prednaznachenie}" required></label></div><label for="d-iz">Откъде са данните<input id="d-iz" name="iztochnik" value="${o.iztochnik}" placeholder="Нотариален акт или справка от КАИС, номер и дата"></label>`, 'Запазете', async (f) => { await zapishi({ ...f, tip: 'obekt', obekt: id }); return `Данните на ${o.ime} са записани.`; }); },
   otnachalo: () => pitay('Върнете примера в начало', h`<p>Всички записи в примера ще се изтрият, и в портала, и в касата.</p>`, 'Изтрийте моите записи', async () => { await prati(`${pat}/otnachalo`); priemi(await cheti(`${pat}/portal`)); Object.assign(v, { obekt: null, chernova: null }); return 'Примерът е в начално състояние.'; }),
 };
@@ -336,6 +353,7 @@ const FORMI = {
     let broy = 0;
     try { for (const x of hora) { await zapishi({ ime: x.ime, imeyl: x.imeyl, rolya: x.rolya, obekt: x.obekt, ot: f.ot, tip: 'dostap' }); broy++; } }
     catch (g) { el.elements.spisak.value = hora.slice(broy).map((x) => x.red).join('\n'); throw Object.assign(new Error(`${broy ? `Поканени: ${broy}. ` : ''}Спря на „${hora[broy].red}“: ${g.message}`), { status: g.status }); }
+    await novini();
     zatvori();
     return `Поканени: ${broy}.`;
   },
@@ -343,6 +361,7 @@ const FORMI = {
   deklaratsiya: async (f, el) => { await zapishi({ tip: 'deklaratsiya', obekt: v.obekt, danni: chetiForma(el) }); v.obekt = null; v.chernova = null; scrollTo(0, 0); return 'Декларацията е подадена. Домоуправителят ще я впише в книгата.'; },
   izbor: async (f, el) => { await zapishi(chetiIzbor(el)); zatvori(); return 'Изборът е записан. Уведомете общината за промяната.'; },
   obshtina: async (f) => { await zapishi({ ...f, tip: 'obshtina' }); v.stapka = null; return 'Стъпката е записана.'; },
+  pomoshtnik: async (f, el) => { await zapishi({ tip: 'pomoshtnik', potrebitel: el.dataset.id, prava: Object.keys(POMOSHTNIK).filter((k) => f[k]), do: f.do }); return 'Правата са записани и важат веднага.'; },
   sgrada: async (f) => { await zapishi({ ...f, tip: 'sgrada' }); return 'Идентификаторът е записан.'; },
 };
 
@@ -354,11 +373,11 @@ function risuvay() {
   const vidimi = Object.keys(EKRANI).filter((k) => EKRANI[k][1]());
   if (!vidimi.includes(v.ekran)) v.ekran = vidimi[0] ?? null;
   $('#vhod').textContent = `${s.es.ime}, ${s.es.adres}`;
-  $('#nav').innerHTML = parche(vidimi.map((k) => h`<a href="#${k}" ${k === v.ekran ? new Html('aria-current="page"') : ''}>${EKRANI[k][0]}${k === 'obekti' && zayavki.length > 0 && ` (${zayavki.length})`}</a>`));
-  $('#main').innerHTML = parche(v.ekran ? ({ tablo: () => tabla.tablo(s, kasata, { dnes: dnes(), rolya: vKasata, zayavki, kam }), vhod: () => tabla.moyatVhod(pari, moiteObekti(s, v.koy, dnes()), dnes()), razhodi: () => tabla.razhodi(pari, v.mesetsRazhodi), otcheti: () => tabla.otcheti(pari, v.otchet, primer), moite, kontakti, organi, obshtina, kniga, obekti })[v.ekran]() : h`<h1>Нямате достъп до този вход</h1><p>Домоуправителят дава достъп до обект по Вашия имейл.</p>`);
+  $('#nav').innerHTML = parche(vidimi.map((k) => h`<a href="#${k}" ${k === v.ekran ? new Html('aria-current="page"') : ''}>${EKRANI[k][0]}${k === 'hora' && zayavki.length > 0 && ` (${zayavki.length})`}</a>`));
+  $('#main').innerHTML = parche(v.ekran ? ({ tablo: () => tabla.tablo(s, kasata, { dnes: dnes(), rolya: vKasata, zayavki, kam }), vhod: () => tabla.moyatVhod(pari, moiteObekti(s, v.koy, dnes()), dnes()), razhodi: () => tabla.razhodi(pari, v.mesetsRazhodi), otcheti: () => tabla.otcheti(pari, v.otchet, primer), moite, kontakti, organi, obshtina, kniga, obekti, hora: () => { const x = { s, sastoyaniya, zayavki, dnes: dnes(), filtar: v.grupa, id: v.chovek, dom: moga_('organi.zapishi') }; return v.chovek ? dostapat.chovek(x) : dostapat.hora(x); } })[v.ekran]() : h`<h1>Нямате достъп до този вход</h1><p>Домоуправителят дава достъп до обект по Вашия имейл.</p>`);
   if (v.ekran === 'obekti') pokazhiSgradata();
 }
-/** Картата в „Обекти и достъп“. Без нея екранът работи както досега. */
+/** Картата в „Обекти“. Без нея екранът работи както досега. */
 async function pokazhiSgradata() {
   kartata?.mahni();
   kartata = null;
@@ -402,7 +421,7 @@ document.addEventListener('change', (e) => {
   }
   if (id === 'i-ot' && e.target.form.dataset.organ !== 'kasier' && e.target.value) $('#i-do').value = nayKasenKray(e.target.value);
 });
-function ekran() { const x = location.hash.slice(1); v.ekran = EKRANI[x] ? x : null; v.obekt = null; v.chernova = null; if (x !== 'otcheti') v.otchet = null; kazhi(''); risuvay(); scrollTo(0, 0); if (v.ekran === 'tablo') zarediKasata().then(() => { if (v.ekran === 'tablo') risuvay(); }, () => {}); }
+function ekran() { const [x, koy] = location.hash.slice(1).split('/'); v.chovek = x === 'hora' && koy ? koy : null; v.ekran = EKRANI[x] ? x : null; v.obekt = null; v.chernova = null; if (x !== 'otcheti') v.otchet = null; kazhi(''); risuvay(); scrollTo(0, 0); if (v.ekran === 'tablo') zarediKasata().then(() => { if (v.ekran === 'tablo') risuvay(); }, () => {}); }
 try {
   const l = await lenta('portal');
   ({ pat, primer } = l);

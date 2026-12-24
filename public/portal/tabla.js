@@ -43,8 +43,8 @@ export function tablo(s, k, { dnes, rolya, zayavki, kam }) {
   const chaka = [], dobavi = (vid, tekst, vrazka, buton) => chaka.push([vid, tekst, vrazka, buton]);
   const pari = { poddrazhka: saldo(k, { fond: 'poddrazhka' }), remont: saldo(k, { fond: 'remont' }) };
   const chakashti = [...k.razhodi.values()].filter((r) => r.st === 'chaka'), odobreni = [...k.razhodi.values()].filter((r) => r.st === 'odobren');
+  if (zayavki.length) dobavi('chaka', zayavki.length === 1 ? `Заявка за достъп: ${zayavki[0].obekt}` : `${zayavki.length} заявки за достъп`, '#hora', 'Вижте');
   if (dom) {
-    if (zayavki.length) dobavi('chaka', zayavki.length === 1 ? `Заявка за достъп: ${zayavki[0].obekt}` : `${zayavki.length} заявки за достъп`, '#obekti', 'Вижте');
     for (const r of chakashti.slice(0, 3)) dobavi('chaka', `${r.dostavchik}, ${format(r.suma)}`, kam('kasa', 'razhodi'), 'Одобрете');
     if (chakashti.length > 3) dobavi('chaka', `Още ${chakashti.length - 3} разхода чакат одобрение`, kam('kasa', 'razhodi'), 'Вижте');
     if (dekl.size) dobavi('chaka', dekl.size === 1 ? `Декларация от ${s.obekti.find((o) => o.id === [...dekl][0])?.ime}` : `${dekl.size} декларации за вписване`, '#kniga', 'Впишете');

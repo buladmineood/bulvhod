@@ -1,6 +1,0 @@
-.gl { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 20px; }
-.gl h1 { margin: 0; }
-.redove-v .red { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.redove-v .red p { margin: 0; overflow-wrap: anywhere; }
-.redove-v .red > a, .redove-v .red > button.link { flex: none; font: 600 15px/24px var(--font-sans); padding: 8px 0; }
-.redove-v .red > a { color: var(--ink); }

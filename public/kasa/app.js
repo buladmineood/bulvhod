@@ -18,11 +18,12 @@ let sled = null; // какво прави потвърждението в про
 
 const dnes = () => dnesVSofia();
 const obekt = (id) => s.obekti.find((o) => o.id === id);
-const moga = (tip) => PRAVA[tip].includes(v.rolya);
+// Помощникът записва само това, за което домоуправителят му е дал право.
+const moga = (tip) => PRAVA[tip].includes(v.rolya) && (v.rolya !== 'pomoshtnik' || v.mozhe.includes(tip));
 const periodi = () => [...new Set(s.nachisleniya.map((x) => x.period).filter(Boolean))].sort();
 const imeZad = (x) => (x.period ? `${pokazhiPeriod(x.period)}, ${x.fond === 'remont' ? 'ремонт' : 'поддържане'}` : `Старо задължение, ${x.fond === 'remont' ? 'ремонт' : 'поддържане'}`);
 const dataPole = (id) => h`<label for="${id}">Дата<input type="date" id="${id}" name="data" value="${dnes()}" max="${dnes()}" required></label>`;
-const samo = (tip) => h`<p class="s">Това го прави ${PRAVA[tip].map((r) => ROLI[r].toLowerCase()).join(' или ')}. Сега работите като ${ROLI[v.rolya].toLowerCase()}.</p>`;
+const samo = (tip) => h`<p class="s">Това го прави ${PRAVA[tip].filter((r) => r !== 'pomoshtnik').map((r) => ROLI[r].toLowerCase()).join(' или ')}. Сега работите като ${ROLI[v.rolya].toLowerCase()}.</p>`;
 
 /** Сървърът проверява правата и издава номера. Връща и записите на другите оттогава насам. */
 async function zapishi(komanda) {
@@ -37,7 +38,7 @@ async function zaredi() {
   dnevnik = r.dnevnik;
   chakat(r.chakat);
   s = sastoyanie(dnevnik);
-  Object.assign(v, { rolya: r.rolya, obekt: v.obekt ?? s.obekti[0].id, spravkaObekt: v.spravkaObekt ?? s.obekti[0].id });
+  Object.assign(v, { rolya: r.rolya, mozhe: r.mozhe ?? [], obekt: v.obekt ?? s.obekti[0].id, spravkaObekt: v.spravkaObekt ?? s.obekti[0].id });
 }
 
 // ---- екрани

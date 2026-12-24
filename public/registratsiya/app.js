@@ -117,7 +117,7 @@ svarzhi({
       clearTimeout(sled);
       sessionStorage.removeItem(CHERNOVA);
       $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><h1>Входът е регистриран</h1></div><p style="margin-top:20px">${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>
-      <section class="karta" style="margin-top:20px"><h2>Какво следва</h2><p>Изберете касиер от „Избор и мандат“, за да се приемат плащания. После поканете собствениците: един по един или от списък.</p><div class="butoni"><a class="kopche" href="/portal/?v=${r.id}#obekti">Поканете собствениците</a><a class="kopche vtori" href="/portal/?v=${r.id}#organi">Въведете касиер</a></div></section>`);
+      <section class="karta" style="margin-top:20px"><h2>Какво следва</h2><p>Изберете касиер от „Избор и мандат“, за да се приемат плащания. После поканете собствениците: един по един или от списък.</p><div class="butoni"><a class="kopche" href="/portal/?v=${r.id}#hora">Поканете собствениците</a><a class="kopche vtori" href="/portal/?v=${r.id}#organi">Въведете касиер</a></div></section>`);
       scrollTo(0, 0);
     },
   },

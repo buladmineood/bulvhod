@@ -19,3 +19,27 @@ form.dalga { max-width: 860px; gap: 20px; }
 .list td { overflow-wrap: anywhere; }
 dialog.shirok { width: min(900px, calc(100vw - 24px)); }
 @media (max-width: 600px) { .chovek { grid-template-columns: minmax(0, 1fr); } .red-pole { padding-bottom: 12px; border-bottom: 1px solid var(--line); } }
+/* хора и достъп; същите редове са в профила */
+.gl { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 20px; }
+.gl h1 { margin: 0; }
+.redove-v .red { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.redove-v .red p { margin: 0; overflow-wrap: anywhere; }
+.redove-v .red > a, .redove-v .red > button.link { flex: none; font: 600 15px/24px var(--font-sans); padding: 8px 0; }
+.redove-v .red > a { color: var(--ink); }
+.klyuch { cursor: pointer; font-weight: 400; font-size: 16px; line-height: 24px; }
+.klyuch input[role=switch] { appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--line-strong); border: 0; padding: 0; position: relative; cursor: pointer; transition: background .15s; }
+.klyuch input[role=switch]::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-200); transition: transform .15s; }
+.klyuch input[role=switch]:checked { background: var(--primary); }
+.klyuch input[role=switch]:checked::after { transform: translateX(20px); }
+@media (prefers-reduced-motion: reduce) { .klyuch input[role=switch], .klyuch input[role=switch]::after { transition: none; } }
+@media (forced-colors: active) { .klyuch input[role=switch] { appearance: auto; } }
+.rolya { display: inline-block; border: 1px solid var(--line-strong); border-radius: 6px 14px 14px 6px; padding: 2px 12px 2px 9px; font-size: 14px; line-height: 20px; font-weight: 600; margin: 2px 6px 2px 0; }
+.chipove { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
+.chip { background: var(--surface-200); color: var(--ink); border-color: var(--line-strong); font-size: 15px; padding: 7px 14px; }
+.chip span { font-weight: 400; opacity: .75; }
+.chip:hover { background: var(--surface-300); }
+.chip[aria-pressed=true] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.danni-red { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px 16px; margin: 0; }
+.danni-red dt { color: var(--ink-muted); }
+.danni-red dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .karti.hora td:first-child { font-size: 16px; text-align: left; } .karti.hora td:first-child .s { font-weight: 400; } }
