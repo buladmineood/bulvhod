@@ -12,7 +12,7 @@ function ekran(koy, zaglavie, obyasnenie = '') {
   $('#obyasnenie').hidden = !obyasnenie;
   $('#obshta').textContent = '';
   if (koy !== 'vhod') $('#primer').hidden = true;
-  document.querySelector(`[data-ekran=${koy}] input:not([hidden])`)?.focus({ preventScroll: true });
+  if (koy !== 'vhod') document.querySelector(`[data-ekran=${koy}] input:not([hidden])`)?.focus({ preventScroll: true });
 }
 const vhod = () => { ekran('vhod', 'Влезте в БулВход'); $('#primer').hidden = !primer; };
 const poiskay = (nov) => {

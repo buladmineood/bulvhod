@@ -21,7 +21,7 @@ const tablitsa = () => h`<table><thead><tr>${KOLONI.map(([, t]) => h`<th>${t}</t
 const tsena = (p) => { const c = smetka(usloviya, p, Math.max(1, popalneni().length)); return c ? `${format(c.obshto)} ${PLANOVE[p].na}` : 'цената ще се обяви преди първото плащане'; };
 
 function risuvay() {
-  $('#main').innerHTML = parche(h`<a href="/profil/">Към профила</a><h1 style="margin-top:12px">Регистрирайте етажна собственост</h1>
+  $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><p><a href="/profil/" style="color:#fff">Към профила</a></p><h1>Регистрирайте етажна собственост</h1></div>
   <p>Входът тръгва веднага, с ${usloviya.probniDni} дни пробен период. Пригответе протокола от избора Ви, списъка с идеалните части и парите в касата и по сметките.</p>
   <form class="stapki" data-f="registratsiya">
   ${kadastar.sektsiya()}
@@ -112,7 +112,7 @@ svarzhi({
       const r = await prati('registratsiya', { danni: danni(f), plan: f.plan, eik: f.eik, saglasen: f.saglasen === 'on' });
       clearTimeout(sled);
       sessionStorage.removeItem(CHERNOVA);
-      $('#main').innerHTML = parche(h`<h1>Входът е регистриран</h1><p>${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>
+      $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><h1>Входът е регистриран</h1></div><p style="margin-top:20px">${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>
       <section class="karta" style="margin-top:20px"><h2>Какво следва</h2><p>Изберете касиер от „Избор и мандат“, за да се приемат плащания. После поканете собствениците: един по един или от списък.</p><div class="butoni"><a class="kopche" href="/portal/?v=${r.id}#obekti">Поканете собствениците</a><a class="kopche vtori" href="/portal/?v=${r.id}#organi">Въведете касиер</a></div></section>`);
       scrollTo(0, 0);
     },

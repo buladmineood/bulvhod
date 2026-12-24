@@ -9,14 +9,16 @@ import { moga } from './src/prava.js';
 import { ORGANI, VIDOVE, STAPKI, posledenIzbor, imeOrgan, dlazhnost, mandat, nayKasenKray, vpisvane, vazmozhniStapki, danniZaObshtinata, predavane } from './src/organi.js';
 import { POVODI } from './src/deklaratsii.js';
 import { razglobi } from './src/kais.js';
+import { sastoyanie } from '../kasa/src/dnevnik.js';
+import * as tabla from './tabla.js';
 
 const LOGO = new URL('../brand/logos/bulvhod-logo-color.svg', import.meta.url).href;
 
 // ---- състояние на екрана
 // `s` е само частта, която сървърът е решил, че този човек може да види (src/izgled.js).
-let s, vnoskata, dalgove, broyki, pat, zayavki = [];
+let s, vnoskata, dalgove, broyki, pat, pari, vKasata, zayavki = [], kasata = null, primer = false, kam = null;
 let kad = null, kartata = null; // сградата в кадастъра и картата ѝ
-const v = { ekran: 'moite', koy: null, obekt: null, chernova: null };
+const v = { ekran: null, koy: null, obekt: null, chernova: null };
 let sled = null;
 
 const dnes = () => dnesVSofia();
@@ -25,8 +27,13 @@ const moga_ = (d) => moga(s, v.koy, d, { dnes: dnes() });
 const kvm = (x) => `${String(x).replace('.', ',')} м²`;
 const procent = (x) => String(x / 1000).replace('.', ',');
 const obekt = (id) => s.obekti.find((o) => o.id === id);
+const imamObekt = () => moiteObekti(s, v.koy, dnes()).length > 0;
 const EKRANI = {
-  moite: ['Моите обекти', () => moiteObekti(s, v.koy, dnes()).length > 0],
+  tablo: ['Табло', () => Boolean(vKasata)],
+  vhod: ['Моят вход', () => !vKasata || imamObekt()],
+  moite: ['Моите обекти', imamObekt],
+  razhodi: ['Разходи', () => !vKasata || imamObekt()],
+  otcheti: ['Отчети', () => !vKasata || imamObekt()],
   kontakti: ['Кой управлява', () => moga_('organi.vizh')],
   organi: ['Избор и мандат', () => moga_('organi.zapishi')],
   obshtina: ['Община', () => moga_('organi.zapishi')],
@@ -35,7 +42,7 @@ const EKRANI = {
 };
 function priemi(x) {
   if (x.bezDostap) { location.assign('/profil/'); return; } // току-що е предал управлението и няма обект тук
-  ({ s, vnoska: vnoskata, dalgove, broy: broyki } = x);
+  ({ s, vnoska: vnoskata, dalgove, broy: broyki, pari, vKasata } = x);
   v.koy = x.koy;
   chakat(x.chakat);
 }
@@ -268,9 +275,18 @@ function otSpisak(t) {
     return { red, obekt: o.id, ime, imeyl, rolya: /^(ползвател|наемател)/i.test(rolya) ? 'polzvatel' : 'sobstvenik' };
   });
 }
+/** Дневникът на касата е само за управлението; сървърът го отказва на останалите. */
+async function zarediKasata() { if (vKasata) kasata = sastoyanie((await cheti(`${pat}/kasa`)).dnevnik); }
 async function novini() { zayavki = moga_('obekti.promeni') ? (await cheti(`${pat}/zayavki`)).zayavki : []; }
 
 const DEYSTVIYA = {
+  otchet: async (period) => { try { v.otchet = await cheti(`${pat}/otchet?period=${period}`); if (v.ekran === 'otcheti') { risuvay(); $('#list').scrollIntoView({ block: 'nearest' }); } else location.hash = 'otcheti'; } catch (g) { if (g.status === 401) return kamVlizane(); kazhi(g.message); } },
+  svaliOtchet: (period) => svali($('#list'), `otchet-${period}`),
+  kakSePlashta: () => {
+    const k = posledenIzbor(s, 'kasier')?.chlenove[0], u = posledenIzbor(s, 'upravlenie')?.chlenove ?? [];
+    const chovek = (c) => h`<p><b>${c.ime}</b><br>${c.telefon}${c.imeyl && h`<br><a href="mailto:${c.imeyl}">${c.imeyl}</a>`}</p>`;
+    otvori(h`<h2 id="dz">Как се плаща</h2><p>В брой при касиера срещу квитанция или по сметките на входа. Номерата на сметките дават касиерът и домоуправителят. За основание напишете обекта и месеца.</p>${k && h`<h3>Касиер</h3>${chovek(k)}`}<h3>Управление</h3>${u.map(chovek)}<div class="butoni"><button type="button" data-a="zatvori">Затворете</button></div>`);
+  },
   zatvori,
   popalni: (id) => { v.obekt = id; v.chernova = novaChernova(moiteObekti(s, v.koy, dnes()).find((o) => o.id === id)); risuvay(); scrollTo(0, 0); },
   nazad: () => { v.obekt = null; v.chernova = null; risuvay(); scrollTo(0, 0); },
@@ -339,7 +355,7 @@ function risuvay() {
   if (!vidimi.includes(v.ekran)) v.ekran = vidimi[0] ?? null;
   $('#vhod').textContent = `${s.es.ime}, ${s.es.adres}`;
   $('#nav').innerHTML = parche(vidimi.map((k) => h`<a href="#${k}" ${k === v.ekran ? new Html('aria-current="page"') : ''}>${EKRANI[k][0]}${k === 'obekti' && zayavki.length > 0 && ` (${zayavki.length})`}</a>`));
-  $('#main').innerHTML = parche(v.ekran ? ({ moite, kontakti, organi, obshtina, kniga, obekti })[v.ekran]() : h`<h1>Нямате достъп до този вход</h1><p>Домоуправителят дава достъп до обект по Вашия имейл.</p>`);
+  $('#main').innerHTML = parche(v.ekran ? ({ tablo: () => tabla.tablo(s, kasata, { dnes: dnes(), rolya: vKasata, zayavki, kam }), vhod: () => tabla.moyatVhod(pari, moiteObekti(s, v.koy, dnes()), dnes()), razhodi: () => tabla.razhodi(pari, v.mesetsRazhodi), otcheti: () => tabla.otcheti(pari, v.otchet, primer), moite, kontakti, organi, obshtina, kniga, obekti })[v.ekran]() : h`<h1>Нямате достъп до този вход</h1><p>Домоуправителят дава достъп до обект по Вашия имейл.</p>`);
   if (v.ekran === 'obekti') pokazhiSgradata();
 }
 /** Картата в „Обекти и достъп“. Без нея екранът работи както досега. */
@@ -386,11 +402,14 @@ document.addEventListener('change', (e) => {
   }
   if (id === 'i-ot' && e.target.form.dataset.organ !== 'kasier' && e.target.value) $('#i-do').value = nayKasenKray(e.target.value);
 });
-function ekran() { const x = location.hash.slice(1); v.ekran = EKRANI[x] ? x : 'moite'; v.obekt = null; v.chernova = null; kazhi(''); risuvay(); scrollTo(0, 0); }
+function ekran() { const x = location.hash.slice(1); v.ekran = EKRANI[x] ? x : null; v.obekt = null; v.chernova = null; if (x !== 'otcheti') v.otchet = null; kazhi(''); risuvay(); scrollTo(0, 0); if (v.ekran === 'tablo') zarediKasata().then(() => { if (v.ekran === 'tablo') risuvay(); }, () => {}); }
 try {
-  ({ pat } = await lenta('portal'));
+  const l = await lenta('portal');
+  ({ pat, primer } = l);
+  primer &&= l.v.id === 'primer';
+  kam = (put, ekran) => `/${put}/?${l.op ? 'op' : 'v'}=${l.v.id}#${ekran}`;
   priemi(await cheti(`${pat}/portal`));
-  await novini();
+  await Promise.all([novini(), zarediKasata()]);
   addEventListener('hashchange', ekran);
   ekran();
 } catch (g) { neTragna(g); }

@@ -12,8 +12,8 @@ async function zaredi() {
 const ST = { chaka: (z) => znak('chaka', `Чака от ${pokazhiData(z.data)}`), otkazana: (z) => znak('zle', `Не е приета: ${z.prichina}`) };
 
 function risuvay() {
-  $('#main').innerHTML = parche(h`<h1>${az.vhodove.length ? (az.vhodove.length === 1 ? 'Вашият вход' : 'Вашите входове') : 'Още нямате вход в БулВход'}</h1>
-  ${!az.vhodove.length && h`<p>Ако управлявате етажна собственост, регистрирайте я. Ако сте собственик или ползвател, намерете входа си и поискайте достъп.</p>`}
+  $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><h1>${az.vhodove.length ? (az.vhodove.length === 1 ? 'Вашият вход' : 'Вашите входове') : 'Още нямате вход в БулВход'}</h1>
+  ${!az.vhodove.length && h`<p>Ако управлявате етажна собственост, регистрирайте я. Ако сте собственик или ползвател, намерете входа си и поискайте достъп.</p>`}</div>
   <div class="apartamenti">${az.vhodove.map((x) => h`<section class="karta"><div><h2>${x.vhod}</h2><p class="s">${x.roli.join(', ')}</p></div><div class="butoni"><a class="kopche" href="/portal/?v=${x.id}">Отворете</a>${x.kasa && h`<a class="kopche vtori" href="/kasa/?v=${x.id}">Каса</a>`}</div></section>`)}</div>
   <div class="dve">
     <section class="karta"><h2>Намерете входа си</h2><form data-f="tarsi"><label for="q">Улица, номер, вход<input id="q" name="q" value="${tarseno}" minlength="3" required></label><p class="greshka" role="alert"></p><div><button class="vtori">Търсете</button></div></form>
