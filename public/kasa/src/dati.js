@@ -24,3 +24,8 @@ export function sledvasht(period) {
 
 export const pokazhiData = (d) => d.split('-').reverse().join('.') + ' г.';
 export const pokazhiPeriod = (p) => `${MESETSI[Number(p.slice(5)) - 1]} ${p.slice(0, 4)} г.`;
+/** Миг в милисекунди → „25.12.2026 г., 19:40 ч.“ по българско време. */
+export function pokazhiChas(ms) {
+  const x = new Date(ms);
+  return `${pokazhiData(dnesVSofia(x))}, ${new Intl.DateTimeFormat('bg-BG', { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(x).replace(/[^\d:]/g, '')} ч.`;
+}

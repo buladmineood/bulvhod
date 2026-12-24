@@ -9,3 +9,5 @@ dist/
 # данни на истински входове: само образецът е в репото
 vhodove/*
 !vhodove/obrazets.json
+# сваленото от КАИС
+kadastar/danni/

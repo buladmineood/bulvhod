@@ -1,6 +1,7 @@
 import { exports } from 'cloudflare:workers';
 import { evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { obekt } from '../../src/obekti.js';
 import obrazets from '../../vhodove/obrazets.json';
 import { graph } from './graph.js';
 
@@ -13,7 +14,7 @@ beforeEach(() => {
   id = `vhod-${++broyach}`;
   sayt = `primer.sharepoint.com,${crypto.randomUUID()},${crypto.randomUUID()}`;
   g.nov(sayt);
-  v = exports.Vhod.getByName(id);
+  v = obekt(exports, 'Vhod', id);
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

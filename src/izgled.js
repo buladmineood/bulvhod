@@ -2,7 +2,8 @@
 // в същата форма като пълното състояние, за да работят върху него функциите от portal.js.
 import { chlenstva, deystva, moga } from '../public/portal/src/prava.js';
 import { ORGANI, posledenIzbor } from '../public/portal/src/organi.js';
-import { dalzhi } from '../public/kasa/src/dnevnik.js';
+import { dalzhi, saldo } from '../public/kasa/src/dnevnik.js';
+import { otchet } from '../public/kasa/src/otcheti.js';
 import { sbor } from '../public/kasa/src/pari.js';
 
 const V_KASATA = ['kasier', 'domoupravitel', 'kontrolyor'];
@@ -14,6 +15,30 @@ export const rolyaVKasata = (s, koy, dnes) => {
 };
 export const imaDostap = (s, koy, dnes) => chlenstva(s, koy).some((x) => deystva(x, dnes));
 
+/**
+ * Парите на входа за всеки с достъп: общи суми, одобрени и платени разходи, публикувани отчети.
+ * Чакащите одобрение, отказаните и сторнираните остават за управлението, а чуждите задължения не излизат никъде.
+ */
+function parite(kasa, moiObekti) {
+  const razhodi = [...kasa.razhodi.values()].filter((r) => ['odobren', 'platen'].includes(r.st))
+    .map(({ id, st, vid, fond, suma, dostavchik, dokument, platenData, reshenData }) => ({ id, st, vid, fond, suma, dostavchik, dokument, data: platenData ?? reshenData }))
+    .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
+  return {
+    zadalzheniya: Object.fromEntries([...moiObekti].map((id) => [id, dalzhi(kasa, id).map(({ fond, period, padezh, ostatak }) => ({ fond, period, padezh, ostatak }))])),
+    fondove: { poddrazhka: saldo(kasa, { fond: 'poddrazhka' }), remont: saldo(kasa, { fond: 'remont' }) },
+    tsel: kasa.tsel,
+    razhodi,
+    otcheti: [...kasa.otcheti.values()].map(({ period, data }) => ({ period, data })).sort((a, b) => b.period.localeCompare(a.period)),
+  };
+}
+/** Публикуваният отчет, какъвто е бил при публикуването. null, ако месецът не е публикуван. */
+export function publikuvanOtchet(dnevnik, kasa, period) {
+  const z = kasa.otcheti.get(period);
+  if (!z) return null;
+  const { plateni, ...o } = otchet(dnevnik, period);
+  return { otchet: o, publikuvan: z.data };
+}
+
 export function izgledPortal(s, koy, dnes, kasa) {
   const upravlyava = moga(s, koy, 'obekti.promeni', { dnes });
   const kniga = moga(s, koy, 'kniga.vizh', { dnes });
@@ -22,6 +47,8 @@ export function izgledPortal(s, koy, dnes, kasa) {
   const obshto = {
     koy,
     vnoska: kasa.nastroyki.remont,
+    pari: parite(kasa, moiObekti),
+    vKasata: rolyaVKasata(s, koy, dnes),
     dalgove: Object.fromEntries([...moiObekti].map((id) => [id, sbor(dalzhi(kasa, id), (x) => x.ostatak)])),
   };
   if (upravlyava) {

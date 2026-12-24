@@ -1,0 +1,8 @@
+.karta-myasto { height: clamp(280px, 46vh, 460px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; z-index: 0; position: relative; isolation: isolate; }
+.karta-myasto .leaflet-control-attribution { font-size: 12px; }
+.namereni { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.namereni button { width: 100%; text-align: left; font-weight: 400; }
+.namereni button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: -3px; }
+#k-izbrana { display: grid; gap: 14px; }
+#k-izbrana:empty, #k-kazva:empty, #otKadastar:empty { display: none; }
+#k-izbrana h3 { margin: 0; }

@@ -2,7 +2,7 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 // Примерният вход работи само локално и в тестовете. Празно OTVOREN затваря публикуваната версия.
 // Входът с Google се включва, като тук се впише номерът на приложението, а GOOGLE_TAYNA в .dev.vars.
-const GOOGLE_KLIENT = "";
+const GOOGLE_KLIENT = "287169803404-dqpa3s302fetrtk6b7tvfq7dq3t0ovsi.apps.googleusercontent.com";
 
 export default defineConfig(({ mode }) => ({
   worker: {
@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => ({
     env: {
       PRIMER: bindings.text(mode === "production" ? "" : "1"),
       OTVOREN: bindings.text("1"),
-      REGISTRATSIYA: bindings.text(mode === "production" ? "" : "1"), // празно: нови входове регистрират само операторите
+      REGISTRATSIYA: bindings.text("1"), // празно: нови входове регистрират само операторите
       PODATEL: bindings.text("no-reply@bulvhod.eu"),
       SAYTOVE: bindings.text(mode === "production" ? "1" : ""), // локално регистрациите не правят истински сайтове
       GOOGLE_KLIENT: bindings.text(GOOGLE_KLIENT),
@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => ({
       Registar: exports.durableObject({ storage: "sqlite" }),
       Platforma: exports.durableObject({ storage: "sqlite" }),
       Parolnik: exports.durableObject({ storage: "sqlite" }),
+      Kadastar: exports.durableObject({ storage: "sqlite" }),
     },
   },
 }));

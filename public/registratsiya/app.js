@@ -5,7 +5,8 @@ import { VIDOVE, nayKasenKray } from '../portal/src/organi.js';
 import { PLANOVE, smetka } from '../abonament/src/abonament.js';
 import { format } from '../kasa/src/pari.js';
 import { cheti, prati, koySam, izhod, neTragna } from '../obshto/api.js';
-import { koyE, svarzhi } from '../obshto/ekran.js';
+import { koyE, svarzhi, pitay } from '../obshto/ekran.js';
+import * as kadastar from './kadastar.js';
 
 const CHERNOVA = 'bulvhod-registratsiya';
 const KOLONI = [['ime', 'Обект', 'Ап. 1'], ['etazh', 'Етаж', '1'], ['plosht', 'Площ, м²', '65,40'], ['idealni', 'Идеални части, %', '4,215'], ['lica', 'Живеещи', '2'], ['deca', 'Деца до 6 г.', '0'], ['zhivotni', 'Животни', '0'], ['dalg', 'Стар дълг поддържане, €', '0,00'], ['dalgR', 'Стар дълг ремонт, €', '0,00']];
@@ -20,12 +21,13 @@ const tablitsa = () => h`<table><thead><tr>${KOLONI.map(([, t]) => h`<th>${t}</t
 const tsena = (p) => { const c = smetka(usloviya, p, Math.max(1, popalneni().length)); return c ? `${format(c.obshto)} ${PLANOVE[p].na}` : 'цената ще се обяви преди първото плащане'; };
 
 function risuvay() {
-  $('#main').innerHTML = parche(h`<a href="/profil/">Към профила</a><h1 style="margin-top:12px">Регистрирайте етажна собственост</h1>
+  $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><p><a href="/profil/" style="color:#fff">Към профила</a></p><h1>Регистрирайте етажна собственост</h1></div>
   <p>Входът тръгва веднага, с ${usloviya.probniDni} дни пробен период. Пригответе протокола от избора Ви, списъка с идеалните части и парите в касата и по сметките.</p>
   <form class="stapki" data-f="registratsiya">
+  ${kadastar.sektsiya()}
   <section class="karta"><h2>1. Сградата</h2><div class="poleta">${pole('ime', 'Име', { primer: 'ул. „Примерна“ 5, вх. Б', belezhka: 'По него съседите намират входа.' })}${pole('adres', 'Пълен адрес', { primer: 'гр. Примерград, ул. „Примерна“ 5, вх. Б' })}</div>
     <div class="poleta">${pole('identifikator', 'Идентификатор в кадастъра (по желание)', { po: true, primer: '00000.1234.567.2' })}${pole('eik', 'БУЛСТАТ на етажната собственост (ако има)', { po: true })}</div></section>
-  <section class="karta"><h2>2. Обектите</h2><p>Апартаменти, магазини, ателиета и гаражи с идеални части. Може да копирате колоните от Excel и да ги поставите в първото поле.</p>
+  <section class="karta"><h2>2. Обектите</h2><p id="otKadastar"></p><p>Апартаменти, магазини, ателиета и гаражи с идеални части. Може да копирате колоните от Excel и да ги поставите в първото поле.</p>
     <div class="obekti scroll" id="obekti">${tablitsa()}</div><p id="sbor" class="sbor" aria-live="polite"></p>
     <div class="redove"><label for="r-broy">Още редове<input id="r-broy" type="number" min="1" max="200" value="5"></label><button type="button" class="vtori" data-a="oshte">Добавете</button></div></section>
   <section class="karta"><h2>3. Кой управлява</h2><p class="s">Данните са от протокола на общото събрание. Касиера и контрольора въвеждате после, от „Избор и мандат“. Без касиер не се приемат плащания.</p>
@@ -66,7 +68,8 @@ function danni(f) {
     const etazh = String(r.etazh ?? '').trim();
     if (etazh && !/^-?\d{1,2}$/.test(etazh)) throw new Error(`${r.ime}: етажът е число. За партер напишете 0.`);
     if (!etazh) throw new Error(`${r.ime}: въведете етаж. За партер напишете 0.`);
-    return { id: String(i + 1), ime: r.ime.trim(), etazh: Number(etazh), plosht: r.plosht ?? '', idealni: String(r.idealni ?? '').trim(), lica: chislo(r.lica), deca: chislo(r.deca), zhivotni: chislo(r.zhivotni) };
+    return { id: String(i + 1), ime: r.ime.trim(), etazh: Number(etazh), plosht: r.plosht ?? '', idealni: String(r.idealni ?? '').trim(), lica: chislo(r.lica), deca: chislo(r.deca), zhivotni: chislo(r.zhivotni),
+      ...(r.identifikator?.startsWith(`${f.identifikator.trim()}.`) && { identifikator: r.identifikator, prednaznachenie: r.prednaznachenie, iztochnik: r.iztochnik }) };
   });
   if (!obekti.length) throw new Error('Въведете поне един обект.');
   const dalgove = popalneni().flatMap((r, i) => [['poddrazhka', r.dalg], ['remont', r.dalgR]].filter(([, x]) => chislo(x) > 0).map(([fond, suma]) => ({ obekt: String(i + 1), fond, suma })));
@@ -82,9 +85,25 @@ function danni(f) {
   };
 }
 
+function popalni() {
+  const x = kadastar.izbranoto();
+  if (!x) return;
+  const sloji = () => {
+    for (const k of ['ime', 'adres', 'identifikator']) $('.stapki').elements[k].value = x[k];
+    redove = x.redove;
+    risuvayObekti();
+    $('#otKadastar').textContent = ['От кадастъра са попълнени имената, етажите и площите. Идеалните части и живеещите ги няма там: въведете ги Вие. Сверете и етажите, защото в кадастъра партерът често е етаж 1.', x.poKontur && `При ${x.poKontur} от обектите няма площ по документ и е дадена площта на контура. Сверете я с нотариалния акт.`, x.bezNomer && `${x.bezNomer} апартамента са без номер. „Обект 5“ е номер в кадастъра, а не на вратата: поправете имената.`].filter(Boolean).join(' ');
+    zapazi();
+    $('.stapki').elements.ime.focus();
+  };
+  if (!popalneni().length) return sloji();
+  pitay('Заменете обектите', h`<p>Въведените досега ${popalneni().length} реда ще се заменят с ${x.redove.length} обекта от кадастъра.</p>`, 'Заменете ги', async () => { sloji(); });
+}
+
 svarzhi({
   risuvay: () => {},
   deystviya: {
+    tarsi: kadastar.tarsi, sgrada: kadastar.izberi, popalni,
     oshte: () => { redove.push(...Array.from({ length: Math.min(200, Math.max(1, Number($('#r-broy').value) || 1)) }, () => ({}))); risuvayObekti(); zapazi(); },
     maha: (i) => { redove.splice(Number(i), 1); if (!redove.length) redove.push({}); risuvayObekti(); zapazi(); },
   },
@@ -93,7 +112,7 @@ svarzhi({
       const r = await prati('registratsiya', { danni: danni(f), plan: f.plan, eik: f.eik, saglasen: f.saglasen === 'on' });
       clearTimeout(sled);
       sessionStorage.removeItem(CHERNOVA);
-      $('#main').innerHTML = parche(h`<h1>Входът е регистриран</h1><p>${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>
+      $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><h1>Входът е регистриран</h1></div><p style="margin-top:20px">${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>
       <section class="karta" style="margin-top:20px"><h2>Какво следва</h2><p>Изберете касиер от „Избор и мандат“, за да се приемат плащания. После поканете собствениците: един по един или от списък.</p><div class="butoni"><a class="kopche" href="/portal/?v=${r.id}#obekti">Поканете собствениците</a><a class="kopche vtori" href="/portal/?v=${r.id}#organi">Въведете касиер</a></div></section>`);
       scrollTo(0, 0);
     },
@@ -104,6 +123,8 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'r-ot' && e.target.value) $('#r-do').value = nayKasenKray(e.target.value);
   if (e.target.closest('.stapki')) zapazi();
 });
+// Enter в търсенето търси, а не праща регистрацията.
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ['k-mesto', 'k-q'].includes(e.target.id)) { e.preventDefault(); $('[data-a="tarsi"]').click(); } });
 document.addEventListener('change', (e) => {
   const c = e.target.dataset.c;
   if (c === 'vid') smeniVid(e.target.value);
@@ -115,7 +136,7 @@ document.addEventListener('paste', (e) => {
   if (!o || !/[\t\n]/.test(t.trimEnd())) return;
   e.preventDefault();
   const [i, j] = o.split('|').map(Number);
-  t.trimEnd().split(/\r?\n/).slice(0, 500).forEach((red, a) => red.split('\t').slice(0, KOLONI.length - j).forEach((x, b) => { (redove[i + a] ??= {})[KOLONI[j + b][0]] = x.trim(); }));
+  t.trimEnd().split(/\r?\n/).slice(0, 500).forEach((red, a) => red.split('\t').slice(0, KOLONI.length - j).forEach((x, b) => { const r = (redove[i + a] ??= {}); if (j + b === 0 && r.ime !== x.trim()) for (const k of ['identifikator', 'prednaznachenie', 'iztochnik']) delete r[k]; r[KOLONI[j + b][0]] = x.trim(); }));
   risuvayObekti();
   zapazi();
 });
@@ -124,6 +145,7 @@ try {
   koyE(az, h`<a href="/profil/">Профил</a>`);
   izhod($('#izlez'));
   if (!az.registratsiya) throw new Error('Регистрацията на нови входове ще отвори скоро.');
+  await kadastar.zaredi();
   const c = JSON.parse(sessionStorage.getItem(CHERNOVA) ?? 'null');
   if (c) redove = c.redove;
   risuvay();

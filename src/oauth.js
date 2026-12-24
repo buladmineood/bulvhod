@@ -15,7 +15,7 @@ const DOSTAVCHITSI = {
     otidi: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     klient: (env) => env.MS_KLYUCH && env.MS_SERTIFIKAT && env.MS_KLIENT,
     dokazhi: async (env, kade) => ({ client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: await podpis({ klient: env.MS_KLIENT, klyuch: env.MS_KLYUCH, sertifikat: env.MS_SERTIFIKAT }, kade) }),
-    // Чужда организация може да впише всякакъв имейл на свой човек. Без доказателство се потвърждава с код.
+    // Чужда организация може да впише всякакъв имейл на свой човек. Без доказателство се потвърждава с връзка по имейл.
     lice: (c) => ({ veren: /^[0-9a-f-]{36}$/.test(c.tid ?? '') && c.iss === `https://login.microsoftonline.com/${c.tid}/v2.0` && Boolean(c.oid ?? c.sub), klyuch: `microsoft|${c.tid}|${c.oid ?? c.sub}`, dokazan: c.tid === LICHNI_MICROSOFT || [true, 1, '1', 'true'].includes(c.xms_edov) }),
   },
 };

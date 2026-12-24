@@ -41,7 +41,7 @@ export async function lenta(ekran) {
   if (!v) { location.replace('/profil/'); return new Promise(() => {}); }
   if (!op) sessionStorage.setItem(PAMET, v.id);
   const kam = (put) => `/${put}/?${op ? 'op' : 'v'}=${v.id}`;
-  const vrazki = [['portal', 'Портал', true], ['kasa', 'Каса', v.kasa], ['abonament', 'Абонамент', v.kasa === 'domoupravitel']].filter(([k, , vidima]) => vidima && k !== ekran);
+  const vrazki = [['portal', v.kasa ? 'Табло' : 'Портал', true], ['kasa', 'Каса', v.kasa], ['abonament', 'Абонамент', v.kasa === 'domoupravitel']].filter(([k, , vidima]) => vidima && k !== ekran);
   $('#koy').innerHTML = parche(h`<span><b>${op ? 'БУЛАДМИН' : v.ime}</b><br>${op ? 'Работите като домоуправител' : v.roli.join(', ')}</span>
     ${az.vhodove.length > 1 && h`<label>Вход <select id="izbor-vhod">${az.vhodove.map((x) => h`<option value="${x.id}" ${x === v ? 'selected' : ''}>${x.vhod}</option>`)}</select></label>`}
     ${vrazki.map(([k, t]) => h`<a href="${kam(k)}">${t}</a>`)}

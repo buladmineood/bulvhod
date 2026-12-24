@@ -13,7 +13,7 @@ const DEKLARATSIYA = { podadena: 'Чака вписване', varnata: 'Върн
 const RAZHOD = { chaka: 'Чака одобрение', odobren: 'Одобрен', platen: 'Платен', otkazan: 'Отказан', storniran: 'Сторниран' };
 const KASA = {
   nachalo: 'Начало', nastroyki: 'Настройки', obitateli: 'Брой хора', nachislyavane: 'Начисляване', korektsiya: 'Поправка', plashtane: 'Плащане', storno: 'Сторно',
-  prihod: 'Приход', prehvarlyane: 'Прехвърляне', razhod: 'Разход', reshenie_razhod: 'Решение за разход', plati_razhod: 'Платен разход', storno_razhod: 'Сторно на разход', priklyuchvane: 'Приключване', otchet: 'Отчет',
+  prihod: 'Приход', prehvarlyane: 'Прехвърляне', razhod: 'Разход', reshenie_razhod: 'Решение за разход', plati_razhod: 'Платен разход', storno_razhod: 'Сторно на разход', priklyuchvane: 'Приключване', otchet: 'Отчет', tsel: 'Цел на фонда',
 };
 
 function zapis(x) {

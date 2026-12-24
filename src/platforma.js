@@ -7,6 +7,7 @@ import { Greshka as GreshkaAbonament, pozvoleno, sastoyanie, sastoyanieNa, sazda
 import { Greshka, iska, tekst } from '../public/portal/src/greshka.js';
 import { otDanni } from './start.js';
 import * as pisma from './pisma.js';
+import { obekt } from './obekti.js';
 import { Graph } from './sklad/graph.js';
 import { stapka } from './sklad/nov-sayt.js';
 
@@ -61,9 +62,9 @@ export class Platforma extends DurableObject {
 
         const id = noviyatId();
         const abonament = this.#noviyat({ tip: 'vhod', vhod: id, ime: es.ime, eik: String(k.eik ?? '').trim(), obekti: portal.obekti.length, plan: k.plan }, { rolya: 'buladmin', koy: 'Регистрация', dnes });
-        const v = this.ctx.exports.Vhod.getByName(id), r = await v.zapochni(danni);
+        const v = obekt(this.ctx.exports, 'Vhod', id), r = await v.zapochni(danni);
         if (r.greshka) return r;
-        await this.ctx.exports.Registar.getByName('registar').obnovi(id, await v.imeyli());
+        await obekt(this.ctx.exports, 'Registar', 'registar').obnovi(id, await v.imeyli());
         this.ctx.storage.transactionSync(() => {
           this.sql.exec("INSERT INTO es VALUES (?, ?, ?, ?, ?, ?, ?, 'aktivna', NULL, ?)", id, es.ime, es.adres, zaTarsene(`${es.ime} ${es.adres}`), es.identifikator, glaven.ime, imeyl, dnes);
           this.sql.exec('INSERT INTO saytove (es, url) VALUES (?, ?)', id, `https://${this.env.SP_DOMEYN}/sites/bulvhod-${id}`);
@@ -113,9 +114,9 @@ export class Platforma extends DurableObject {
         this.graph ??= new Graph(this.env);
         const s = await stapka(this.graph, { url: x.url, ime: `БулВход, ${x.ime}`, sobstvenik: this.env.SP_SOBSTVENIK }, pred, sega);
         if (s.sayt) {
-          const r = await this.ctx.exports.Vhod.getByName(x.es).svarzhi(s.sayt, null, { samoPrazen: true });
+          const r = await obekt(this.ctx.exports, 'Vhod', x.es).svarzhi(s.sayt, null, { samoPrazen: true });
           if (r.greshka) throw new Error(r.greshka);
-          await this.ctx.exports.Registar.getByName('registar').zapishiSayt(x.es, s.sayt);
+          await obekt(this.ctx.exports, 'Registar', 'registar').zapishiSayt(x.es, s.sayt);
           this.sql.exec('UPDATE es SET sayt = ? WHERE id = ?', s.sayt, x.es);
           this.sql.exec("UPDATE saytove SET stapka = NULL, greshka = '' WHERE es = ?", x.es);
         } else this.sql.exec("UPDATE saytove SET stapka = ?, koga = ?, neuspeshni = 0, greshka = '' WHERE es = ?", JSON.stringify(s), sega + PROVERKA, x.es);
@@ -206,13 +207,13 @@ export class Platforma extends DurableObject {
     };
     for (const u of uvedomleniya(s, dnes)) {
       if (this.#vsichki('SELECT 1 FROM pisma WHERE klyuch = ?', u.klyuch).length) continue;
-      const komu = await this.ctx.exports.Vhod.getByName(u.vhod).upraviteli();
+      const komu = await obekt(this.ctx.exports, 'Vhod', u.vhod).upraviteli();
       const [zaglavie, redove] = TEKST[u.vid](u);
       if (komu.length && await pisma.zaAbonamenta(this.env, komu, { zaglavie, redove: [s.vhodove.get(u.vhod).ime, ...redove], id: u.vhod })) this.vednazh(u.klyuch);
     }
     const izdavane = zaIzdavane(s, dnes).length, bezSayt = this.#vsichki("SELECT count(*) AS n FROM es e JOIN saytove s ON s.es = e.id WHERE e.sayt IS NULL AND s.greshka <> ''")[0].n;
     const redove = [izdavane && `Чакат искане за плащане: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`].filter(Boolean);
-    const operatori = (await this.ctx.exports.Registar.getByName('registar').operatori()).map((x) => x.imeyl);
+    const operatori = (await obekt(this.ctx.exports, 'Registar', 'registar').operatori()).map((x) => x.imeyl);
     if (redove.length && operatori.length && !this.#vsichki('SELECT 1 FROM pisma WHERE klyuch = ?', `op|${dnes}`).length && await pisma.zaOperatorite(this.env, operatori, 'БулВход: какво чака днес', redove)) this.vednazh(`op|${dnes}`);
   }
 }
