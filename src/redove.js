@@ -12,7 +12,7 @@ const kratko = (x) => { const t = String(x ?? ''); return t.length > 255 ? `${t.
 const DEKLARATSIYA = { podadena: 'Чака вписване', varnata: 'Върната', vpisana: 'Вписана' };
 const RAZHOD = { chaka: 'Чака одобрение', odobren: 'Одобрен', platen: 'Платен', otkazan: 'Отказан', storniran: 'Сторниран' };
 const KASA = {
-  nachalo: 'Начало', nastroyki: 'Настройки', obitateli: 'Брой хора', nachislyavane: 'Начисляване', korektsiya: 'Поправка', plashtane: 'Плащане', storno: 'Сторно',
+  nachalo: 'Начало', nastroyki: 'Настройки', obitateli: 'Брой хора', napomnyaniya: 'Напомняния по имейл', nachislyavane: 'Начисляване', korektsiya: 'Поправка', plashtane: 'Плащане', storno: 'Сторно',
   prihod: 'Приход', prehvarlyane: 'Прехвърляне', razhod: 'Разход', reshenie_razhod: 'Решение за разход', plati_razhod: 'Платен разход', storno_razhod: 'Сторно на разход', priklyuchvane: 'Приключване', otchet: 'Отчет', tsel: 'Цел на фонда',
 };
 

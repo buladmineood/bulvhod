@@ -10,6 +10,8 @@ import { posledenIzbor } from '../public/portal/src/organi.js';
 import { moga } from '../public/portal/src/prava.js';
 import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from '../public/portal/src/izgled.js';
 import { vPortala, vKasata } from '../public/portal/src/zapis.js';
+import { broyPoshta, pismaZaDalg, pismoKvitantsiya } from '../public/portal/src/poshta.js';
+import * as pisma from './pisma.js';
 import { otDanni } from './start.js';
 import { Lokalen } from './sklad/lokalen.js';
 import { SharePoint } from './sklad/sharepoint.js';
@@ -18,6 +20,8 @@ import { GreshkaGraph } from './sklad/graph.js';
 const NYAMA = { status: 403, greshka: 'Нямате достъп до този вход.' };
 const NE_OTGOVARYA = { status: 503, greshka: 'Данните на входа временно не са достъпни. Опитайте след минута.' };
 const NAY_RYADKO = 60 * 60_000;
+const DNI_NAZAD = 7, NA_DEN = 30; // дневните напомняния: колко стар падеж и колко писма наведнъж
+const PISHAT = ['kasier', 'domoupravitel'];
 
 export class Vhod extends DurableObject {
   #red = Promise.resolve();
@@ -134,8 +138,32 @@ export class Vhod extends DurableObject {
   async kasa(imeyl) {
     return this.#cheti(imeyl, ({ portal: s, kasa }, p, dnes) => {
       const rolya = rolyaVKasata(s, p.id, dnes);
-      return rolya ? { rolya, ...(rolya === 'pomoshtnik' && { mozhe: zapisiNaPomoshtnika(s, p.id, dnes) }), dnevnik: kasa, chakat: this.sklad.chakat() } : { status: 403, greshka: 'Касата е за касиера, домоуправителя и контрольора.' };
+      return rolya ? { rolya, ...(rolya === 'pomoshtnik' && { mozhe: zapisiNaPomoshtnika(s, p.id, dnes) }), dnevnik: kasa, poshta: PISHAT.includes(rolya) ? broyPoshta(s, dnes) : {}, chakat: this.sklad.chakat() } : { status: 403, greshka: 'Касата е за касиера, домоуправителя и контрольора.' };
     });
+  }
+
+  /** Какво да пише в писмата. Имейлите стигат само до Worker-а, не и до екрана. */
+  async pismaZaDalg(imeyl, koi) {
+    return this.#cheti(imeyl, ({ portal: s, kasa }, p, dnes) => (PISHAT.includes(rolyaVKasata(s, p.id, dnes)) ? pismaZaDalg(s, sastoyanie(kasa), koi, dnes) : NYAMA));
+  }
+  async pismoKvitantsiya(imeyl, nomer) {
+    return this.#cheti(imeyl, ({ portal: s, kasa }, p, dnes) => (PISHAT.includes(rolyaVKasata(s, p.id, dnes)) ? pismoKvitantsiya(s, sastoyanie(kasa), nomer, dnes) ?? { status: 404, greshka: 'Няма такава квитанция.' } : NYAMA));
+  }
+  /** Сутринта след падежа, ако домоуправителят го е включил. По едно писмо за човек и падеж; ако ден се пропусне, тръгва до седмица. */
+  async napomniDnes(id) {
+    const x = await this.sklad.zaredi(), k = x && sastoyanie(x.kasa), dnes = dnesVSofia();
+    if (!k?.napomnyaniya) return 0;
+    const ot = new Date(Date.parse(dnes) - DNI_NAZAD * 86_400_000).toISOString().slice(0, 10), r = pismaZaDalg(x.portal, k, { prosrocheni: true, ot }, dnes);
+    let prateni = 0;
+    for (const c of r.hora) {
+      const klyuch = `napomnyane|${c.imeyl}|${c.obekti.map((o) => `${o.id}:${o.padezh}`).join(',')}`;
+      if (prateni === NA_DEN) break;
+      if (this.sql.exec('SELECT 1 FROM klyuchove WHERE klyuch = ?', klyuch).toArray().length) continue;
+      if (!(await pisma.zaDalg(this.env, c, { ...r, id }))) break; // пощата не работи, утре пак
+      this.sql.exec('INSERT OR IGNORE INTO klyuchove (klyuch, rezultat) VALUES (?, ?)', klyuch, 'true');
+      prateni++;
+    }
+    return prateni;
   }
 
   zapishiPortal(imeyl, k, klyuch) {

@@ -6,9 +6,18 @@ export async function zapaziFayl(filename, data, type) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+const pdfNa = async (el, ime) => {
+  const { pdfOt } = await import('../../obshto/pdf/dokument.js');
+  const adres = el.querySelector('header p')?.firstChild?.textContent; // само името, без адреса
+  return pdfOt(el, [el.querySelector('h2')?.textContent ?? ime, adres].filter(Boolean).join(', '));
+};
+/** Същият файл като текст за писмо. */
+export async function pdfZaPismo(el, ime) {
+  let t = '';
+  for (const b of await pdfNa(el, ime)) t += String.fromCharCode(b);
+  return btoa(t);
+}
 /** Листът като PDF, заключен за редакция и с БУЛАДМИН в свойствата на файла. Всеки документ на платформата минава оттук. */
 export async function svaliList(el, ime) {
-  const { pdfOt } = await import('../../obshto/pdf/dokument.js');
-  const adres = el.querySelector('header p')?.innerText.split('\n')[0];
-  await zapaziFayl(`${ime}.pdf`, await pdfOt(el, [el.querySelector('h2')?.textContent ?? ime, adres].filter(Boolean).join(', ')), 'application/pdf');
+  await zapaziFayl(`${ime}.pdf`, await pdfNa(el, ime), 'application/pdf');
 }

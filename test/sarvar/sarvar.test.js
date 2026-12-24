@@ -230,6 +230,33 @@ test('помощникът прави само това, което домоуп
   expect((await api('v/primer/kasa', { sesiya: maria })).status).toBe(403);
 });
 
+test('писма за квитанция и задължения праща само управлението, до хората с достъп и с граница', async () => {
+  const georgi = await kato(GEORGI), ivan = await kato(IVAN), maria = await kato(MARIA), elena = await kato(ELENA), pdf = btoa('%PDF-1.7 проба'.replace(/[^\x00-\x7f]/g, '')).replace(/=*$/, '');
+  const k = (await api('v/primer/kasa', { sesiya: georgi })).x;
+  expect(k.poshta['3']).toBe(1);
+  expect(JSON.stringify(k)).not.toContain('example.com');
+  expect((await api('v/primer/kasa', { sesiya: elena })).x.poshta).toEqual({});
+  const { nomer } = (await zapishi(georgi, 'kasa', { ...plashtane, obekt: '3', suma: 100 })).x.zapis;
+  const prati = (sesiya, kakvo, telo) => api(`v/primer/${kakvo}`, { sesiya, telo });
+  for (const s of [maria, elena]) for (const [x, t] of [['kvitantsiya', { nomer, pdf }], ['napomni', {}]]) expect((await prati(s, x, t)).status).toBe(403);
+  expect((await prati(georgi, 'kvitantsiya', { nomer, pdf: 'PGh0bWw+' })).status).toBe(422);
+  expect((await prati(georgi, 'kvitantsiya', { nomer: 9999, pdf })).status).toBe(404);
+  for (let i = 0; i < 3; i++) expect((await prati(georgi, 'kvitantsiya', { nomer, pdf })).x).toEqual({ prateni: 1 });
+  expect((await prati(georgi, 'kvitantsiya', { nomer, pdf })).status).toBe(429);
+  expect((await prati(georgi, 'napomni', { obekt: '3' })).x).toMatchObject({ prateni: 1, veche: 0, ostavat: 0 });
+  expect((await prati(ivan, 'napomni', { obekt: '3' })).x).toMatchObject({ prateni: 0, veche: 1 });
+  expect((await prati(ivan, 'napomni', { prosrocheni: true })).x.bezImeyl.length).toBeGreaterThan(0);
+});
+
+test('автоматичното напомняне тръгва веднъж за падеж и само ако е включено', async () => {
+  const v = obekt(exports, 'Vhod', 'primer'), na = async (den) => { vi.setSystemTime(new Date(`${den}T06:00:00Z`)); try { return await runInDurableObject(v, (x) => x.napomniDnes('primer')); } finally { vi.useRealTimers(); } };
+  expect(await na('2026-12-16')).toBe(0);
+  expect((await zapishi(await kato(GEORGI), 'kasa', { tip: 'napomnyaniya', vkl: true })).status).toBe(422);
+  expect((await zapishi(await kato(IVAN), 'kasa', { tip: 'napomnyaniya', vkl: true })).status).toBe(200);
+  expect(await na('2026-12-16')).toBeGreaterThan(0);
+  expect(await na('2026-12-17')).toBe(0);
+});
+
 // Последен: преместеният часовник изтрива сесиите на останалите.
 test('новият профил има 24 часа, старият един, а изтеклата връзка сама иска нова', async () => {
   const chas = 3_600_000, imeyl = 'srok@example.com', sega = Date.now();

@@ -9,6 +9,7 @@ import { roliNa } from '../portal/src/portal.js';
 import { primer as primerPortal } from '../portal/src/primer.js';
 import { moga } from '../portal/src/prava.js';
 import { izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from '../portal/src/izgled.js';
+import { broyPoshta, pismaZaDalg, pismoKvitantsiya } from '../portal/src/poshta.js';
 import { vPortala, vKasata } from '../portal/src/zapis.js';
 
 const DNES = '2027-01-04', SEGA = Date.parse(`${DNES}T10:00:00Z`), DEN = 86_400_000;
@@ -59,9 +60,12 @@ export async function otgovori(pat, t) {
       case 'GET kasa': {
         const r = rolyaVKasata(s, p.id, DNES);
         if (!r) throw grehka('Касата е за касиера, домоуправителя и контрольора.', 403);
-        return { rolya: r, mozhe: zapisiNaPomoshtnika(s, p.id, DNES), dnevnik: d.kasa, chakat: 0 };
+        return { rolya: r, mozhe: zapisiNaPomoshtnika(s, p.id, DNES), dnevnik: d.kasa, poshta: ['kasier', 'domoupravitel'].includes(r) ? broyPoshta(s, DNES) : {}, chakat: 0 };
       }
       case 'POST kasa': return { zapis: pravi(rolya, 'kasa', t.komanda), novi: d.kasa.slice(t.ot), chakat: 0 };
+      // Адресите са измислени. Казва се само колко писма биха тръгнали.
+      case 'POST kvitantsiya': return { demo: true, prateni: pismoKvitantsiya(s, sastoyanie(d.kasa), t.nomer, DNES).hora.length };
+      case 'POST napomni': { const x = pismaZaDalg(s, sastoyanie(d.kasa), { obekt: t.obekt ?? null, prosrocheni: t.prosrocheni === true }, DNES); return { demo: true, prateni: x.hora.length, veche: 0, ostavat: 0, bezImeyl: x.bezImeyl }; }
       case 'GET otchet': {
         const o = publikuvanOtchet(d.kasa, sastoyanie(d.kasa), new URLSearchParams(zapitvane).get('period'));
         if (!o) throw grehka('Отчетът за този месец не е публикуван.', 404);

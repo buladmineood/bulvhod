@@ -1,8 +1,12 @@
 // Писмата на платформата. Излизат през Exchange от кутията PODATEL; приложението може да праща само от нея.
 import { Graph } from './sklad/graph.js';
-import { pokazhiData, pokazhiChas } from '../public/kasa/src/dati.js';
+import { pokazhiData, pokazhiChas, pokazhiPeriod } from '../public/kasa/src/dati.js';
 import { format } from '../public/kasa/src/pari.js';
 import { VERSII } from '../public/obshto/versii.js';
+
+// Един вход в Microsoft стига за всички писма от една среда.
+const grafi = new WeakMap();
+const graf = (env) => { if (!grafi.has(env)) grafi.set(env, new Graph(env)); return grafi.get(env); };
 
 export const ADRES = 'https://www.bulvhod.eu';
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -19,7 +23,7 @@ function list(redove, buton, zaglavie, sled = []) {
 export async function prati(env, do_, subject, redove, buton = null, sled = [], fayl = null) {
   if (env.PRIMER) { console.log(`Писмо, което локално не се изпраща: ${subject}`); return true; }
   try {
-    await new Graph(env).zayavka('POST', `/users/${env.PODATEL}/sendMail`, {
+    await graf(env).zayavka('POST', `/users/${env.PODATEL}/sendMail`, {
       message: { subject, body: { contentType: 'HTML', content: list(redove, buton, subject, sled) }, toRecipients: [].concat(do_).map((address) => ({ emailAddress: { address } })), ...(fayl && { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: fayl.ime, contentType: 'application/pdf', contentBytes: fayl.pdf }] }) },
       saveToSentItems: false,
     });
@@ -50,6 +54,13 @@ export const prietiUsloviya = (env, imeyl) => prati(env, imeyl, 'Приехте 
 export const novoUstroystvo = (env, imeyl, ustroystvo) => prati(env, imeyl, 'Влизане от ново устройство', [`Профилът Ви в БулВход беше отворен от <b>${esc(ustroystvo)}</b> на ${pokazhiChas(Date.now())}`, 'Ако сте Вие, не правете нищо. Ако не сте, излезте от това устройство и сменете паролата си.'], { tekst: 'Вижте устройствата', pat: '/profil/#ustroystva' }, ['Това писмо се изключва от профила, екран „Вход и устройства“.']);
 export const dokument = (env, do_, d, pdf) => prati(env, do_, `${d.kam ? 'Кредитно известие' : 'Фактура'} ${d.nomer} за БулВход`, d.kam ? [`<b>${esc(d.ime)}</b>`, `Фактура ${d.kam} за ${format(d.suma)} е сторнирана. Кредитното известие е в приложения файл.`] : [`<b>${esc(d.ime)}</b>`, `Фактурата е за ${format(d.suma)}. Платете по банков път до ${pokazhiData(d.padezh)} За основание напишете „Фактура ${d.nomer}“.`, 'Сметката е във файла. От „Абонамент“ може да запишете фактурата като разход в касата.'], { tekst: 'Вижте абонамента', pat: `/abonament/?v=${d.vhod}` }, [], { ime: `${d.kam ? 'kreditno-izvestie' : 'faktura'}-${d.nomer}.pdf`, pdf });
 export const napomnyane = (env, do_, d) => prati(env, do_, `Неплатена фактура ${d.nomer} за БулВход`, [`<b>${esc(d.ime)}</b>`, `Фактура ${d.nomer} за ${format(d.suma)} още не е платена. Срокът е ${pokazhiData(d.padezh)}`, 'Ако вече сте превели сумата, не правете нищо.'], { tekst: 'Вижте абонамента', pat: `/abonament/?v=${d.vhod}` });
+/** До един човек, за всичките му обекти. Сумата не е в заглавието: то се вижда и на заключен телефон. */
+export const zaDalg = (env, c, { es, id, kasier, period = null }) => prati(env, c.imeyl, period ? `Начислени такси за ${pokazhiPeriod(period)}, ${es}` : `Неплатени вноски, ${es}`, [`Здравейте, ${esc(c.ime)},`,
+  ...c.obekti.map((o) => `<b>${esc(o.ime)}: ${format(o.suma)}</b>${o.redove.map((r) => `<br>${esc(r.t)}: ${format(r.suma)}${r.prosrocheno ? ', просрочено' : r.padezh ? `, срок ${pokazhiData(r.padezh)}` : ''}`).join('')}`),
+  `Плаща се в брой при касиера срещу квитанция или по сметките на входа. За основание напишете обекта и месеца.${kasier ? ` Касиер: ${esc(kasier.ime)}, ${esc(kasier.telefon)}.` : ''}`], { tekst: 'Вижте задълженията', pat: `/portal/?v=${id}#moite` }, ['Ако вече сте платили, не правете нищо. Плащането се вижда, щом касиерът го запише.']);
+export const kvitantsiya = (env, c, k, id, pdf) => prati(env, c.imeyl, `${k.storno ? 'Сторнирана квитанция' : 'Квитанция'} № ${k.nomer}, ${k.es}`, [`Здравейте, ${esc(c.ime)},`,
+  k.storno ? `Квитанция № ${k.nomer} за <b>${esc(k.obekt)}</b> е сторнирана на ${pokazhiData(k.storno.data)} Причина: ${esc(k.storno.prichina)}. Сумата ${format(k.suma)} отново се дължи.` : `Получено е плащане за <b>${esc(k.obekt)}</b>: <b>${format(k.suma)}</b> на ${pokazhiData(k.data)} ${esc(k.nachin)}.`,
+  k.redove.map((r) => `${esc(r.t)}: ${format(r.suma)}`).join('<br>'), 'Квитанцията е в приложения файл.'], { tekst: 'Отворете входа', pat: `/portal/?v=${id}#moite` }, [], { ime: `kvitantsiya-${k.nomer}.pdf`, pdf });
 export const udalzhen = (env, do_, { ime, id, do: d }) => prati(env, do_, 'Пробният период е удължен', [`<b>${esc(ime)}</b>`, `Пробният период в БулВход вече е до ${pokazhiData(d)} Не е нужно да правите нищо.`], { tekst: 'Отворете входа', pat: `/portal/?v=${id}` });
 export const saobshtenie = (env, do_, { zaglavie, tekst }) => prati(env, do_, zaglavie, tekst.split(/\n+/).filter(Boolean).map(esc), { tekst: 'Отворете БулВход', pat: '/vhod/' });
 export const novOperator = (env, imeyl, { rolya, vrazka }) => prati(env, imeyl, 'Достъп до операторския панел на БулВход', [`Добавени сте като „${esc(rolya)}“ в екипа на БУЛАДМИН.`, vrazka ? 'Натиснете бутона, за да активирате профила си.' : 'За панела се влиза с връзка по имейл, Google или Microsoft.'], vrazka ? { tekst: 'Активирайте профила', pat: pat(vrazka.t) } : { tekst: 'Отворете панела', pat: '/operator/' }, vrazka ? [vazhi(vrazka)] : []);
