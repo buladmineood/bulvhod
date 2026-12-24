@@ -7,7 +7,8 @@ import { primer as primerKasa } from '../public/kasa/src/primer.js';
 import { napravi, roliNa, Greshka } from '../public/portal/src/portal.js';
 import { primer as primerPortal } from '../public/portal/src/primer.js';
 import { posledenIzbor } from '../public/portal/src/organi.js';
-import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet } from './izgled.js';
+import { moga } from '../public/portal/src/prava.js';
+import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from './izgled.js';
 import { svarzhiIzbranite, otDanni } from './start.js';
 import { Lokalen } from './sklad/lokalen.js';
 import { SharePoint } from './sklad/sharepoint.js';
@@ -15,7 +16,7 @@ import { GreshkaGraph } from './sklad/graph.js';
 
 const NYAMA = { status: 403, greshka: 'Нямате достъп до този вход.' };
 const NE_OTGOVARYA = { status: 503, greshka: 'Данните на входа временно не са достъпни. Опитайте след минута.' };
-const KOMANDI_PORTAL = ['izbor', 'kontakt', 'obshtina', 'sgrada', 'obekt', 'dostap', 'kraydostap', 'deklaratsiya', 'vpishi', 'varni'];
+const KOMANDI_PORTAL = ['izbor', 'kontakt', 'obshtina', 'sgrada', 'obekt', 'dostap', 'kraydostap', 'pomoshtnik', 'deklaratsiya', 'vpishi', 'varni'];
 const NAY_RYADKO = 60 * 60_000;
 
 export class Vhod extends DurableObject {
@@ -91,7 +92,7 @@ export class Vhod extends DurableObject {
 
   // ---- за Worker-а
   async koy(imeyl) {
-    return this.#cheti(imeyl, ({ portal: s }, p, dnes) => ({ ime: p.ime, vhod: s.es.ime, roli: roliNa(s, p.id, dnes), kasa: rolyaVKasata(s, p.id, dnes) }));
+    return this.#cheti(imeyl, ({ portal: s }, p, dnes) => ({ ime: p.ime, vhod: s.es.ime, roli: roliNa(s, p.id, dnes), kasa: rolyaVKasata(s, p.id, dnes), kani: moga(s, p.id, 'hora.kani', { dnes }) }));
   }
   async imeyli() { return (await this.sklad.zaredi())?.portal.hora.map((x) => x.imeyl) ?? []; }
 
@@ -105,9 +106,18 @@ export class Vhod extends DurableObject {
   /** Данните за нова покана по номера на достъпа. */
   async pokana(imeyl, vrazka) {
     return this.#cheti(imeyl, ({ portal: s }, p, dnes) => {
-      if (rolyaVKasata(s, p.id, dnes) !== 'domoupravitel') return NYAMA;
-      const x = s.vrazki.find((y) => y.id === vrazka && (y.do == null || y.do >= dnes)), c = x && s.hora.find((y) => y.id === x.potrebitel);
+      if (!moga(s, p.id, 'hora.kani', { dnes })) return NYAMA;
+      const x = s.vrazki.find((y) => y.id === vrazka && y.obekt !== null && (y.do == null || y.do >= dnes)), c = x && s.hora.find((y) => y.id === x.potrebitel);
       return c ? { imeyl: c.imeyl, ime: c.ime, es: s.es.ime, adres: s.es.adres, obekt: s.obekti.find((o) => o.id === x.obekt).ime, rolya: x.rolya } : { status: 404, greshka: 'Няма такъв достъп.' };
+    });
+  }
+
+  /** Хората с достъп сега: по един ред с първия им обект, за покани и за състоянието на профила. */
+  async hora(imeyl) {
+    return this.#cheti(imeyl, ({ portal: s }, p, dnes) => {
+      if (!moga(s, p.id, 'hora.kani', { dnes })) return NYAMA;
+      const sega = s.vrazki.filter((x) => x.obekt !== null && (x.do == null || x.do >= dnes));
+      return { hora: s.hora.map((x) => { const v = sega.find((y) => y.potrebitel === x.id); return { id: x.id, imeyl: x.imeyl, vrazka: v?.id ?? null }; }) };
     });
   }
 
@@ -124,7 +134,7 @@ export class Vhod extends DurableObject {
   async kasa(imeyl) {
     return this.#cheti(imeyl, ({ portal: s, kasa }, p, dnes) => {
       const rolya = rolyaVKasata(s, p.id, dnes);
-      return rolya ? { rolya, dnevnik: kasa, chakat: this.sklad.chakat() } : { status: 403, greshka: 'Касата е за касиера, домоуправителя и контрольора.' };
+      return rolya ? { rolya, ...(rolya === 'pomoshtnik' && { mozhe: zapisiNaPomoshtnika(s, p.id, dnes) }), dnevnik: kasa, chakat: this.sklad.chakat() } : { status: 403, greshka: 'Касата е за касиера, домоуправителя и контрольора.' };
     });
   }
 
@@ -156,6 +166,7 @@ export class Vhod extends DurableObject {
       const rolya = rolyaVKasata(pred.portal, p.id, dnes);
       if (!rolya) throw new Greshka(NYAMA.greshka);
       if (!Object.hasOwn(PRAVA_KASA, String(k?.tip))) throw new Greshka('Непознато действие.');
+      if (rolya === 'pomoshtnik' && !zapisiNaPomoshtnika(pred.portal, p.id, dnes).includes(k.tip)) throw new Greshka('Домоуправителят не Ви е дал това право.');
       const z = sazday(pred.kasa, k, { rolya, koy: p.ime });
       return { sled: { ...pred, kasa: [...pred.kasa, z] }, rezultat: { n: z.n } }; // само номер: личните данни са в склада
     });

@@ -1,7 +1,7 @@
 // Промените и изгледите на портала. Екраните не четат състоянието направо: минават през
 // функциите тук, които връщат само каквото се полага на човека.
 import { Greshka, iska, tekst, imeyl } from './greshka.js';
-import { chlenstva, deystva, moga, ROLI } from './prava.js';
+import { chlenstva, deystva, moga, pomaga, ROLI, POMOSHTNIK } from './prava.js';
 import { ORGANI, posledenIzbor, noviyatIzbor, novaStapka, dlazhnost, imeOrgan, mandat, vpisvane } from './organi.js';
 import { proveri, sastoyanieNa, broy } from './deklaratsii.js';
 import { idSgrada, idObekt } from './kais.js';
@@ -10,7 +10,7 @@ export { Greshka };
 
 const DEYSTVIE = {
   izbor: 'organi.zapishi', kontakt: 'organi.zapishi', obshtina: 'organi.zapishi',
-  sgrada: 'obekti.promeni', obekt: 'obekti.promeni', dostap: 'obekti.promeni', kraydostap: 'obekti.promeni',
+  sgrada: 'obekti.promeni', obekt: 'obekti.promeni', dostap: 'hora.kani', kraydostap: 'hora.kani', pomoshtnik: 'organi.zapishi',
   deklaratsiya: 'deklaratsiya.podai', vpishi: 'deklaratsiya.vpishi', varni: 'deklaratsiya.vpishi',
 };
 const smeni = (spisak, id, promeni) => spisak.map((x) => (x.id === id ? { ...x, ...promeni } : x));
@@ -58,9 +58,24 @@ export function napravi(s, k, { koy, dnes, vnoska = 0 }) {
     }
     case 'kraydostap': {
       const x = s.vrazki.find((y) => y.id === k.vrazka);
-      iska(x && x.do == null, 'Този достъп вече е спрян.');
+      iska(x && !x.spryan && (x.do == null || (x.rolya === 'pomoshtnik' && x.do >= dnes)), 'Този достъп вече е спрян.');
+      iska(x.rolya !== 'pomoshtnik' || moga(s, koy, 'organi.zapishi', { dnes }), 'Помощниците се сменят само от домоуправителя.');
+      if (x.rolya === 'pomoshtnik') return { ...n, vrazki: smeni(s.vrazki, x.id, { do: dnes, spryan: true }) }; // правата спират веднага
       iska(validnaData(k.do) && k.do >= x.ot, 'Въведете последния ден на достъпа.');
       return { ...n, vrazki: smeni(s.vrazki, x.id, { do: k.do }) };
+    }
+    case 'pomoshtnik': {
+      const p = s.hora.find((x) => x.id === k.potrebitel);
+      iska(p, 'Изберете човек от списъка.');
+      iska(!s.izbori.some((i) => i.organ === 'kontrol' && posledenIzbor(s, 'kontrol') === i && i.chlenove.some((c) => c.potrebitel === p.id)), 'Контролът проверява управлението, затова контрольор не може да е и помощник.');
+      iska(!moga(s, p.id, 'organi.zapishi', { dnes }), 'Домоуправителят вече има всички тези права.');
+      const prava = Object.keys(POMOSHTNIK).filter((x) => k.prava?.includes(x));
+      iska(prava.length, 'Изберете поне едно право.');
+      if (!prava.includes('kasa') && (prava.includes('razhodi') || prava.includes('otcheti'))) prava.unshift('kasa'); // без касата няма къде да ги въведе
+      iska(validnaData(k.do) && k.do >= dnes, 'Въведете до коя дата помага.');
+      // Предишните права спират с новите: в сила е винаги един запис.
+      const vrazki = s.vrazki.map((x) => (x.potrebitel === p.id && x.rolya === 'pomoshtnik' && deystva(x, dnes) ? { ...x, do: dnes, spryan: true } : x));
+      return { ...n, vrazki: [...vrazki, { id: `v${s.vrazki.length + 1}`, potrebitel: p.id, rolya: 'pomoshtnik', obekt: null, ot: dnes, do: k.do, prava }] };
     }
     case 'deklaratsiya': {
       const vrazka = s.vrazki.find((x) => x.potrebitel === koy && x.obekt === k.obekt && deystva(x, dnes));
@@ -85,7 +100,7 @@ const negovi = (s, vrazka) => s.deklaratsii.filter((d) => d.vrazka === vrazka.id
 
 /** Само неговите обекти и само неговите декларации за тях. */
 export function moiteObekti(s, koy, dnes) {
-  return s.vrazki.filter((x) => x.potrebitel === koy && deystva(x, dnes)).map((x) => {
+  return s.vrazki.filter((x) => x.obekt !== null && x.potrebitel === koy && deystva(x, dnes)).map((x) => {
     const deklaratsii = negovi(s, x);
     return { ...s.obekti.find((o) => o.id === x.obekt), rolya: x.rolya, ot: x.ot, deklaratsii, deklaratsiya: sastoyanieNa(x, deklaratsii, dnes) };
   });
@@ -108,7 +123,7 @@ export function upravlenieto(s, koy, dnes, vnoska) {
 /** Книгата с декларациите: управителен съвет и контрол (чл. 7, ал. 4). */
 export function knigata(s, koy, dnes) {
   iska(moga(s, koy, 'kniga.vizh', { dnes }), 'Книгата е достъпна за управителния съвет и контрола (чл. 7, ал. 4 ЗУЕС).');
-  return s.vrazki.filter((x) => deystva(x, dnes)).map((x) => {
+  return s.vrazki.filter((x) => x.obekt !== null && deystva(x, dnes)).map((x) => {
     const deklaratsii = negovi(s, x);
     return { vrazka: x, chovek: chovek(s, x.potrebitel), obekt: s.obekti.find((o) => o.id === x.obekt), deklaratsii, ...sastoyanieNa(x, deklaratsii, dnes) };
   });

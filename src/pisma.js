@@ -1,6 +1,8 @@
 // Писмата на платформата. Излизат през Exchange от кутията PODATEL; приложението може да праща само от нея.
 import { Graph } from './sklad/graph.js';
 import { pokazhiData, pokazhiChas } from '../public/kasa/src/dati.js';
+import { format } from '../public/kasa/src/pari.js';
+import { VERSII } from '../public/obshto/versii.js';
 
 export const ADRES = 'https://www.bulvhod.eu';
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -14,11 +16,11 @@ function list(redove, buton, zaglavie, sled = []) {
 }
 
 /** Копие в „Изпратени“ не остава. Грешката се записва без имейла и без съдържанието. */
-export async function prati(env, do_, subject, redove, buton = null, sled = []) {
+export async function prati(env, do_, subject, redove, buton = null, sled = [], fayl = null) {
   if (env.PRIMER) { console.log(`Писмо, което локално не се изпраща: ${subject}`); return true; }
   try {
     await new Graph(env).zayavka('POST', `/users/${env.PODATEL}/sendMail`, {
-      message: { subject, body: { contentType: 'HTML', content: list(redove, buton, subject, sled) }, toRecipients: [].concat(do_).map((address) => ({ emailAddress: { address } })) },
+      message: { subject, body: { contentType: 'HTML', content: list(redove, buton, subject, sled) }, toRecipients: [].concat(do_).map((address) => ({ emailAddress: { address } })), ...(fayl && { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: fayl.ime, contentType: 'application/pdf', contentBytes: fayl.pdf }] }) },
       saveToSentItems: false,
     });
     return true;
@@ -39,8 +41,15 @@ export function pratiVrazka(env, imeyl, v) {
 export const smenenaParola = (env, imeyl) => prati(env, imeyl, 'Паролата Ви за БулВход е сменена', ['Паролата за Вашия профил беше сменена. Другите устройства са извадени от профила.', 'Ако не сте Вие, поискайте връзка от „Забравена парола“ и веднага сложете нова.'], { tekst: 'Към БулВход', pat: '/vhod/' });
 export const pokana = (env, imeyl, { ime, es, adres, obekt, rolya, vrazka = null }) => prati(env, imeyl, `Достъп до ${es} в БулВход`, [`Здравейте, ${esc(ime)},`, `Домоуправителят Ви даде достъп до <b>${esc(obekt)}</b> като ${rolya === 'polzvatel' ? 'ползвател' : 'собственик'} в ${esc(es)}, ${esc(adres)}.`, 'В БулВход виждате задълженията си, разходите и отчетите на входа и подавате декларацията за книгата на етажната собственост.', vrazka ? 'Натиснете бутона, за да активирате профила си и да изберете парола. Може да влизате и с Google или Microsoft със същия имейл.' : `Влезте с този имейл: ${esc(imeyl)}.`], vrazka ? { tekst: 'Активирайте профила', pat: pat(vrazka.t) } : { tekst: 'Влезте в БулВход', pat: '/vhod/' }, vrazka ? [`${vazhi(vrazka)} Ако изтече, отворете я и поискайте нова.`] : []);
 export const novaRegistratsiya = (env, do_, { ime, adres, podal }) => prati(env, do_, `Нова регистрация: ${ime}`, [`<b>${esc(ime)}</b><br>${esc(adres)}`, `Подадена от ${esc(podal)}. Входът вече работи в пробен период. Ако нещо не е наред, спрете достъпа от панела.`], { tekst: 'Отворете панела', pat: '/operator/' });
-export const zapochnata = (env, imeyl, { ime, id, probenDo }) => prati(env, imeyl, `${ime} е в БулВход`, [`<b>${esc(ime)}</b> е регистрирана. Пробният период е до ${esc(pokazhiData(probenDo))}`, 'Следващата стъпка е да поканите собствениците от „Обекти и достъп“.'], { tekst: 'Отворете входа', pat: `/portal/?v=${id}#obekti` });
-export const novaZayavka = (env, do_, { es, id, ime, obekt }) => prati(env, do_, `Заявка за достъп: ${obekt}, ${es}`, [`${esc(ime)} иска достъп до <b>${esc(obekt)}</b> в ${esc(es)}.`, 'Проверете документа за собственост, преди да дадете достъп.'], { tekst: 'Вижте заявката', pat: `/portal/?v=${id}#obekti` });
+export const zapochnata = (env, imeyl, { ime, id, probenDo }) => prati(env, imeyl, `${ime} е в БулВход`, [`<b>${esc(ime)}</b> е регистрирана. Пробният период е до ${esc(pokazhiData(probenDo))}`, 'Следващата стъпка е да поканите собствениците от „Хора и достъп“.', `От името на етажната собственост са приети <a href="${ADRES}/usloviya/">условията за ползване</a>, версия ${VERSII.usloviya.nomer}, и <a href="${ADRES}/dogovor/">договорът за личните данни</a>, версия ${VERSII.dogovor.nomer}. На двете страници може да ги свалите като PDF.`], { tekst: 'Отворете входа', pat: `/portal/?v=${id}#hora` });
+export const novaZayavka = (env, do_, { es, id, ime, obekt }) => prati(env, do_, `Заявка за достъп: ${obekt}, ${es}`, [`${esc(ime)} иска достъп до <b>${esc(obekt)}</b> в ${esc(es)}.`, 'Проверете документа за собственост, преди да дадете достъп.'], { tekst: 'Вижте заявката', pat: `/portal/?v=${id}#hora` });
 export const otkazanaZayavka = (env, imeyl, { es, obekt, prichina }) => prati(env, imeyl, `Заявката за ${obekt} не е приета`, [`Домоуправителят на ${esc(es)} не прие заявката за <b>${esc(obekt)}</b>. Причина:`, esc(prichina)], { tekst: 'Към профила', pat: '/profil/' });
 export const zaAbonamenta = (env, do_, { zaglavie, redove, id }) => prati(env, do_, zaglavie, redove.map(esc), { tekst: 'Вижте абонамента', pat: `/abonament/?v=${id}` });
 export const zaOperatorite = (env, do_, zaglavie, redove) => prati(env, do_, zaglavie, redove.map(esc), { tekst: 'Отворете панела', pat: '/operator/' });
+export const prietiUsloviya = (env, imeyl) => prati(env, imeyl, 'Приехте условията на БулВход', [`Приехте условията за ползване, версия ${VERSII.usloviya.nomer} от ${pokazhiData(VERSII.usloviya.ot)}`, `Четат се и се свалят като PDF от <a href="${ADRES}/usloviya/">страницата с условията</a>. Какви лични данни пазим, пише в <a href="${ADRES}/poveritelnost/">„Лични данни“</a>.`], { tekst: 'Към профила', pat: '/profil/' });
+export const novoUstroystvo = (env, imeyl, ustroystvo) => prati(env, imeyl, 'Влизане от ново устройство', [`Профилът Ви в БулВход беше отворен от <b>${esc(ustroystvo)}</b> на ${pokazhiChas(Date.now())}`, 'Ако сте Вие, не правете нищо. Ако не сте, излезте от това устройство и сменете паролата си.'], { tekst: 'Вижте устройствата', pat: '/profil/#ustroystva' }, ['Това писмо се изключва от профила, екран „Вход и устройства“.']);
+export const dokument = (env, do_, d, pdf) => prati(env, do_, `${d.kam ? 'Кредитно известие' : 'Фактура'} ${d.nomer} за БулВход`, d.kam ? [`<b>${esc(d.ime)}</b>`, `Фактура ${d.kam} за ${format(d.suma)} е сторнирана. Кредитното известие е в приложения файл.`] : [`<b>${esc(d.ime)}</b>`, `Фактурата е за ${format(d.suma)}. Платете по банков път до ${pokazhiData(d.padezh)} За основание напишете „Фактура ${d.nomer}“.`, 'Сметката е във файла. От „Абонамент“ може да запишете фактурата като разход в касата.'], { tekst: 'Вижте абонамента', pat: `/abonament/?v=${d.vhod}` }, [], { ime: `${d.kam ? 'kreditno-izvestie' : 'faktura'}-${d.nomer}.pdf`, pdf });
+export const napomnyane = (env, do_, d) => prati(env, do_, `Неплатена фактура ${d.nomer} за БулВход`, [`<b>${esc(d.ime)}</b>`, `Фактура ${d.nomer} за ${format(d.suma)} още не е платена. Срокът е ${pokazhiData(d.padezh)}`, 'Ако вече сте превели сумата, не правете нищо.'], { tekst: 'Вижте абонамента', pat: `/abonament/?v=${d.vhod}` });
+export const udalzhen = (env, do_, { ime, id, do: d }) => prati(env, do_, 'Пробният период е удължен', [`<b>${esc(ime)}</b>`, `Пробният период в БулВход вече е до ${pokazhiData(d)} Не е нужно да правите нищо.`], { tekst: 'Отворете входа', pat: `/portal/?v=${id}` });
+export const saobshtenie = (env, do_, { zaglavie, tekst }) => prati(env, do_, zaglavie, tekst.split(/\n+/).filter(Boolean).map(esc), { tekst: 'Отворете БулВход', pat: '/vhod/' });
+export const novOperator = (env, imeyl, { rolya, vrazka }) => prati(env, imeyl, 'Достъп до операторския панел на БулВход', [`Добавени сте като „${esc(rolya)}“ в екипа на БУЛАДМИН.`, vrazka ? 'Натиснете бутона, за да активирате профила си.' : 'За панела се влиза с връзка по имейл, Google или Microsoft.'], vrazka ? { tekst: 'Активирайте профила', pat: pat(vrazka.t) } : { tekst: 'Отворете панела', pat: '/operator/' }, vrazka ? [vazhi(vrazka)] : []);

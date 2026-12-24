@@ -1,5 +1,5 @@
 // Входната точка: проверява сесията и препраща. Правилата са в Vhod, Platforma и Registar.
-import { Registar, SESIYA_MS } from './registar.js';
+import { Registar, SESIYA_MS, ZAPOMNENA_MS, slucheen } from './registar.js';
 import { Vhod } from './vhod.js';
 import { Platforma } from './platforma.js';
 import { Parolnik } from './parola.js';
@@ -7,11 +7,14 @@ import { Kadastar } from './kadastar.js';
 import * as pisma from './pisma.js';
 import { obekt } from './obekti.js';
 import * as oauth from './oauth.js';
+import { mozhe, ZA_KOMANDA, ROLI as ROLI_OPERATOR } from '../public/operator/src/prava.js';
 export { Registar, Vhod, Platforma, Parolnik, Kadastar };
 
 const PRIMEREN = 'primer', DEN = 86_400_000;
 const MAKS_TYALO = 256 * 1024; // колкото регистрация с няколкостотин обекта
 const MAKS_KADASTAR = 2 * 1024 * 1024; // само за вносителя на кадастъра
+const MAKS_FAKTURA = 1024 * 1024; // PDF за прикачване към писмото
+const POKANI_NAVEDNAZH = 10; // всяко писмо е отделна заявка към Microsoft
 const otgovor = (x, status = 200, headers = {}) => Response.json(x, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const otkaz = (status, greshka) => otgovor({ greshka }, status);
 const kato = (r) => (r.greshka ? otkaz(r.status, r.greshka) : otgovor(r));
@@ -26,6 +29,14 @@ async function ednakvi(a, b) {
 }
 const otBiskvitka = (req, ime) => new RegExp(`(?:^|;\\s*)${ime}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.get('Cookie') ?? '')?.[1] ?? null;
 const biskvitka = (url, token, sekundi, ime = 'sesiya') => `${ime}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sekundi}${url.protocol === 'https:' ? '; Secure' : ''}`;
+
+/** „Chrome на Windows“: колкото човек да познае устройството си. */
+function ustroystvoNa(req) {
+  const u = req.headers.get('User-Agent') ?? '', koe = (d) => d.find(([re]) => re.test(u))?.[1];
+  const b = koe([[/Edg/, 'Edge'], [/OPR|Opera/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]) ?? 'Браузър';
+  const o = koe([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Mac OS/, 'Mac'], [/Linux/, 'Linux']]);
+  return o ? `${b} на ${o}` : b;
+}
 
 /** Какво не ѝ е наред на паролата, или празно. */
 function slabaParola(p, imeyl) {
@@ -56,7 +67,7 @@ export default {
       // Чужд сайт не може да прати JSON от името на влезлия човек.
       const origin = req.headers.get('Origin');
       if ((origin && origin !== url.origin) || !req.headers.get('Content-Type')?.startsWith('application/json')) return otkaz(403, 'Заявката не идва от БулВход.');
-      t = await tyalo(req, url.pathname === '/api/admin/kadastar' ? MAKS_KADASTAR : MAKS_TYALO);
+      t = await tyalo(req, { '/api/admin/kadastar': MAKS_KADASTAR, '/api/op/dokument': MAKS_FAKTURA }[url.pathname] ?? MAKS_TYALO);
       if (!t) return otkaz(400, 'Заявката не може да се прочете.');
     }
     const napalniPrimera = async () => {
@@ -70,7 +81,13 @@ export default {
       if (v) ctx.waitUntil(pisma.pratiVrazka(env, imeyl, v));
       return v;
     };
-    const vlyazal = (token, oshte = {}) => otgovor({ ok: true, ...oshte }, 200, { 'Set-Cookie': biskvitka(url, token, SESIYA_MS / 1000) });
+    const klyuchUstroystvo = otBiskvitka(req, 'ustroystvo') ?? slucheen(), otkade = (zapomni) => ({ ustroystvo: ustroystvoNa(req), klyuchUstroystvo, zapomni: zapomni === true });
+    /** Бисквитките след влизане и писмото, ако устройството е ново. */
+    const sledVhod = ({ token, novo }, imeyl, zapomni) => {
+      if (novo) ctx.waitUntil(pisma.novoUstroystvo(env, imeyl, ustroystvoNa(req)));
+      return [biskvitka(url, token, (zapomni === true ? ZAPOMNENA_MS : SESIYA_MS) / 1000), biskvitka(url, klyuchUstroystvo, 400 * 86_400, 'ustroystvo')];
+    };
+    const vlyazal = (x, imeyl, zapomni) => { const r = otgovor({ ok: true }); for (const b of sledVhod(x, imeyl, zapomni)) r.headers.append('Set-Cookie', b); return r; };
 
     // ---- за скриптовете в sharepoint/, с ключа на администратора
     if (pishe && put[0] === 'admin' && put.length === 2) {
@@ -111,7 +128,9 @@ export default {
     if (put[0] === 'oauth' && put.length === 3 && !pishe) {
       const kam = (pat, ...biskvitki) => { const h = new Headers({ Location: pat, 'Cache-Control': 'no-store' }); for (const b of biskvitki) h.append('Set-Cookie', b); return new Response(null, { status: 302, headers: h }); };
       if (put[2] === 'nachalo') {
-        const r = await oauth.nachalo(env, url, put[1], (d) => registar.zapomni(d));
+        // От профила: същият човек си свързва още един начин за вход.
+        const sesiya = url.searchParams.has('svarzhi') && otBiskvitka(req, 'sesiya'), profil = sesiya && (await registar.koy(sesiya))?.imeyl;
+        const r = await oauth.nachalo(env, url, put[1], (d) => registar.zapomni({ ...d, profil: profil || null, zapomni: url.searchParams.has('zapomni') }));
         return r ? kam(r.kam, biskvitka(url, r.state, 600, 'oauth')) : kam('/vhod/?greshka=dostavchik');
       }
       if (put[2] === 'obratno') {
@@ -120,13 +139,27 @@ export default {
         const c = zapomneno && (await oauth.kray(env, url, put[1], zapomneno));
         if (!c) return kam('/vhod/?greshka=dostavchik', iztriy);
         const svarzan = await registar.svarzaniyat(c.klyuch);
+        if (zapomneno.profil) {
+          const token = otBiskvitka(req, 'sesiya'), az = token && (await registar.koy(token));
+          if (az?.imeyl !== zapomneno.profil) return kam('/vhod/?greshka=dostavchik', iztriy);
+          if (svarzan && svarzan !== az.imeyl) return kam('/profil/?zaet=1#ustroystva', iztriy);
+          await registar.svarzhi(c.klyuch, az.imeyl);
+          return kam('/profil/#ustroystva', iztriy);
+        }
         if (!svarzan && !c.dokazan) {
           const chaka = await registar.zapomni({ svarzhi: c.klyuch, imeyl: c.imeyl }, DEN);
           await izpratiVrazka(c.imeyl);
           return kam(`/vhod/?potvardi=${encodeURIComponent(c.imeyl)}`, iztriy, biskvitka(url, chaka, DEN / 1000, 'svarzhi'));
         }
-        if (!svarzan) await registar.svarzhi(c.klyuch, c.imeyl);
-        return kam('/profil/', iztriy, biskvitka(url, await registar.sesiya(svarzan ?? c.imeyl, put[1], c.ime), SESIYA_MS / 1000));
+        const m = svarzan ?? c.imeyl;
+        if (!(await registar.imaProfil(m))) {
+          // Нов човек: имейлът е доказан, но профил има чак след приемане на условията.
+          const v = await registar.novaVrazka(m, { ip, bezGranitsa: true, nachin: put[1], ime: c.ime });
+          if (!v) return kam('/vhod/?greshka=dostavchik', iztriy);
+          return kam(`/vhod/#t=${v.t}`, iztriy, biskvitka(url, await registar.zapomni({ svarzhi: c.klyuch, imeyl: m }, DEN), DEN / 1000, 'svarzhi'));
+        }
+        if (!svarzan) await registar.svarzhi(c.klyuch, m);
+        return kam('/profil/', iztriy, ...sledVhod(await registar.sesiya(m, put[1], c.ime, otkade(zapomneno.zapomni)), m, zapomneno.zapomni));
       }
       return otkaz(404, 'Няма такъв адрес.');
     }
@@ -154,21 +187,23 @@ export default {
         case 'aktivirai': {
           const v = await registar.vizhVrazka(String(t.t ?? ''));
           if (!v?.vazhi) return otkaz(410, 'Връзката вече не важи. Поискайте нова.');
+          if (!v.usloviya && t.usloviya !== true) return otkaz(422, 'За да продължите, приемете условията за ползване.');
           const nova = t.parola == null ? null : String(t.parola);
           if (nova !== null) { const g = slabaParola(nova, v.imeyl); if (g) return otkaz(422, g); }
-          const x = await registar.otvoriVrazka(String(t.t), nova && (await parolnik().otpechatak(nova)));
+          const x = await registar.otvoriVrazka(String(t.t), nova && (await parolnik().otpechatak(nova)), otkade(t.zapomni));
           if (!x) return otkaz(410, 'Връзката вече не важи. Поискайте нова.');
+          if (!v.usloviya) { await registar.priemi(x.imeyl, ['usloviya', 'poveritelnost']); ctx.waitUntil(pisma.prietiUsloviya(env, x.imeyl)); }
           if (nova && v.imaParola) ctx.waitUntil(pisma.smenenaParola(env, x.imeyl));
           // Google или Microsoft се свързва само в браузъра, от който е започнало влизането.
           const chaka = otBiskvitka(req, 'svarzhi'), s = chaka && (await registar.vzemi(chaka));
           if (s?.svarzhi && s.imeyl === x.imeyl) await registar.svarzhi(s.svarzhi, x.imeyl);
-          return vlyazal(x.token);
+          return vlyazal(x, x.imeyl, t.zapomni);
         }
         case 'parola': {
           const { spryan, parola } = await registar.zaParola(imeyl, ip);
           if (spryan) return otkaz(429, 'Твърде много опити. Изчакайте 15 минути или поискайте връзка от „Забравена парола“.');
           if (!(await parolnik().proveri(String(t.parola ?? '').slice(0, 200), parola))) return otkaz(401, 'Имейлът или паролата не са верни. Ако нямате парола, поискайте връзка от „Забравена парола“.');
-          return vlyazal(await registar.vernaParola(imeyl));
+          return vlyazal(await registar.vernaParola(imeyl, otkade(t.zapomni)), imeyl, t.zapomni);
         }
         case 'izlez': {
           const token = otBiskvitka(req, 'sesiya');
@@ -178,15 +213,26 @@ export default {
       }
     }
 
+    // Обявените цени и пробният срок, за началната страница.
+    if (put.length === 1 && put[0] === 'tseni' && !pishe) return otgovor(await platforma.usloviya(), 200, { 'Cache-Control': 'public, max-age=300' });
+
     // ---- оттук нататък само с влизане
     const token = otBiskvitka(req, 'sesiya'), az = token && (await registar.koy(token));
     if (!az) return otkaz(401, 'Влезте отново.');
     const { imeyl } = az;
+    if (put.length === 1 && pishe && put[0] === 'priemi') {
+      if (t.usloviya !== true) return otkaz(422, 'За да продължите, приемете условията за ползване.');
+      await registar.priemi(imeyl, ['usloviya', 'poveritelnost']);
+      ctx.waitUntil(pisma.prietiUsloviya(env, imeyl));
+      return otgovor({ ok: true });
+    }
+    // Който не приеме новите условия, пак може да си вземе данните и да си изтрие профила.
+    if (!az.usloviya && !(put.length === 1 && ['profil', 'danni', 'iztriyprofil'].includes(put[0]))) return otgovor({ greshka: 'Има нова версия на условията. Приемете я, за да продължите.', usloviya: true }, 403);
 
     if (put[0] === 'op') {
       if (!az.operator) return otkaz(404, 'Няма такъв адрес.');
       if (!az.silno) return otkaz(403, 'За операторския панел влезте с връзка по имейл, Google или Microsoft. Паролата сама не стига.');
-      return operator({ put: put.slice(1), pishe, t, imeyl, registar, platforma, vhod });
+      return operator({ put: put.slice(1), pishe, rolya: az.operator, t, imeyl, registar, platforma, vhod });
     }
     // ---- сградите от кадастъра: kadastar, kadastar/ЕКАТТЕ?q=, kadastar/ЕКАТТЕ?karta=ю,з,с,и, kadastar/ЕКАТТЕ/идентификатор
     if (put[0] === 'kadastar' && !pishe && put.length <= 3) {
@@ -206,6 +252,29 @@ export default {
           const spisak = await Promise.all(vhodove.map(async (id) => ({ id, ...(await vhod(id).koy(imeyl)) })));
           if (spisak.length && spisak.every((x) => x.status === 503)) return otkaz(503, spisak[0].greshka);
           return otgovor({ primer: Boolean(env.PRIMER), imeyl, ime: az.ime, operator: az.operator, registratsiya: Boolean(env.REGISTRATSIYA || az.operator), imaParola: az.imaParola, bezStara: az.skoro || !az.imaParola, zayavki: await platforma.moite(imeyl), vhodove: spisak.filter((x) => x.ime) });
+        }
+        case 'GET profil': return otgovor({ ...(await registar.profil(imeyl)), tekushta: az.sesiya, imaParola: az.imaParola, postoyanen: az.operator === 'admin' });
+        case 'POST izlezot': await registar.krayNaSesiya(imeyl, t.id ? String(t.id) : null, az.sesiya); return otgovor(await registar.profil(imeyl));
+        case 'POST promeniprofil': {
+          const ime = t.ime === undefined ? undefined : String(t.ime).trim().replace(/\s+/g, ' ').slice(0, 120);
+          if (ime === '') return otkaz(422, 'Въведете името си.');
+          await registar.promeniProfil(imeyl, { ime, ...(typeof t.pismoNovo === 'boolean' && { pismoNovo: t.pismoNovo }) });
+          return otgovor(await registar.profil(imeyl));
+        }
+        case 'POST razvarzhi': {
+          if (!['google', 'microsoft'].includes(t.dostavchik)) return otkaz(422, 'Непознат начин за вход.');
+          await registar.razvarzhi(imeyl, t.dostavchik);
+          return otgovor(await registar.profil(imeyl));
+        }
+        case 'GET danni': {
+          // Копие на личните данни: профилът и онова, което всеки вход показва на човека.
+          const vhodovete = await Promise.all(vhodove.map(async (id) => { const x = await vhod(id).portal(imeyl); return x.greshka ? { id } : { vhod: x.s.es.ime, adres: x.s.es.adres, dostap: x.s.vrazki.filter((y) => y.potrebitel === x.koy), deklaratsii: x.s.deklaratsii.filter((d) => d.podal === x.koy), zadalzheniyaVStotinki: x.dalgove }; }));
+          return otgovor({ svaleno: new Date().toISOString(), profil: await registar.profil(imeyl), vhodove: vhodovete, zayavki: await platforma.moite(imeyl) });
+        }
+        case 'POST iztriyprofil': {
+          if (poshta(t.imeyl) !== imeyl) return otkaz(422, 'Напишете имейла си, за да потвърдите.');
+          await registar.iztriyProfil(imeyl);
+          return otgovor({ ok: true }, 200, { 'Set-Cookie': biskvitka(url, '', 0) });
         }
         case 'POST novaparola': {
           const nova = String(t.parola ?? '');
@@ -241,24 +310,80 @@ export default {
     if (kakvo === 'otnachalo' && pishe && env.PRIMER && id === PRIMEREN) return kato(await napalniPrimera());
     return vavVhoda({ id, kakvo, pishe, t, url, koy: imeyl, imeyl, env, ctx, registar, platforma, v: vhod(id) });
 
-    async function operator({ put: [kakvo, id, ekran], pishe, t, imeyl, registar, platforma, vhod }) {
+    async function operator({ put: [kakvo, id, ekran], pishe, t, imeyl, rolya, registar, platforma, vhod }) {
+      const nyama = (pravo) => (mozhe(rolya, pravo) ? null : otkaz(403, `Ролята „${ROLI_OPERATOR[rolya]}“ няма това право.`));
       if (kakvo === 'v' && ekran) {
-        if (!(await platforma.pregled()).es.some((x) => x.id === id) && id !== PRIMEREN) return otkaz(404, 'Няма такава етажна собственост.');
-        if (pishe || ekran === 'az') await platforma.zhurnal(imeyl, pishe ? `Запис: ${ekran}, ${String(t.komanda?.tip ?? '').slice(0, 30)}` : 'Отвори входа', id);
+        const n = nyama('vliza');
+        if (n) return n;
+        if (!(await platforma.ima(id)) && id !== PRIMEREN) return otkaz(404, 'Няма такава етажна собственост.');
+        if (pishe || ekran === 'az') await platforma.zhurnal(imeyl, pishe ? `Записа като поддръжка: ${ekran}, ${String(t.komanda?.tip ?? '').slice(0, 30)}` : 'Отвори входа', id);
         if (ekran === 'az' && !pishe) { const r = await vhod(id).koy({ operator: imeyl }); return kato(r.greshka ? r : { vhodove: [{ id, ...r }], imeyl, operator: true, kato: true }); }
         return vavVhoda({ id, kakvo: ekran, pishe, t, url, koy: { operator: imeyl }, imeyl, env, ctx, registar, platforma, v: vhod(id) });
       }
       switch (`${pishe ? 'POST' : 'GET'} ${kakvo}`) {
-        case 'GET pregled': return otgovor({ ...(await platforma.pregled()), operatori: await registar.operatori(), az: imeyl });
-        case 'POST spri': case 'POST pusni': return kato(await platforma.smeniSt(String(t.id), kakvo === 'spri' ? 'spryana' : 'aktivna', imeyl));
+        case 'GET pregled': {
+          const p = await platforma.pregled();
+          return otgovor({ ...p, sastoyaniya: await registar.sastoyaniya([...new Set(p.es.map((e) => e.podal))]), operatori: await registar.operatori(), az: imeyl, rolya });
+        }
+        case 'GET vhod': {
+          if (!(await platforma.ima(id))) return otkaz(404, 'Няма такава етажна собственост.');
+          const u = await vhod(id).upraviteli();
+          return otgovor({ upraviteli: Object.entries(await registar.sastoyaniya(u)).map(([m, x]) => ({ imeyl: m, ...x })), belezhki: await platforma.belezhki(id), istoriya: await platforma.istoriya(id) });
+        }
+        case 'POST belezhka': return (await platforma.ima(String(t.id))) ? kato(await platforma.belezhka(String(t.id), imeyl, t.tekst)) : otkaz(404, 'Няма такава етажна собственост.');
+        case 'POST vrazka': {
+          const n = nyama('poddrazhka'), komu = n ? [] : await vhod(String(t.id)).upraviteli();
+          if (n) return n;
+          if (!komu.length) return otkaz(422, 'Домоуправителят няма записан имейл.');
+          for (const m of komu) await pisma.pratiVrazka(env, m, await registar.novaVrazka(m, { bezGranitsa: true }));
+          await platforma.zhurnal(imeyl, 'Прати нова връзка за вход', String(t.id));
+          return otgovor({ ok: true });
+        }
+        case 'POST dokument': case 'POST napomni': {
+          const n = nyama('fakturi');
+          if (n) return n;
+          const d = await platforma.dokument(String(t.nomer)), komu = d ? await vhod(d.vhod).upraviteli() : [];
+          if (!d) return otkaz(404, 'Няма такъв документ.');
+          if (!komu.length) return otkaz(422, 'Домоуправителят няма записан имейл.');
+          if (kakvo === 'napomni') {
+            if (!d.chaka) return otkaz(422, 'Тази фактура не чака плащане.');
+            if (!(await registar.dopuska(`napomni|${d.nomer}`, 1, DEN))) return otkaz(429, 'Днес вече е пратено напомняне за тази фактура.');
+          } else if (!/^JVBERi[A-Za-z0-9+/]+=*$/.test(t.pdf ?? '')) return otkaz(422, 'Файлът с фактурата не е PDF.');
+          if (!(await (kakvo === 'napomni' ? pisma.napomnyane(env, komu, d) : pisma.dokument(env, komu, d, t.pdf)))) return otkaz(503, 'Писмото не тръгна. Опитайте след няколко минути.');
+          if (kakvo === 'dokument') await platforma.prateno(d.nomer);
+          await platforma.zhurnal(imeyl, `${kakvo === 'napomni' ? 'Напомни за' : 'Прати'} ${d.kam ? 'кредитно известие' : 'фактура'} ${d.nomer}`, d.vhod);
+          return otgovor({ ok: true });
+        }
+        case 'POST saobshtenie': {
+          const n = nyama('poddrazhka'), zaglavie = String(t.zaglavie ?? '').trim().slice(0, 120), tekst = String(t.tekst ?? '').trim().slice(0, 4000), id = String(t.id);
+          if (n) return n;
+          if (!zaglavie || !tekst) return otkaz(422, 'Напишете заглавие и текст.');
+          const komu = (await platforma.ima(id)) ? await vhod(id).upraviteli() : [];
+          if (!komu.length) return otkaz(422, 'Домоуправителят няма записан имейл.');
+          if (!(await pisma.saobshtenie(env, komu, { zaglavie, tekst }))) return otkaz(503, 'Писмото не тръгна. Опитайте след няколко минути.');
+          await platforma.zhurnal(imeyl, `Изпрати съобщение „${zaglavie}“`, id);
+          return otgovor({ ok: true });
+        }
+        case 'POST spri': case 'POST pusni': return nyama('spira') ?? kato(await platforma.smeniSt(String(t.id), kakvo === 'spri' ? 'spryana' : 'aktivna', imeyl));
         case 'POST sayt': return kato(await platforma.opitaySayt(String(t.id)));
-        case 'POST abonament': return kato(await platforma.abonamentZapis(t.komanda ?? {}, { rolya: 'buladmin', koy: imeyl }));
+        case 'POST abonament': {
+          const k = t.komanda ?? {}, n = Object.hasOwn(ZA_KOMANDA, String(k.tip)) ? nyama(ZA_KOMANDA[k.tip]) : otkaz(422, 'Непознато действие.');
+          if (n) return n;
+          const r = await platforma.abonamentZapis(k, { rolya: 'buladmin', koy: imeyl });
+          if (r.ok && k.tip === 'proben' && t.pismo === true) ctx.waitUntil(Promise.all([platforma.ima(k.vhod), vhod(k.vhod).upraviteli()]).then(([e, u]) => e && u.length && pisma.udalzhen(env, u, { ime: e.ime, id: k.vhod, do: k.do })));
+          return kato(r);
+        }
         case 'POST operator': {
-          const m = poshta(t.imeyl);
+          const m = poshta(t.imeyl), n = nyama('firma'), r = t.rolya ? String(t.rolya) : null;
+          if (n) return n;
           if (!imeylLi(m)) return otkaz(422, 'Въведете имейл като ime@primer.bg.');
-          if (!t.dobavi && m === imeyl) return otkaz(422, 'Не може да премахнете себе си.');
-          await registar.operator(m, Boolean(t.dobavi));
-          await platforma.zhurnal(imeyl, `${t.dobavi ? 'Добави' : 'Премахна'} оператор ${m}`);
+          if (r && !Object.hasOwn(ROLI_OPERATOR, r)) return otkaz(422, 'Изберете роля.');
+          if (m === imeyl) return otkaz(422, 'Своята роля не може да смените или махнете. Това го прави друг администратор.');
+          const pred = (await registar.operatori()).find((x) => x.imeyl === m);
+          if (pred?.postoyanen) return otkaz(422, 'Този администратор е записан в настройките на сървъра и не се сменя оттук.');
+          await registar.operator(m, r);
+          if (r && (!pred || t.pismo === true)) ctx.waitUntil(zaPokana(registar, m).then((vrazka) => pisma.novOperator(env, m, { rolya: ROLI_OPERATOR[r], vrazka })));
+          await platforma.zhurnal(imeyl, r ? `Оператор ${m}: ${ROLI_OPERATOR[r]}` : `Премахна оператор ${m}`);
           return otgovor({ ok: true, operatori: await registar.operatori() });
         }
       }
@@ -301,10 +426,11 @@ async function vavVhoda({ id, kakvo, pishe, t, url, koy, imeyl, env, ctx, regist
 
   if (kakvo === 'otchet' && !pishe) return kato(await v.otchet(koy, url.searchParams.get('period') ?? ''));
 
-  // ---- само за домоуправителя
+  // ---- само за домоуправителя; хората и заявките и за помощника му, ако има това право
   const az = await v.koy(koy);
   if (az.greshka) return kato(az);
-  if (az.kasa !== 'domoupravitel') return otkaz(403, 'Това е само за домоуправителя.');
+  const samoDom = kakvo === 'abonament';
+  if (samoDom ? az.kasa !== 'domoupravitel' : !az.kani) return otkaz(403, 'Това е само за домоуправителя.');
   switch (`${pishe ? 'POST' : 'GET'} ${kakvo}`) {
     case 'GET zayavki': return otgovor({ zayavki: await platforma.zayavki(id) });
     case 'POST zayavka': {
@@ -314,14 +440,35 @@ async function vavVhoda({ id, kakvo, pishe, t, url, koy, imeyl, env, ctx, regist
       return otgovor({ zayavki: await platforma.zayavki(id) });
     }
     case 'POST pokana': {
+      if (t.chovek) {
+        const y = await v.hora(koy), c = y.greshka ? null : y.hora.find((z) => z.id === t.chovek);
+        if (!c) return kato(y.greshka ? y : { status: 404, greshka: 'Няма такъв човек.' });
+        if (!(await registar.dopuska(`pokana|${id}|${c.imeyl}`, 3, DEN))) return otkaz(429, 'Днес вече са изпратени три писма на този човек.');
+        return (await pisma.pratiVrazka(env, c.imeyl, await registar.novaVrazka(c.imeyl, { bezGranitsa: true }))) ? otgovor({ ok: true }) : otkaz(503, 'Писмото не тръгна. Опитайте след няколко минути.');
+      }
       const x = await v.pokana(koy, String(t.vrazka));
       if (x.greshka) return kato(x);
       if (!(await registar.dopuska(`pokana|${id}|${x.imeyl}`, 3, 86_400_000))) return otkaz(429, 'Поканата вече е изпратена три пъти днес.');
       return (await pisma.pokana(env, x.imeyl, { ...x, vrazka: await zaPokana(registar, x.imeyl) })) ? otgovor({ ok: true }) : otkaz(503, 'Писмото не тръгна. Опитайте след няколко минути.');
     }
+    case 'GET hora': case 'POST pokanivsichki': {
+      const x = await v.hora(koy);
+      if (x.greshka) return kato(x);
+      const st = await registar.sastoyaniya(x.hora.map((y) => y.imeyl)), sega = Date.now();
+      if (!pishe) return otgovor({ sastoyaniya: Object.fromEntries(x.hora.map((y) => [y.id, st[y.imeyl]])) });
+      const bez = x.hora.filter((y) => y.vrazka && !st[y.imeyl].profil && !(st[y.imeyl].pokana > sega));
+      let prateni = 0;
+      for (const y of bez.slice(0, POKANI_NAVEDNAZH)) {
+        if (!(await registar.dopuska(`pokana|${id}|${y.imeyl}`, 3, DEN))) continue;
+        const p = await v.pokana(koy, y.vrazka);
+        if (p.greshka || !(await pisma.pokana(env, y.imeyl, { ...p, vrazka: await zaPokana(registar, y.imeyl) }))) return otkaz(503, `Изпратени са ${prateni}. Останалите не тръгнаха, опитайте след няколко минути.`);
+        prateni++;
+      }
+      return otgovor({ prateni, ostavat: Math.max(0, bez.length - POKANI_NAVEDNAZH) });
+    }
     case 'GET abonament': return otgovor({ id, dnevnik: await platforma.abonamentNa(id) });
     case 'POST abonament': {
-      if (!['plan', 'prekrati', 'vazobnovi'].includes(t.komanda?.tip)) return otkaz(422, 'Непознато действие.');
+      if (!['plan', 'prekrati', 'vazobnovi', 'kupuvach'].includes(t.komanda?.tip)) return otkaz(422, 'Непознато действие.');
       return kato(await platforma.abonamentZapis({ ...t.komanda, vhod: id }, { rolya: 'domoupravitel', koy: koy?.operator ? 'БУЛАДМИН' : az.ime, vhod: id }));
     }
   }

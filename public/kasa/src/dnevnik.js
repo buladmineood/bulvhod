@@ -20,15 +20,15 @@ export const PRAVA = {
   storno: ['kasier'],
   prihod: ['kasier'],
   prehvarlyane: ['kasier'],
-  razhod: ['kasier', 'domoupravitel'],
+  razhod: ['kasier', 'domoupravitel', 'pomoshtnik'],
   reshenie_razhod: ['domoupravitel'],
   plati_razhod: ['kasier'],
   storno_razhod: ['kasier'],
   priklyuchvane: ['kasier'],
-  otchet: ['domoupravitel'],
+  otchet: ['domoupravitel', 'pomoshtnik'],
   tsel: ['domoupravitel'],
 };
-export const ROLI = { kasier: 'Касиер', domoupravitel: 'Домоуправител', kontrolyor: 'Контрольор' };
+export const ROLI = { kasier: 'Касиер', domoupravitel: 'Домоуправител', kontrolyor: 'Контрольор', pomoshtnik: 'Помощник на домоуправителя' };
 
 /** Състоянието към края на деня `kam` (по подразбиране: всички записи). */
 export function sastoyanie(dnevnik, kam = '9999-12-31') {

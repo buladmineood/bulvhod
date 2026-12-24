@@ -25,14 +25,14 @@ async function api(pat, { telo, sesiya, biskvitki = '', sreda = {} } = {}) {
 const posledenZheton = () => g.pisma.map((p) => /#t=([0-9a-f]{64})/.exec(p.message.body.content)?.[1]).findLast(Boolean);
 async function vlez(imeyl) {
   await api('vrazka', { telo: { imeyl } });
-  return (await api('aktivirai', { telo: { t: posledenZheton() } })).sesiya;
+  return (await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true } })).sesiya;
 }
 const platforma = () => obekt(exports, 'Platforma', 'platforma');
 const chovek = () => `chovek${++broy}@example.com`;
 const danni = (n) => ({ ...structuredClone(obrazets), es: { ...obrazets.es, ime: `ЕС Проба ${n}`, adres: `ул. Пробна ${n}, София` } });
 async function registrirai(imeyl = chovek(), oshte = {}) {
   const sesiya = await vlez(imeyl), n = ++broy;
-  const r = await api('registratsiya', { sesiya, telo: { danni: danni(n), plan: 'mesechen', saglasen: true, ...oshte } });
+  const r = await api('registratsiya', { sesiya, telo: { danni: danni(n), plan: 'mesechen', saglasen: true, usloviya: true, dogovor: true, ...oshte } });
   return { ...r, imeyl, sesiya, n, id: r.x.id };
 }
 const do_ = (imeyl) => g.pisma.filter((p) => p.message.toRecipients.some((x) => x.emailAddress.address === imeyl)).map((p) => p.message.subject);
@@ -80,14 +80,14 @@ test('без право за нови сайтове входът работи, 
 });
 
 test('докато регистрацията е затворена, нов вход прави само операторът', async () => {
-  const telo = { danni: danni(++broy), plan: 'mesechen', saglasen: true };
+  const telo = { danni: danni(++broy), plan: 'mesechen', saglasen: true, usloviya: true, dogovor: true };
   expect((await api('registratsiya', { sesiya: await vlez(chovek()), telo, sreda: { REGISTRATSIYA: '' } })).status).toBe(403);
   expect((await api('registratsiya', { sesiya: await vlez(OPERATOR), telo, sreda: { REGISTRATSIYA: '' } })).status).toBe(200);
 });
 
 test('същата сграда не се регистрира втори път, нито без потвърждение', async () => {
   const a = await registrirai(), sesiya = await vlez(chovek());
-  const pak = await api('registratsiya', { sesiya, telo: { danni: danni(a.n), plan: 'mesechen', saglasen: true } });
+  const pak = await api('registratsiya', { sesiya, telo: { danni: danni(a.n), plan: 'mesechen', saglasen: true, usloviya: true, dogovor: true } });
   expect([pak.status, pak.x.greshka]).toEqual([422, expect.stringContaining('вече е регистрирана')]);
   expect((await registrirai(chovek(), { saglasen: false })).status).toBe(422);
 });
@@ -137,7 +137,7 @@ test('операторът управлява всичко, но само със
   expect((await api(`v/${d.id}/portal`, { sesiya: d.sesiya })).status).toBe(403);
   expect((await api('op/pusni', { sesiya: o, telo: { id: d.id } })).status).toBe(200);
   expect((await api(`v/${d.id}/portal`, { sesiya: d.sesiya })).status).toBe(200);
-  expect((await api('op/operator', { sesiya: o, telo: { imeyl: OPERATOR, dobavi: false } })).status).toBe(422);
+  expect((await api('op/operator', { sesiya: o, telo: { imeyl: OPERATOR, rolya: '' } })).status).toBe(422);
   await api('novaparola', { sesiya: o, telo: { parola: 'дълга парола 56' } });
   const slab = (await api('parola', { telo: { imeyl: OPERATOR, parola: 'дълга парола 56' } })).sesiya;
   expect((await api('op/pregled', { sesiya: slab })).status).toBe(403);
@@ -163,8 +163,12 @@ test('Google и Microsoft: непотвърденият имейл минава 
     return api(`oauth/${dostavchik}/obratno?code=x&state=${state ?? u.get('state')}`, { biskvitki: n.biskvitki });
   }
   const google = { iss: 'https://accounts.google.com', sub: '1', email: 'google@example.com', email_verified: true };
+  const p = await mini('google', google); // нов човек: първо приема условията
+  expect([p.sesiya, p.kam]).toEqual([undefined, expect.stringMatching(/^\/vhod\/#t=[0-9a-f]{64}$/)]);
+  expect((await api('aktivirai', { telo: { t: p.kam.slice(9), usloviya: true }, biskvitki: p.biskvitki })).sesiya).toBeTruthy();
   const r = await mini('google', google);
   expect(r.kam).toBe('/profil/');
+  expect((await api('profil', { sesiya: r.sesiya })).x).toMatchObject({ svarzani: ['google'], sesii: [{ nachin: 'google' }, { nachin: 'google' }] });
   expect((await api('az', { sesiya: r.sesiya })).x.imeyl).toBe('google@example.com');
   expect((await mini('google', google, { state: 'f'.repeat(64) })).kam).toBe('/vhod/?greshka=dostavchik');
   expect((await mini('google', { ...google, aud: 'drug' })).kam).toBe('/vhod/?greshka=dostavchik');
@@ -172,6 +176,66 @@ test('Google и Microsoft: непотвърденият имейл минава 
   const chuzhd = { iss: `https://login.microsoftonline.com/${tid}/v2.0`, tid, oid: 'o1', email: 'firma@example.com' };
   const m = await mini('microsoft', chuzhd);
   expect([m.sesiya, m.kam]).toEqual([undefined, '/vhod/?potvardi=firma%40example.com']);
-  expect((await api('aktivirai', { telo: { t: posledenZheton() }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
+  expect((await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
   expect((await mini('microsoft', chuzhd)).kam).toBe('/profil/'); // вече е свързан
+});
+
+const FIRMA = { ime: 'Проба ЕООД', eik: '000000000', mol: 'Проба', adres: 'гр. Проба', imeyl: 'f@example.com', telefon: '', dds: 20, ddsNomer: 'BG000000000', osnovanie: '', smetki: [{ banka: 'Банка', iban: 'BG80BNBG96611020345678', bic: 'BNBGBGSD', titulyar: 'Проба ЕООД' }], glavna: 0, parviNomer: '0000000124', sastavitel: 'Проба' };
+const PDF = Buffer.from('%PDF-1.7 проба').toString('base64');
+
+test('фактура: издава се с номер, праща се като PDF и се вижда от домоуправителя', async () => {
+  const d = await registrirai(), o = await vlez(OPERATOR), op = (komanda, oshte) => api('op/abonament', { sesiya: o, telo: { komanda, ...oshte } });
+  expect((await op({ tip: 'iskane', vhod: d.id })).x.greshka).toContain('данните на фирмата');
+  await op({ tip: 'nastroyki', nastroyki: { tseni: { mesechen: 120, godishen: null }, edinitsa: 'obekt', probniDni: 30, dniPredi: 14, gratisniDni: 14 } });
+  expect((await op({ tip: 'firma', firma: FIRMA })).status).toBe(200);
+  expect((await api('tseni')).x).toMatchObject({ tseni: { mesechen: 120 }, dds: 20 });
+  expect(JSON.stringify((await api('tseni')).x)).not.toContain('BNBG');
+  expect((await op({ tip: 'iskane', vhod: d.id })).x.greshka).toContain('ЕИК на етажната собственост');
+  const kupuvach = { ime: 'ЕС Проба', bezEik: true, adres: 'ул. Пробна', mol: 'Проба' };
+  expect((await api(`v/${d.id}/abonament`, { sesiya: d.sesiya, telo: { komanda: { tip: 'kupuvach', kupuvach } } })).status).toBe(200);
+  const f = (await op({ tip: 'iskane', vhod: d.id })).x.dnevnik.at(-1);
+  expect(f.faktura.nomer).toBe('0000000124');
+  expect((await api('op/dokument', { sesiya: o, telo: { nomer: '0000000124', pdf: 'PGh0bWw+' } })).status).toBe(422);
+  expect((await api('op/dokument', { sesiya: o, telo: { nomer: '0000000124', pdf: PDF } })).status).toBe(200);
+  expect(g.pisma.at(-1).message).toMatchObject({ subject: 'Фактура 0000000124 за БулВход', toRecipients: [{ emailAddress: { address: d.imeyl } }], attachments: [{ name: 'faktura-0000000124.pdf', contentType: 'application/pdf' }] });
+  expect((await api('op/pregled', { sesiya: o })).x.prateni).toEqual(['0000000124']);
+  expect([(await api('op/napomni', { sesiya: o, telo: { nomer: '0000000124' } })).status, (await api('op/napomni', { sesiya: o, telo: { nomer: '0000000124' } })).status]).toEqual([200, 429]);
+  await op({ tip: 'kreditno', iskane: f.nomer, prichina: 'проба' });
+  expect((await api('op/dokument', { sesiya: o, telo: { nomer: '0000000125', pdf: PDF } })).status).toBe(200);
+  expect(do_(d.imeyl).at(-1)).toBe('Кредитно известие 0000000125 за БулВход');
+  // Пробният период се удължава с причина, която домоуправителят не вижда.
+  const den = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  expect((await op({ tip: 'proben', vhod: d.id, do: den, prichina: 'тайна бележка' }, { pismo: true })).status).toBe(200);
+  expect(do_(d.imeyl).at(-1)).toBe('Пробният период е удължен');
+  const n = JSON.stringify((await api(`v/${d.id}/abonament`, { sesiya: d.sesiya })).x);
+  expect([n.includes(den), n.includes('тайна'), n.includes(OPERATOR)]).toEqual([true, false, false]);
+});
+
+test('ролите на операторите се проверяват от сървъра', async () => {
+  const d = await registrirai(), o = await vlez(OPERATOR), hora = { schetovodstvo: chovek(), poddrazhka: chovek() }, s = {};
+  for (const [rolya, imeyl] of Object.entries(hora)) {
+    expect((await api('op/operator', { sesiya: o, telo: { imeyl, rolya } })).status).toBe(200);
+    s[rolya] = await vlez(imeyl);
+  }
+  const st = async (rolya, pat, telo) => (await api(`op/${pat}`, { sesiya: s[rolya], telo })).status;
+  const proben = { komanda: { tip: 'proben', vhod: d.id, do: new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10), prichina: 'x' } };
+  expect([await st('schetovodstvo', 'pregled'), await st('schetovodstvo', 'abonament', proben), await st('poddrazhka', 'abonament', proben)]).toEqual([200, 403, 200]);
+  expect([await st('schetovodstvo', `v/${d.id}/portal`), await st('poddrazhka', `v/${d.id}/portal`)]).toEqual([403, 200]);
+  expect([await st('poddrazhka', 'napomni', { nomer: '0000000124' }), await st('schetovodstvo', 'napomni', { nomer: '9' })]).toEqual([403, 404]);
+  for (const r of ['schetovodstvo', 'poddrazhka']) expect([await st(r, 'spri', { id: d.id }), await st(r, 'operator', { imeyl: hora[r], rolya: 'admin' }), await st(r, 'abonament', { komanda: { tip: 'podarak', vhod: d.id, meseci: 1, prichina: 'x' } }), await st(r, 'abonament', { komanda: { tip: 'firma', firma: FIRMA } })]).toEqual([403, 403, 403, 403]);
+  expect(await st('poddrazhka', 'abonament', { komanda: { tip: 'toString' } })).toBe(422);
+  expect(await st('poddrazhka', 'belezhka', { id: d.id, tekst: 'Чака събрание' })).toBe(200);
+  expect((await api(`op/vhod/${d.id}`, { sesiya: s.schetovodstvo })).x).toMatchObject({ upraviteli: [{ imeyl: d.imeyl, profil: true }], belezhki: [{ tekst: 'Чака събрание', koy: hora.poddrazhka }] });
+  await api('op/operator', { sesiya: o, telo: { imeyl: hora.poddrazhka, rolya: '' } });
+  expect(await st('poddrazhka', 'pregled')).toBe(404);
+});
+
+test('покана за всички без достъп прескача активните и вече поканените', async () => {
+  const d = await registrirai(), hora = [chovek(), chovek()];
+  for (const [i, m] of hora.entries()) await api(`v/${d.id}/portal`, { sesiya: d.sesiya, telo: { klyuch: crypto.randomUUID(), komanda: { tip: 'dostap', obekt: obrazets.obekti[i].id, ime: 'Проба Пробна', imeyl: m, rolya: 'sobstvenik', ot: '2026-12-24' } } });
+  await obekt(exports, 'Registar', 'registar').sesiya(hora[0], 'vrazka');
+  expect((await api(`v/${d.id}/pokanivsichki`, { sesiya: d.sesiya, telo: {} })).x).toEqual({ prateni: 0, ostavat: 0 });
+  await runInDurableObject(obekt(exports, 'Registar', 'registar'), (r) => r.sql.exec('UPDATE vrazki SET do = 1 WHERE imeyl = ?', hora[1]));
+  expect((await api(`v/${d.id}/pokanivsichki`, { sesiya: d.sesiya, telo: {} })).x).toEqual({ prateni: 1, ostavat: 0 });
+  expect(do_(hora[1])).toHaveLength(2);
 });

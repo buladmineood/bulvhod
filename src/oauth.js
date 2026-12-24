@@ -22,6 +22,7 @@ const DOSTAVCHITSI = {
 export const vklyucheni = (env) => Object.fromEntries(Object.entries(DOSTAVCHITSI).map(([k, d]) => [k, Boolean(d.klient(env))]));
 const obratno = (url, d) => `${url.origin}/api/oauth/${d}/obratno`;
 
+/** `zapomni` пази каквото трябва за връщането и връща `state`. */
 export async function nachalo(env, url, dostavchik, zapomni) {
   const d = Object.hasOwn(DOSTAVCHITSI, dostavchik) && DOSTAVCHITSI[dostavchik], klient = d && d.klient(env);
   if (!klient) return null;

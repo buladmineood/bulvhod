@@ -1,6 +1,7 @@
 // Какво пуска и какво спира сървърът. Работи в истинската среда на Workers, с примерния вход.
 import { exports } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { runInDurableObject } from 'cloudflare:test';
 import { obekt } from '../../src/obekti.js';
 import { sastoyanie } from '../../public/kasa/src/dnevnik.js';
 
@@ -17,7 +18,7 @@ async function api(pat, { telo, sesiya, headers = {} } = {}) {
 }
 async function vlez(imeyl) {
   const { x } = await api('vrazka', { telo: { imeyl } });
-  const r = await api('aktivirai', { telo: { t: x.t } });
+  const r = await api('aktivirai', { telo: { t: x.t, usloviya: true } });
   expect(r.status).toBe(200);
   return /sesiya=(\w+)/.exec(r.biskvitka)[1];
 }
@@ -37,12 +38,12 @@ test('без сесия няма данни', async () => {
 test('връзката важи веднъж, а поглеждането не я изразходва', async () => {
   const { x } = await api('vrazka', { telo: { imeyl: 'nyakoy@example.com' } });
   for (let i = 0; i < 2; i++) expect((await api('vizhvrazka', { telo: { t: x.t } })).x).toMatchObject({ imeyl: 'nyakoy@example.com', vid: 'aktivirane', vazhi: true, imaParola: false });
-  const { biskvitka } = await api('aktivirai', { telo: { t: x.t } });
+  const { biskvitka } = await api('aktivirai', { telo: { t: x.t, usloviya: true } });
   for (const t of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(biskvitka).toContain(t);
   expect((await api('aktivirai', { telo: { t: x.t } })).status).toBe(410);
   expect((await api('vizhvrazka', { telo: { t: x.t } })).x).toEqual({ nyama: true });
   const sesiya = /sesiya=(\w+)/.exec(biskvitka)[1];
-  expect((await api('az', { sesiya })).x).toMatchObject({ vhodove: [], operator: false });
+  expect((await api('az', { sesiya })).x).toMatchObject({ vhodove: [], operator: null });
   expect((await api('v/primer/portal', { sesiya })).status).toBe(403);
 });
 
@@ -55,8 +56,8 @@ test('връзките за един имейл са най-много пет н
 test('след използване спират и по-старите писма, а паролата се слага направо', async () => {
   const imeyl = 'parola@example.com', t = [];
   for (let i = 0; i < 2; i++) t.push((await api('vrazka', { telo: { imeyl } })).x.t);
-  expect((await api('aktivirai', { telo: { t: t[1], parola: 'къса' } })).status).toBe(422); // връзката остава
-  expect((await api('aktivirai', { telo: { t: t[1], parola: 'дълга парола 12' } })).status).toBe(200);
+  expect((await api('aktivirai', { telo: { t: t[1], usloviya: true, parola: 'къса' } })).status).toBe(422); // връзката остава
+  expect((await api('aktivirai', { telo: { t: t[1], usloviya: true, parola: 'дълга парола 12' } })).status).toBe(200);
   expect((await api('aktivirai', { telo: { t: t[0] } })).status).toBe(410);
   expect((await api('parola', { telo: { imeyl, parola: 'дълга парола 12' } })).status).toBe(200);
 }, 30_000);
@@ -151,6 +152,84 @@ test('новият касиер влиза с имейла от избора, а
   expect((await api('v/primer/kasa', { sesiya: await kato(MARIA) })).status).toBe(403); // подаденият от браузъра номер не важи
 });
 
+test('без приети условия няма профил, а новата версия се иска отново', async () => {
+  const imeyl = 'usloviya@example.com', { x } = await api('vrazka', { telo: { imeyl } });
+  expect((await api('vizhvrazka', { telo: { t: x.t } })).x.usloviya).toBe(false);
+  expect((await api('aktivirai', { telo: { t: x.t } })).x.greshka).toContain('приемете условията');
+  const r = obekt(exports, 'Registar', 'registar');
+  expect(await r.imaProfil(imeyl)).toBe(false);
+  const sesiya = /sesiya=(\w+)/.exec((await api('aktivirai', { telo: { t: x.t, usloviya: true } })).biskvitka)[1];
+  await runInDurableObject(r, (o) => o.sql.exec('UPDATE soglasiya SET versiya = 0 WHERE imeyl = ?', imeyl));
+  expect(await api('az', { sesiya })).toMatchObject({ status: 403, x: { usloviya: true } });
+  expect((await api('danni', { sesiya })).status).toBe(200); // своите данни се свалят и без приемане
+  expect((await api('priemi', { sesiya, telo: {} })).status).toBe(422);
+  await api('priemi', { sesiya, telo: { usloviya: true } });
+  expect((await api('az', { sesiya })).status).toBe(200);
+  expect((await api('profil', { sesiya })).x.prieti.filter((p) => p.vid === 'usloviya').map((p) => p.versiya)).toEqual([1, 0]);
+});
+
+test('устройства: списък, изход от едно и от всички други, запомняне, изтриване на профила', async () => {
+  const imeyl = 'ustroystva@example.com', a = await vlez(imeyl), b = await vlez(imeyl);
+  let { x } = await api('profil', { sesiya: a });
+  expect(x.sesii).toHaveLength(2);
+  expect(JSON.stringify(x)).not.toContain(a);
+  await api('izlezot', { sesiya: a, telo: { id: x.sesii.find((s) => s.id !== x.tekushta).id } });
+  expect((await api('az', { sesiya: b })).status).toBe(401);
+  const c = await vlez(imeyl);
+  await api('izlezot', { sesiya: a, telo: {} });
+  expect([(await api('az', { sesiya: a })).status, (await api('az', { sesiya: c })).status]).toEqual([200, 401]);
+  const r = obekt(exports, 'Registar', 'registar'), z = await r.sesiya(imeyl, 'parola', '', { klyuchUstroystvo: 'x', zapomni: true });
+  expect(z.novo).toBe(true);
+  expect((await r.sesiya(imeyl, 'parola', '', { klyuchUstroystvo: 'x' })).novo).toBe(false);
+  expect((await r.sesii(imeyl)).some((s) => s.do - s.ot === 30 * 86_400_000)).toBe(true);
+  expect((await api('iztriyprofil', { sesiya: a, telo: { imeyl: 'drug@example.com' } })).status).toBe(422);
+  expect((await api('iztriyprofil', { sesiya: a, telo: { imeyl } })).status).toBe(200);
+  expect((await api('az', { sesiya: a })).status).toBe(401);
+  expect(await r.imaProfil(imeyl)).toBe(false);
+});
+
+test('старите профили, сесии и оператори остават след новите колони', async () => {
+  const r = obekt(exports, 'Registar', 'starata-shema');
+  await runInDurableObject(r, async (o, st) => {
+    for (const t of ['vlizaniya', 'profili', 'vrazki', 'operatori']) o.sql.exec(`DROP TABLE ${t}`);
+    o.sql.exec("CREATE TABLE vrazki (hash TEXT PRIMARY KEY, imeyl TEXT NOT NULL, vid TEXT NOT NULL, do INTEGER NOT NULL); CREATE TABLE profili (imeyl TEXT PRIMARY KEY, ime TEXT NOT NULL DEFAULT '', parola TEXT); CREATE TABLE vlizaniya (hash TEXT PRIMARY KEY, imeyl TEXT NOT NULL, nachin TEXT NOT NULL, ot INTEGER NOT NULL, do INTEGER NOT NULL); CREATE TABLE operatori (imeyl TEXT PRIMARY KEY)");
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('star')))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    o.sql.exec("INSERT INTO profili VALUES ('star@example.com', 'Стар', 'otpechatak')");
+    o.sql.exec("INSERT INTO vlizaniya VALUES (?, 'star@example.com', 'google', 1, 9e15)", h);
+    o.sql.exec("INSERT INTO operatori VALUES ('star@example.com')");
+    const n = new o.constructor(st, o.env);
+    expect(await n.koy('star')).toMatchObject({ imeyl: 'star@example.com', ime: 'Стар', nachin: 'google', operator: 'admin', usloviya: false, imaParola: true });
+    expect(n.sesii('star@example.com')).toHaveLength(1);
+  });
+});
+
+test('помощникът прави само това, което домоуправителят му е дал', async () => {
+  const ivan = await kato(IVAN), anna = await kato(ANNA), dnes = new Date().toISOString().slice(0, 10), utre = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const day = (prava) => zapishi(ivan, 'portal', { tip: 'pomoshtnik', potrebitel: 'u1', prava, do: utre }), maria = await kato(MARIA);
+  const nov = { tip: 'dostap', obekt: '12', ime: 'Нов Човек Пробен', imeyl: 'pom@example.com', rolya: 'sobstvenik', ot: dnes };
+  expect((await zapishi(maria, 'portal', nov)).status).toBe(422);
+  expect((await day(['hora'])).status).toBe(200);
+  expect((await api('az', { sesiya: maria })).x.vhodove[0]).toMatchObject({ kasa: null, kani: true });
+  expect((await api('v/primer/kasa', { sesiya: maria })).status).toBe(403);
+  expect((await zapishi(maria, 'portal', nov)).x.s.hora.some((x) => x.imeyl === 'pom@example.com')).toBe(true);
+  expect((await api('v/primer/hora', { sesiya: maria })).x.sastoyaniya.u1.profil).toBe(true);
+  expect((await api('v/primer/hora', { sesiya: anna })).status).toBe(403);
+  expect((await api('v/primer/portal', { sesiya: maria })).x.s.deklaratsii.every((d) => d.podal === 'u1')).toBe(true); // книгата не е включена
+  expect((await zapishi(maria, 'portal', { tip: 'pomoshtnik', potrebitel: 'u1', prava: ['deklaratsii'], do: utre })).status).toBe(422);
+  await day(['razhodi']);
+  const k = (await api('v/primer/kasa', { sesiya: maria })).x;
+  expect([k.rolya, k.mozhe]).toEqual(['pomoshtnik', ['razhod']]);
+  const razhod = { tip: 'razhod', fond: 'poddrazhka', vid: 'V', suma: 1000, dostavchik: 'Проба', dokument: 'Фактура П-1' };
+  const r = (await zapishi(maria, 'kasa', razhod)).x;
+  expect(r.zapis).toMatchObject({ rolya: 'pomoshtnik', koy: 'Мария Примерова Тестова' });
+  expect((await zapishi(maria, 'kasa', { tip: 'reshenie_razhod', razhod: r.zapis.id, odobren: true })).status).toBe(422);
+  expect((await zapishi(maria, 'kasa', { tip: 'otchet', period: '2026-11' })).x.greshka).toContain('не Ви е дал');
+  expect((await zapishi(maria, 'portal', nov)).status).toBe(422); // правото за покани вече не е включено
+  const { s } = (await api('v/primer/portal', { sesiya: ivan })).x;
+  await zapishi(ivan, 'portal', { tip: 'kraydostap', vrazka: s.vrazki.findLast((x) => x.rolya === 'pomoshtnik').id });
+  expect((await api('v/primer/kasa', { sesiya: maria })).status).toBe(403);
+});
+
 // Последен: преместеният часовник изтрива сесиите на останалите.
 test('новият профил има 24 часа, старият един, а изтеклата връзка сама иска нова', async () => {
   const chas = 3_600_000, imeyl = 'srok@example.com', sega = Date.now();
@@ -162,7 +241,7 @@ test('новият профил има 24 часа, старият един, а 
     expect((await api('aktivirai', { telo: { t: a } })).status).toBe(410);
     const n = (await api('novavrazka', { telo: { t: a } })).x;
     expect(n.imeyl).toBe(imeyl);
-    expect((await api('aktivirai', { telo: { t: n.t } })).status).toBe(200);
+    expect((await api('aktivirai', { telo: { t: n.t, usloviya: true } })).status).toBe(200);
     const v = (await api('vizhvrazka', { telo: { t: (await api('vrazka', { telo: { imeyl } })).x.t } })).x;
     expect([v.vid, v.do - sega < 26 * chas]).toEqual(['vlizane', true]);
   } finally { vi.useRealTimers(); }

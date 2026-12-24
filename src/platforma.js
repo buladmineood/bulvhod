@@ -16,6 +16,7 @@ const PROVERKA = 10_000, NAY_RYADKO = 60 * 60_000; // колко често се
 const mesets = (d) => new Date(Date.parse(d) - 30 * 86_400_000).toISOString().slice(0, 10);
 const zaTarsene = (t) => t.toLowerCase().replace(/[„“"'.,№]/g, ' ').replace(/\s+/g, ' ').trim();
 const noviyatId = () => `es-${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')}`;
+const KAKVO = { iskane: 'издаде фактура', plateno: 'отбеляза плащане', storno: 'върна плащане', kreditno: 'издаде кредитно известие', proben: 'удължи пробния период', podarak: 'подари месеци', uslovie: 'смени условието за цената', kupuvach: 'поправи данните за фактурата', obekti: 'смени броя обекти', plan: 'смени плана', prekrati: 'спря подновяването', vazobnovi: 'пусна подновяването', nastroyki: 'смени цените и сроковете', firma: 'смени данните на фирмата' };
 const otkaz = (g) => {
   if (g instanceof Greshka || g instanceof GreshkaAbonament) return { status: 422, greshka: g.message };
   console.error('Платформа:', g?.stack);
@@ -33,6 +34,7 @@ export class Platforma extends DurableObject {
       CREATE TABLE IF NOT EXISTS zayavki (id INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT NOT NULL, imeyl TEXT NOT NULL, ime TEXT NOT NULL, obekt TEXT NOT NULL, rolya TEXT NOT NULL, belezhka TEXT NOT NULL, st TEXT NOT NULL, prichina TEXT NOT NULL DEFAULT '', data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS abonament (n INTEGER PRIMARY KEY, zapis TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS pisma (klyuch TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS belezhki (n INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT NOT NULL, koga TEXT NOT NULL, koy TEXT NOT NULL, tekst TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS zhurnal (n INTEGER PRIMARY KEY AUTOINCREMENT, koga TEXT NOT NULL, koy TEXT NOT NULL, kakvo TEXT NOT NULL, es TEXT);
     `);
   }
@@ -53,6 +55,7 @@ export class Platforma extends DurableObject {
         iska(glaven, 'Въведете кой управлява входа.');
         glaven.imeyl = imeyl; // регистрира се само от свое име
         iska(k.saglasen === true, 'Потвърдете, че сте избрани да управлявате този вход.');
+        iska(k.usloviya === true && k.dogovor === true, 'Приемете условията и договора за личните данни от името на етажната собственост.');
         const { portal } = otDanni(danni, dnes), { es } = portal;
         for (const x of ['ime', 'adres']) tekst(es[x], 'Въведете име и адрес на етажната собственост.');
         iska(es.ime.length <= 120 && es.adres.length <= 200, 'Името или адресът е твърде дълъг.');
@@ -61,10 +64,12 @@ export class Platforma extends DurableObject {
         iska(!veche, 'Тази етажна собственост вече е регистрирана. Намерете я от профила си и поискайте достъп. Ако не я е регистрирал домоуправителят, пишете на БУЛАДМИН.');
 
         const id = noviyatId();
-        const abonament = this.#noviyat({ tip: 'vhod', vhod: id, ime: es.ime, eik: String(k.eik ?? '').trim(), obekti: portal.obekti.length, plan: k.plan }, { rolya: 'buladmin', koy: 'Регистрация', dnes });
+        const abonament = this.#noviyat({ tip: 'vhod', vhod: id, ime: es.ime, eik: String(k.eik ?? '').trim(), adres: es.adres, mol: glaven.ime, obekti: portal.obekti.length, plan: k.plan }, { rolya: 'buladmin', koy: 'Регистрация', dnes });
         const v = obekt(this.ctx.exports, 'Vhod', id), r = await v.zapochni(danni);
         if (r.greshka) return r;
-        await obekt(this.ctx.exports, 'Registar', 'registar').obnovi(id, await v.imeyli());
+        const registar = obekt(this.ctx.exports, 'Registar', 'registar');
+        await registar.obnovi(id, await v.imeyli());
+        await registar.priemi(imeyl, ['usloviya', 'dogovor'], id);
         this.ctx.storage.transactionSync(() => {
           this.sql.exec("INSERT INTO es VALUES (?, ?, ?, ?, ?, ?, ?, 'aktivna', NULL, ?)", id, es.ime, es.adres, zaTarsene(`${es.ime} ${es.adres}`), es.identifikator, glaven.ime, imeyl, dnes);
           this.sql.exec('INSERT INTO saytove (es, url) VALUES (?, ?)', id, `https://${this.env.SP_DOMEYN}/sites/bulvhod-${id}`);
@@ -79,7 +84,7 @@ export class Platforma extends DurableObject {
   /** Вход, започнат със скрипта за администратора. */
   dobaviEs({ id, ime, adres, identifikator, upravitel, podal, obekti, sayt }) {
     if (this.#vsichki('SELECT 1 FROM es WHERE id = ?', id).length) return;
-    const dnes = dnesVSofia(), a = this.#noviyat({ tip: 'vhod', vhod: id, ime, obekti, plan: 'mesechen' }, { rolya: 'buladmin', koy: 'Скрипт', dnes });
+    const dnes = dnesVSofia(), a = this.#noviyat({ tip: 'vhod', vhod: id, ime, adres, mol: upravitel, obekti, plan: 'mesechen' }, { rolya: 'buladmin', koy: 'Скрипт', dnes });
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("INSERT INTO es VALUES (?, ?, ?, ?, ?, ?, ?, 'aktivna', ?, ?)", id, ime, adres, zaTarsene(`${ime} ${adres}`), identifikator, upravitel, podal, sayt, dnes);
       this.#dobavi(a);
@@ -170,14 +175,15 @@ export class Platforma extends DurableObject {
     try {
       const z = this.#noviyat(k, { rolya, koy, vhod, dnes: dnesVSofia() });
       this.#dobavi(z);
-      return { ok: true, dnevnik: rolya === 'buladmin' ? this.#dnevnik() : this.abonamentNa(vhod) };
+      if (rolya === 'buladmin') this.zhurnal(koy, `Абонамент: ${KAKVO[z.tip] ?? z.tip}`, z.vhod ?? sastoyanie(this.#dnevnik()).iskaniya.get(z.iskane)?.vhod ?? null);
+      return { ok: true, zapis: z.n, dnevnik: rolya === 'buladmin' ? this.#dnevnik() : this.abonamentNa(vhod) };
     } catch (g) { return otkaz(g); }
   }
   /** Само записите за един вход и общите цени, без имената на операторите. */
   abonamentNa(vhod) {
     const iskaniya = new Set();
-    return this.#dnevnik().filter((z) => { if (z.tip === 'iskane' && z.vhod === vhod) iskaniya.add(z.nomer); return z.tip === 'nastroyki' || z.vhod === vhod || (z.tip !== 'iskane' && iskaniya.has(z.iskane)); })
-      .map((z) => (z.rolya === 'buladmin' ? { ...z, koy: 'БУЛАДМИН' } : z));
+    return this.#dnevnik().filter((z) => { if (z.tip === 'iskane' && z.vhod === vhod) iskaniya.add(z.nomer); return ['nastroyki', 'firma'].includes(z.tip) || z.vhod === vhod || (z.tip !== 'iskane' && iskaniya.has(z.iskane)); })
+      .map((z) => { if (z.rolya !== 'buladmin') return z; const { prichina, ...x } = z; return { ...x, koy: 'БУЛАДМИН', ...(z.tip === 'kreditno' && { prichina }) }; });
   }
   /** Дните и цените, които се виждат преди регистрация. */
   usloviya() { const { iban, ...n } = sastoyanie(this.#dnevnik()).nastroyki; return n; }
@@ -188,10 +194,26 @@ export class Platforma extends DurableObject {
   }
 
   // ---- панелът на операторите
+  ima(id) { return this.#vsichki('SELECT id, ime, adres, upravitel, podal FROM es WHERE id = ?', id)[0] ?? null; }
+  belezhka(es, koy, t) {
+    try {
+      this.sql.exec('INSERT INTO belezhki (es, koga, koy, tekst) VALUES (?, ?, ?, ?)', es, new Date().toISOString(), koy, tekst(t, 'Напишете бележката.').slice(0, 1000));
+      return { ok: true, belezhki: this.belezhki(es) };
+    } catch (g) { return otkaz(g); }
+  }
+  belezhki(es) { return this.#vsichki('SELECT koga, koy, tekst FROM belezhki WHERE es = ? ORDER BY n DESC LIMIT 50', es); }
+  istoriya(es) { return this.#vsichki('SELECT koga, koy, kakvo FROM zhurnal WHERE es = ? ORDER BY n DESC LIMIT 50', es); }
+  /** Фактура или кредитно известие по номер, за писмото. */
+  dokument(nomer) {
+    const s = sastoyanie(this.#dnevnik()), k = s.kreditni.get(nomer), i = k?.iskane ?? [...s.iskaniya.values()].find((x) => x.faktura?.nomer === nomer);
+    return i ? { vhod: i.vhod, ime: s.vhodove.get(i.vhod).ime, nomer, kam: k ? i.faktura.nomer : null, chaka: i.st === 'chaka', suma: i.smetka.obshto, padezh: i.padezh } : null;
+  }
+  prateno(nomer) { this.vednazh(`dok|${nomer}`); }
   pregled() {
     return {
+      prateni: this.#vsichki("SELECT substr(klyuch, 5) AS nomer FROM pisma WHERE klyuch LIKE 'dok|%'").map((r) => r.nomer),
       es: this.#vsichki('SELECT e.id, e.ime, e.adres, e.upravitel, e.podal, e.st, e.data, e.sayt IS NOT NULL AS sayt, s.url, s.greshka FROM es e LEFT JOIN saytove s ON s.es = e.id ORDER BY e.data DESC, e.id'),
-      dnevnik: this.#dnevnik(), zhurnal: this.#vsichki('SELECT koga, koy, kakvo, es FROM zhurnal ORDER BY n DESC LIMIT 100'),
+      dnevnik: this.#dnevnik(), zhurnal: this.#vsichki('SELECT koga, koy, kakvo, es FROM zhurnal ORDER BY n DESC LIMIT 300'),
     };
   }
 
@@ -199,7 +221,6 @@ export class Platforma extends DurableObject {
   async dnevno() {
     const dnes = dnesVSofia(), s = sastoyanie(this.#dnevnik());
     const TEKST = {
-      iskane: (u) => ['Искане за плащане за БулВход', [`Сумата е ${format(u.suma)}. Платете до ${pokazhiData(u.padezh)}`]],
       napomnyane: (u) => ['Абонаментът за БулВход се плаща до 3 дни', [`Сумата е ${format(u.suma)}. Срокът е ${pokazhiData(u.padezh)}`]],
       prosrochen: (u) => ['Абонаментът за БулВход изтече', [`Всичко работи до ${pokazhiData(u.ogranichavaneSled)} След това входът остава само за четене, докато не бъде платен.`]],
       ogranichen: () => ['Входът е само за четене', ['Справките, документите и декларациите работят. Новите такси, плащания и разходи се отключват след плащане.']],
@@ -212,7 +233,7 @@ export class Platforma extends DurableObject {
       if (komu.length && await pisma.zaAbonamenta(this.env, komu, { zaglavie, redove: [s.vhodove.get(u.vhod).ime, ...redove], id: u.vhod })) this.vednazh(u.klyuch);
     }
     const izdavane = zaIzdavane(s, dnes).length, bezSayt = this.#vsichki("SELECT count(*) AS n FROM es e JOIN saytove s ON s.es = e.id WHERE e.sayt IS NULL AND s.greshka <> ''")[0].n;
-    const redove = [izdavane && `Чакат искане за плащане: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`].filter(Boolean);
+    const redove = [izdavane && `Чакат фактура: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`].filter(Boolean);
     const operatori = (await obekt(this.ctx.exports, 'Registar', 'registar').operatori()).map((x) => x.imeyl);
     if (redove.length && operatori.length && !this.#vsichki('SELECT 1 FROM pisma WHERE klyuch = ?', `op|${dnes}`).length && await pisma.zaOperatorite(this.env, operatori, 'БулВход: какво чака днес', redove)) this.vednazh(`op|${dnes}`);
   }

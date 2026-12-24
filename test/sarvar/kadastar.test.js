@@ -13,7 +13,8 @@ const sgr = (n, x = {}) => ({ id: `00001.1.${n}.1`, adres: `гр. Примерг
 const kray = { ime: 'гр. Примерград', obshtina: 'Примерна', kam: '2026-12-12', lat: 42, lng: 25 };
 
 test('кадастърът се внася наведнъж, търси се и се вижда само след влизане', async () => {
-  const sesiya = await obekt(exports, 'Registar', 'registar').sesiya('kad@example.com', 'kod');
+  const registar = obekt(exports, 'Registar', 'registar'), { token: sesiya } = await registar.sesiya('kad@example.com', 'vrazka');
+  await registar.priemi('kad@example.com', ['usloviya']);
   expect((await api('admin/kadastar', { klyuch: 'greshen', telo: { ekatte: '00001', seans: 'seans-0001', partida: 0, redove: [] } })).status).toBe(404);
   await vnesi({ seans: 'seans-0001', partida: 0, redove: [sgr(8)] });
   expect((await api('kadastar/00001?q=8', { sesiya })).status).toBe(404); // още не е завършено

@@ -3,10 +3,9 @@
 import { format } from '../../kasa/src/pari.js';
 import { validnaData, pokazhiData } from '../../kasa/src/dati.js';
 import { dobaviDni, dniMezhdu, krayNaPeriod } from './srokove.js';
-
-export class Greshka extends Error {}
-const iska = (uslovie, tekst) => { if (!uslovie) throw new Greshka(tekst); };
-const tekst = (x, kakvo) => { iska(typeof x === 'string' && x.trim() !== '', kakvo); return x.trim(); };
+import { eik, proveriFirma, proveriKupuvach, lipsvaZaFaktura } from './firma.js';
+import { Greshka, iska, tekst } from './greshka.js';
+export { Greshka };
 
 export const DOSTAVCHIK = 'БУЛАДМИН ЕООД';
 export const PLANOVE = {
@@ -17,19 +16,23 @@ export const EDINITSI = { obekt: 'за всеки обект', vhod: 'за це�
 export const ROLI = { buladmin: 'БУЛАДМИН', domoupravitel: 'Домоуправител' };
 export const PRAVA = {
   nastroyki: ['buladmin'],
+  firma: ['buladmin'],
   vhod: ['buladmin'],
   iskane: ['buladmin'],
-  faktura: ['buladmin'],
   plateno: ['buladmin'],
   storno: ['buladmin'],
-  otkazhi_iskane: ['buladmin'],
+  kreditno: ['buladmin'],
   obekti: ['buladmin'],
+  proben: ['buladmin'],
+  podarak: ['buladmin'],
+  uslovie: ['buladmin'],
+  kupuvach: ['domoupravitel', 'buladmin'],
   plan: ['domoupravitel', 'buladmin'],
   prekrati: ['domoupravitel', 'buladmin'],
   vazobnovi: ['domoupravitel', 'buladmin'],
 };
 
-/** Цените и данъкът нарочно са празни: определя ги БУЛАДМИН. Дните са предложение и се сменят от екрана. */
+/** Цените нарочно са празни: определя ги БУЛАДМИН. ДДС и сметката идват от данните на фирмата. Дните се сменят от екрана. */
 export const NACHALNI = {
   tseni: { mesechen: null, godishen: null }, edinitsa: 'obekt', dds: null, iban: '',
   probniDni: 30, dniPredi: 14, gratisniDni: 14,
@@ -41,22 +44,30 @@ const PALEN = ['proben', 'aktiven', 'gratisen'];
 export const pozvoleno = (sastoyanieNaVhoda, deystvie) => VINAGI.includes(deystvie) || PALEN.includes(sastoyanieNaVhoda.st);
 
 export function sastoyanie(dnevnik) {
-  const s = { nastroyki: NACHALNI, vhodove: new Map(), iskaniya: new Map(), posledna: '' };
+  const s = { nastroyki: NACHALNI, firma: null, vhodove: new Map(), iskaniya: new Map(), kreditni: new Map(), posledenNomer: 0, posledna: '' };
+  const broy = (nomer) => { s.posledenNomer = Math.max(s.posledenNomer, Number(nomer)); };
   for (const z of dnevnik) {
     if (z.data > s.posledna) s.posledna = z.data;
     const v = s.vhodove.get(z.vhod);
     const i = s.iskaniya.get(z.iskane);
     switch (z.tip) {
-      case 'nastroyki': s.nastroyki = z.nastroyki; break;
-      case 'vhod': s.vhodove.set(z.vhod, { id: z.vhod, ime: z.ime, eik: z.eik, obekti: z.obekti, plan: z.plan, ot: z.data, probenDo: z.probenDo, prekraten: null }); break;
+      case 'nastroyki': s.nastroyki = { ...s.nastroyki, ...z.nastroyki }; break;
+      case 'firma': s.firma = z.firma; s.nastroyki = { ...s.nastroyki, dds: z.firma.dds, iban: z.firma.smetki[z.firma.glavna].iban }; break;
+      case 'vhod': s.vhodove.set(z.vhod, { id: z.vhod, ime: z.ime, eik: z.eik, obekti: z.obekti, plan: z.plan, ot: z.data, probenDo: z.probenDo, podarenDo: null, uslovie: null, prekraten: null, kupuvach: { ime: z.ime, eik: eik(z.eik) ?? '', bezEik: false, adres: z.adres ?? '', mol: z.mol ?? '' } }); break;
       case 'obekti': v.obekti = z.obekti; break;
-      case 'plan': v.plan = z.plan; bezFaktura(s, v.id); break;
-      case 'prekrati': v.prekraten = z.data; bezFaktura(s, v.id); break;
+      case 'proben': v.probenDo = z.do; break;
+      case 'podarak': v.podarenDo = z.do; break;
+      case 'uslovie': v.uslovie = z.uslovie; break;
+      case 'kupuvach': v.kupuvach = z.kupuvach; break;
+      case 'plan': v.plan = z.plan; break;
+      case 'prekrati': v.prekraten = z.data; break;
       case 'vazobnovi': v.prekraten = null; break;
-      case 'iskane': s.iskaniya.set(z.nomer, { ...z, st: 'chaka', faktura: null, plateno: null }); break;
-      case 'faktura': i.faktura = { nomer: z.nomer, data: z.dataFaktura }; break;
+      case 'iskane': s.iskaniya.set(z.nomer, { ...z, st: 'chaka', faktura: z.faktura ?? null, plateno: null }); if (z.faktura) broy(z.faktura.nomer); break;
+      case 'kreditno': Object.assign(i, { st: 'otkazano', kreditno: z.nomer }); s.kreditni.set(z.nomer, { nomer: z.nomer, data: z.data, prichina: z.prichina, sastavitel: z.sastavitel, iskane: i }); broy(z.nomer); break;
       case 'plateno': Object.assign(i, { st: 'plateno', plateno: { data: z.dataPlashtane, referentsiya: z.referentsiya }, predi: { ot: i.ot, do: i.do, den: i.den }, ot: z.ot, do: z.do, den: z.den }); break;
       case 'storno': Object.assign(i, { st: 'chaka', plateno: null, ...i.predi }); break;
+      // Записи отпреди фактурите да се издават от платформата.
+      case 'faktura': i.faktura = { nomer: z.nomer, data: z.dataFaktura }; break;
       case 'otkazhi_iskane': i.st = 'otkazano'; break;
       default: throw new Error(`Непознат запис ${z.tip}`);
     }
@@ -66,15 +77,12 @@ export function sastoyanie(dnevnik) {
 
 const naVhoda = (s, vhod) => [...s.iskaniya.values()].filter((i) => i.vhod === vhod);
 export const otvoreno = (s, vhod) => naVhoda(s, vhod).find((i) => i.st === 'chaka') ?? null;
-// Смяна на план и прекратяване отказват чакащото искане, ако за него още няма фактура.
-function bezFaktura(s, vhod) { const i = otvoreno(s, vhod); if (i && !i.faktura) i.st = 'otkazano'; }
 const poslednoPlateno = (s, vhod) => naVhoda(s, vhod).filter((i) => i.st === 'plateno').at(-1) ?? null;
 
-/** До кой ден е покрит входът: платеният период или пробният, което е по-късно. */
+/** До кой ден е покрит входът: пробният, платеният или подареният период, който свършва последен. */
 export const pokritDo = (s, vhod) => {
-  const p = poslednoPlateno(s, vhod);
-  const proben = s.vhodove.get(vhod).probenDo;
-  return p && p.do > proben ? p.do : proben;
+  const v = s.vhodove.get(vhod);
+  return [v.probenDo, poslednoPlateno(s, vhod)?.do ?? '', v.podarenDo ?? ''].sort().at(-1);
 };
 
 /** Състоянието на входа в деня `den`: proben, aktiven, gratisen, ogranichen или prekraten. */
@@ -84,28 +92,46 @@ export function sastoyanieNa(s, vhod, den) {
   const gratisDo = dobaviDni(kray, s.nastroyki.gratisniDni);
   const st = den <= kray ? (den > v.probenDo ? 'aktiven' : 'proben')
     : v.prekraten ? 'prekraten' : den <= gratisDo ? 'gratisen' : 'ogranichen';
-  return { st, kray, gratisDo, prekraten: v.prekraten };
+  return { st, kray, gratisDo, prekraten: v.prekraten, podaren: st === 'aktiven' && kray === v.podarenDo };
 }
 
-/** Сумата за един период: без данък, данък и общо. */
-export function smetka(nastroyki, plan, obekti) {
-  const tsena = nastroyki.tseni[plan];
+/** Сумата за един период: без данък, данък и общо. `uslovie` е отстъпката или собствената цена на входа. */
+export function smetka(nastroyki, plan, obekti, uslovie = null) {
+  const sobstvena = uslovie?.vid === 'tsena' && uslovie.tseni[plan] !== null;
+  const tsena = sobstvena ? uslovie.tseni[plan] : nastroyki.tseni[plan];
   if (tsena === null || nastroyki.dds === null) return null;
-  const osnova = nastroyki.edinitsa === 'obekt' ? tsena * obekti : tsena;
+  const redovno = nastroyki.edinitsa === 'obekt' ? tsena * obekti : tsena;
+  const otstapka = uslovie?.vid === 'otstapka' ? Math.round((redovno * uslovie.protsent) / 100) : 0;
+  const osnova = redovno - otstapka;
   const danak = Math.round((osnova * nastroyki.dds) / 100);
-  return { tsena, edinitsa: nastroyki.edinitsa, obekti, osnova, stavka: nastroyki.dds, danak, obshto: osnova + danak };
+  return { tsena, edinitsa: nastroyki.edinitsa, obekti, ...(otstapka && { redovno, protsent: uslovie.protsent, otstapka }), osnova, stavka: nastroyki.dds, danak, obshto: osnova + danak };
 }
+/** Условието на входа важи за периоди, които започват до крайната му дата. */
+const usloviePo = (v, ot) => (v.uslovie && (!v.uslovie.do || ot <= v.uslovie.do) ? v.uslovie : null);
+/** Следващият период на входа и сметката за него в деня `dnes`. */
+export function sledvasht(s, vhod, dnes) {
+  const v = s.vhodove.get(vhod), { st, kray, gratisDo } = sastoyanieNa(s, vhod, dnes), posl = poslednoPlateno(s, vhod);
+  // Без прекъсване периодът продължава от последния покрит ден. След ограничаване тръгва наново.
+  const prekasnat = st === 'ogranichen' || (st === 'prekraten' && kray < dnes);
+  const ot = prekasnat ? dnes : dobaviDni(kray, 1);
+  const den = !prekasnat && posl?.do === kray ? posl.den : Number(ot.slice(8));
+  const padezh = prekasnat ? dobaviDni(dnes, s.nastroyki.gratisniDni) : dnes <= kray ? kray : gratisDo;
+  return { ot, do: krayNaPeriod(ot, PLANOVE[v.plan].meseci, den), den, padezh, smetka: smetka(s.nastroyki, v.plan, v.obekti, usloviePo(v, ot)) };
+}
+/** Номерът на следващия документ: фактурите и кредитните известия са в една редица. */
+export const sledvashtNomer = (s) => String(s.posledenNomer ? s.posledenNomer + 1 : Number(s.firma?.parviNomer ?? 0)).padStart(10, '0');
 
-/** Какво липсва, за да се издаде искане за плащане. */
-export function lipsva(nastroyki, plan) {
+/** Какво липсва в панела, за да се издава фактура по този план. */
+export function lipsva(s, plan, uslovie = null) {
   const l = [];
-  if (nastroyki.tseni[plan] === null) l.push(`цена за ${PLANOVE[plan].ime.toLowerCase()} абонамент`);
-  if (nastroyki.dds === null) l.push('дали БУЛАДМИН начислява ДДС');
-  if (!nastroyki.iban) l.push('банкова сметка');
+  if (!s.firma) l.push('данните на фирмата и банковата сметка');
+  if (s.nastroyki.tseni[plan] === null && !(uslovie?.vid === 'tsena' && uslovie.tseni[plan] !== null)) l.push(`цена за ${PLANOVE[plan].ime.toLowerCase()} абонамент`);
   return l;
 }
+/** Всичко, което спира фактурата на един вход: липсващото в панела и в данните на получателя. */
+export const prechki = (s, vhod) => { const v = s.vhodove.get(vhod); return [...lipsva(s, v.plan, v.uslovie), ...lipsvaZaFaktura(v.kupuvach)]; };
 
-/** Входовете, на които в деня `den` трябва да се издаде искане за следващия период. */
+/** Входовете, на които в деня `den` трябва да се издаде фактура за следващия период. */
 export const zaIzdavane = (s, den) => [...s.vhodove.values()].filter((v) => !v.prekraten && !otvoreno(s, v.id)
   && dniMezhdu(den, pokritDo(s, v.id)) <= s.nastroyki.dniPredi).map((v) => v.id);
 
@@ -120,7 +146,6 @@ export function uvedomleniya(s, den) {
     const i = otvoreno(s, v.id);
     const dobavi = (vid, danni) => u.push({ vid, vhod: v.id, iskane: i?.nomer ?? null, klyuch: `${v.id}|${vid}|${i?.nomer ?? kray}`, ...danni });
     if (v.prekraten) { if (den === kray) dobavi('kray_na_abonamenta', { do: kray }); continue; }
-    if (i && i.data === den) dobavi('iskane', { suma: i.smetka.obshto, padezh: i.padezh });
     if (i && dobaviDni(i.padezh, -3) === den && i.data !== den) dobavi('napomnyane', { suma: i.smetka.obshto, padezh: i.padezh });
     if (st === 'gratisen' && dobaviDni(kray, 1) === den) dobavi('prosrochen', { ogranichavaneSled: gratisDo });
     if (st === 'ogranichen' && dobaviDni(gratisDo, 1) === den) dobavi('ogranichen', {});
@@ -131,25 +156,31 @@ export function uvedomleniya(s, den) {
 /** Готовият разход за касата на входа. Минава през одобрение от домоуправителя като всеки друг. */
 export function razhodZaKasata(i) {
   iska(i.faktura, 'Първо трябва да има издадена фактура.');
-  return { tip: 'razhod', fond: 'poddrazhka', vid: 'V', suma: i.smetka.obshto, dostavchik: DOSTAVCHIK, dokument: `Фактура ${i.faktura.nomer} от ${pokazhiData(i.faktura.data)}` };
+  return { tip: 'razhod', fond: 'poddrazhka', vid: 'V', suma: i.smetka.obshto, dostavchik: i.faktura.prodavach?.ime ?? DOSTAVCHIK, dokument: `Фактура ${i.faktura.nomer} от ${pokazhiData(i.faktura.data)}` };
 }
 
-/** IBAN без интервали, ако контролното число излиза; иначе null. */
-export function iban(t) {
-  const x = String(t ?? '').replace(/\s/g, '').toUpperCase();
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(x) || (x.startsWith('BG') && x.length !== 22)) return null;
-  const cifri = (x.slice(4) + x.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55);
-  return BigInt(cifri) % 97n === 1n ? x : null;
-}
-
+const bezOtvorena = (s, vhod) => { const o = otvoreno(s, vhod); iska(!o, `Фактура ${o?.faktura?.nomer} за този вход още не е платена. Отбележете я или я сторнирайте.`); };
 const imaPlan = (p) => Object.hasOwn(PLANOVE, String(p));
 function proveriNastroyki(n) {
-  iska(n?.tseni && typeof n.iban === 'string', 'Попълнете цените и сроковете.');
+  iska(n?.tseni, 'Попълнете цените и сроковете.');
   for (const p of Object.keys(PLANOVE)) iska(n.tseni[p] === null || (Number.isSafeInteger(n.tseni[p]) && n.tseni[p] > 0), 'Цената трябва да е по-голяма от нула. Оставете полето празно, ако още не е решена.');
   iska(Object.hasOwn(EDINITSI, String(n.edinitsa)), 'Изберете за какво е цената.');
-  iska([null, 0, 20].includes(n.dds), 'Изберете дали се начислява ДДС.');
-  iska(n.iban === '' || iban(n.iban) === n.iban, 'Проверете IBAN: контролното число не излиза.');
-  for (const [k, ime, max] of [['probniDni', 'Пробните дни', 365], ['dniPredi', 'Дните за искане преди края', 28], ['gratisniDni', 'Дните след края', 90]]) iska(Number.isInteger(n[k]) && n[k] >= 0 && n[k] <= max, `${ime} трябва да са между 0 и ${max}.`);
+  for (const [k, ime, max] of [['probniDni', 'Пробните дни', 365], ['dniPredi', 'Дните за фактура преди края', 28], ['gratisniDni', 'Дните след края', 90]]) iska(Number.isInteger(n[k]) && n[k] >= 0 && n[k] <= max, `${ime} трябва да са между 0 и ${max}.`);
+  return { tseni: { mesechen: n.tseni.mesechen, godishen: n.tseni.godishen }, edinitsa: n.edinitsa, probniDni: n.probniDni, dniPredi: n.dniPredi, gratisniDni: n.gratisniDni };
+}
+const prichina = (x) => tekst(x, 'Напишете причина. Остава в историята на входа.').slice(0, 300);
+function proveriUslovie(u, dnes) {
+  if (u === null) return null;
+  const krayna = u?.do || null;
+  iska(krayna === null || (validnaData(krayna) && krayna >= dnes), 'Крайната дата не може да е минала.');
+  if (u?.vid === 'otstapka') {
+    iska(Number.isInteger(u.protsent) && u.protsent >= 1 && u.protsent <= 90, 'Отстъпката е цяло число от 1 до 90 процента. За безплатен период подарете месеци.');
+    return { vid: 'otstapka', protsent: u.protsent, do: krayna };
+  }
+  iska(u?.vid === 'tsena' && u.tseni, 'Изберете отстъпка или своя цена.');
+  const tseni = Object.fromEntries(Object.keys(PLANOVE).map((p) => [p, u.tseni[p] ?? null])), x = Object.values(tseni);
+  iska(x.every((c) => c === null || (Number.isSafeInteger(c) && c > 0)) && x.some((c) => c !== null), 'Въведете поне една цена, по-голяма от нула.');
+  return { vid: 'tsena', tseni, do: krayna };
 }
 
 /** Проверява командата и връща новия запис. Не променя подадения дневник. */
@@ -162,43 +193,52 @@ export function sazday(dnevnik, k, { rolya, koy, vhod = null, dnes }) {
   iska(dnes >= s.posledna, `Последният запис е от ${pokazhiData(s.posledna || dnes)} По-ранна дата не може.`);
 
   const i = 'iskane' in k ? s.iskaniya.get(k.iskane) : null;
-  if ('iskane' in k) iska(i, 'Няма такова искане за плащане.');
+  if ('iskane' in k) iska(i, 'Няма такава фактура.');
   const idVhod = i ? i.vhod : k.vhod;
   const v = s.vhodove.get(idVhod);
-  if (!['nastroyki', 'vhod'].includes(k.tip)) iska(v, 'Няма такъв вход.');
+  if (!['nastroyki', 'firma', 'vhod'].includes(k.tip)) iska(v, 'Няма такъв вход.');
   if (rolya === 'domoupravitel') iska(idVhod === vhod, 'Може да променяте само абонамента на Вашия вход.');
 
   switch (k.tip) {
-    case 'nastroyki': proveriNastroyki(k.nastroyki); return { ...z, nastroyki: k.nastroyki };
+    case 'nastroyki': return { ...z, nastroyki: proveriNastroyki(k.nastroyki) };
+    case 'firma': return { ...z, firma: proveriFirma(k.firma) };
     case 'vhod':
       iska(!v, 'Този вход вече има абонамент.');
       iska(imaPlan(k.plan), 'Изберете план.');
       iska(Number.isInteger(k.obekti) && k.obekti > 0, 'Въведете колко обекта има входът.');
-      return { ...z, vhod: tekst(k.vhod, 'Въведете вход.'), ime: tekst(k.ime, 'Въведете име на входа.'), eik: (k.eik ?? '').trim(), obekti: k.obekti, plan: k.plan, probenDo: dobaviDni(dnes, s.nastroyki.probniDni - 1) };
+      return { ...z, vhod: tekst(k.vhod, 'Въведете вход.'), ime: tekst(k.ime, 'Въведете име на входа.'), eik: (k.eik ?? '').trim(), adres: (k.adres ?? '').trim(), mol: (k.mol ?? '').trim(), obekti: k.obekti, plan: k.plan, probenDo: dobaviDni(dnes, s.nastroyki.probniDni - 1) };
     case 'plan': {
       iska(imaPlan(k.plan) && k.plan !== v.plan, 'Това е сегашният план.');
       const o = otvoreno(s, v.id);
-      iska(!o?.faktura, `За искане № ${o?.nomer} вече има фактура по сегашния план. Платете я или поискайте от БУЛАДМИН да я анулира.`);
+      iska(!o, `Фактура ${o?.faktura?.nomer} е по сегашния план и не е платена. Платете я или поискайте от БУЛАДМИН да я сторнира.`);
       return { ...z, vhod: v.id, plan: k.plan };
     }
     case 'obekti': iska(Number.isInteger(k.obekti) && k.obekti > 0, 'Въведете колко обекта има входът.'); return { ...z, vhod: v.id, obekti: k.obekti };
     case 'prekrati': iska(!v.prekraten, 'Абонаментът вече е прекратен.'); return { ...z, vhod: v.id };
     case 'vazobnovi': iska(v.prekraten, 'Абонаментът не е прекратен.'); return { ...z, vhod: v.id };
     case 'iskane': break;
-    case 'faktura': {
-      iska(i.st !== 'otkazano', 'Искането е отказано.');
-      iska(!i.faktura, 'Фактурата вече е записана.');
-      const nomer = String(k.nomer ?? '').trim();
-      iska(/^\d{10}$/.test(nomer), 'Номерът на фактурата е от 10 цифри, например 0000000123.');
-      iska(![...s.iskaniya.values()].some((x) => x.faktura?.nomer === nomer), 'Фактура с този номер вече е записана.');
-      iska(validnaData(k.dataFaktura) && k.dataFaktura <= dnes, 'Датата на фактурата не може да е в бъдещето.');
-      return { ...z, iskane: i.nomer, nomer, dataFaktura: k.dataFaktura };
+    case 'proben': {
+      iska(!v.prekraten, 'Абонаментът е прекратен. Първо го подновете.');
+      iska(!poslednoPlateno(s, v.id) && !v.podarenDo, 'Пробният период вече е минал в платен. Вместо това подарете месеци.');
+      bezOtvorena(s, v.id);
+      iska(validnaData(k.do) && k.do > v.probenDo && k.do >= dnes, `Новата дата трябва да е след ${pokazhiData(v.probenDo > dnes ? v.probenDo : dnes)}`);
+      iska(dniMezhdu(dnes, k.do) <= 366, 'Пробният период се удължава най-много с една година напред.');
+      return { ...z, vhod: v.id, do: k.do, prichina: prichina(k.prichina) };
     }
+    case 'podarak': {
+      iska(!v.prekraten, 'Абонаментът е прекратен. Първо го подновете.');
+      iska(Number.isInteger(k.meseci) && k.meseci >= 1 && k.meseci <= 12, 'Изберете от 1 до 12 месеца.');
+      bezOtvorena(s, v.id);
+      const { ot, den } = sledvasht(s, v.id, dnes);
+      return { ...z, vhod: v.id, meseci: k.meseci, ot, do: krayNaPeriod(ot, k.meseci, den), prichina: prichina(k.prichina) };
+    }
+    case 'uslovie': return { ...z, vhod: v.id, uslovie: proveriUslovie(k.uslovie, dnes), prichina: prichina(k.prichina) };
+    case 'kupuvach': return { ...z, vhod: v.id, kupuvach: proveriKupuvach(k.kupuvach) };
     case 'plateno': {
-      iska(i.st === 'chaka', i.st === 'plateno' ? 'Искането вече е платено.' : 'Искането е отказано.');
-      iska(k.suma === i.smetka.obshto, `Искането е за ${format(i.smetka.obshto)}. Отбележете го, когато е получена точно тази сума.`);
+      iska(i.st === 'chaka', i.st === 'plateno' ? 'Фактурата вече е платена.' : 'Фактурата е сторнирана.');
+      iska(k.suma === i.smetka.obshto, `Фактурата е за ${format(i.smetka.obshto)}. Отбележете я, когато е получена точно тази сума.`);
       iska(validnaData(k.dataPlashtane) && k.dataPlashtane <= dnes, 'Датата на плащането не може да е в бъдещето.');
-      iska(k.dataPlashtane >= i.data, 'Плащането не може да е преди искането.');
+      iska(k.dataPlashtane >= i.data, 'Плащането не може да е преди фактурата.');
       // Платено след ограничаването: периодът тръгва от плащането, за да не се плаща за дни без достъп.
       const kasno = k.dataPlashtane > i.ot && sastoyanieNa(s, i.vhod, k.dataPlashtane).st === 'ogranichen';
       const period = kasno
@@ -207,27 +247,23 @@ export function sazday(dnevnik, k, { rolya, koy, vhod = null, dnes }) {
       return { ...z, iskane: i.nomer, dataPlashtane: k.dataPlashtane, referentsiya: tekst(k.referentsiya, 'Въведете номер или основание на превода от извлечението.'), ...period };
     }
     case 'storno': {
-      iska(i.st === 'plateno', 'Искането не е платено.');
-      iska(naVhoda(s, i.vhod).filter((x) => x.st !== 'otkazano').at(-1) === i, 'Има по-ново искане за този вход. Първо откажете него.');
+      iska(i.st === 'plateno', 'Фактурата не е платена.');
+      iska(naVhoda(s, i.vhod).filter((x) => x.st !== 'otkazano').at(-1) === i, 'Има по-нова фактура за този вход. Първо сторнирайте нея.');
       return { ...z, iskane: i.nomer, prichina: tekst(k.prichina, 'Напишете причина.') };
     }
-    case 'otkazhi_iskane':
-      iska(i.st === 'chaka', 'Може да се откаже само неплатено искане.');
-      return { ...z, iskane: i.nomer, prichina: tekst(k.prichina, i.faktura ? 'За искането има фактура. Напишете номера на кредитното известие.' : 'Напишете причина.') };
+    case 'kreditno': {
+      iska(i.st !== 'otkazano', `Фактурата вече е сторнирана с ${i.kreditno}.`);
+      iska(naVhoda(s, i.vhod).filter((x) => x.st !== 'otkazano').at(-1) === i, 'Има по-нова фактура за този вход. Първо сторнирайте нея.');
+      return { ...z, iskane: i.nomer, nomer: sledvashtNomer(s), sastavitel: s.firma.sastavitel, prichina: tekst(k.prichina, 'Напишете основанието. Излиза на кредитното известие.').slice(0, 200) };
+    }
     default: throw new Error(k.tip);
   }
 
-  // Искане за плащане за следващия период.
+  // Фактура за следващия период. Данните на двете страни се записват в нея и после не се променят.
   iska(!v.prekraten, 'Абонаментът е прекратен.');
-  iska(!otvoreno(s, v.id), 'Вече има неплатено искане за този вход.');
-  const l = lipsva(s.nastroyki, v.plan);
+  bezOtvorena(s, v.id);
+  const l = prechki(s, v.id);
   iska(l.length === 0, `Първо въведете: ${l.join(', ')}.`);
-  const { st, kray, gratisDo } = sastoyanieNa(s, v.id, dnes);
-  const posl = poslednoPlateno(s, v.id);
-  // Без прекъсване периодът продължава от последния покрит ден. След ограничаване тръгва наново.
-  const prekasnat = st === 'ogranichen';
-  const ot = prekasnat ? dnes : dobaviDni(kray, 1);
-  const den = !prekasnat && posl?.do === kray ? posl.den : Number(ot.slice(8));
-  const padezh = prekasnat ? dobaviDni(dnes, s.nastroyki.gratisniDni) : dnes <= kray ? kray : gratisDo;
-  return { ...z, vhod: v.id, nomer: s.iskaniya.size + 1, plan: v.plan, den, ot, do: krayNaPeriod(ot, PLANOVE[v.plan].meseci, den), padezh, smetka: smetka(s.nastroyki, v.plan, v.obekti) };
+  const { smetki, glavna, parviNomer, ...prodavach } = s.firma;
+  return { ...z, vhod: v.id, nomer: s.iskaniya.size + 1, plan: v.plan, ...sledvasht(s, v.id, dnes), faktura: { nomer: sledvashtNomer(s), data: dnes, prodavach, smetka: smetki[glavna], kupuvach: v.kupuvach } };
 }
