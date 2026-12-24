@@ -26,6 +26,7 @@ export const PRAVA = {
   storno_razhod: ['kasier'],
   priklyuchvane: ['kasier'],
   otchet: ['domoupravitel'],
+  tsel: ['domoupravitel'],
 };
 export const ROLI = { kasier: 'Касиер', domoupravitel: 'Домоуправител', kontrolyor: 'Контрольор' };
 
@@ -33,7 +34,7 @@ export const ROLI = { kasier: 'Касиер', domoupravitel: 'Домоуправ
 export function sastoyanie(dnevnik, kam = '9999-12-31') {
   const s = {
     es: null, obekti: [], nastroyki: null, nachisleniya: [], plashtaniya: [], prihodi: [], razhodi: new Map(),
-    dvizheniya: [], priklyuchvaniya: [], otcheti: new Map(), nomer: 1, nomerRazhod: 1,
+    dvizheniya: [], priklyuchvaniya: [], otcheti: new Map(), tsel: null, nomer: 1, nomerRazhod: 1,
   };
   const mrdni = (z, fond, myasto, x, vid) => x && s.dvizheniya.push({ n: z.n, data: z.data, fond, myasto, suma: x, vid });
   const purvi = new Map();
@@ -48,6 +49,7 @@ export function sastoyanie(dnevnik, kam = '9999-12-31') {
         for (const x of z.zadalzheniya) s.nachisleniya.push({ ...x, data: z.data });
         break;
       case 'nastroyki': s.nastroyki = z.nastroyki; break;
+      case 'tsel': s.tsel = z.suma ? { ime: z.ime, suma: z.suma } : null; break;
       case 'obitateli': s.obekti = s.obekti.map((o) => (o.id === z.obekt ? { ...o, lica: z.lica, deca: z.deca, zhivotni: z.zhivotni } : o)); break;
       case 'nachislyavane': for (const x of z.redove) s.nachisleniya.push({ ...x, period: z.period, padezh: z.padezh, data: z.data }); break;
       case 'korektsiya': {
@@ -215,6 +217,12 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       try { smetniTaksi(s.obekti, k.nastroyki, periodNa(dnes)); } catch (g) { throw new Greshka(g.message); }
       return { ...z, nastroyki: k.nastroyki, reshenie };
     }
+    case 'tsel': // за какво се събира фондът за ремонт; само показва напредъка, пари не движи
+      if (!k.suma) return { ...z, ime: '', suma: 0 };
+      suma(k.suma);
+      tekst(k.ime, 'Напишете за какво се събират парите.');
+      iska(k.ime.trim().length <= 80, 'Опишете целта с най-много 80 знака.');
+      return { ...z, ime: k.ime.trim(), suma: k.suma };
     case 'obitateli': { // от вписана декларация; важи за следващите начисления
       iska(s.obekti.some((o) => o.id === k.obekt), 'Изберете обект.');
       const { obekt, lica, deca, zhivotni } = k;

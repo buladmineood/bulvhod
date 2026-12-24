@@ -22,10 +22,10 @@ async function api(pat, { telo, sesiya, biskvitki = '', sreda = {} } = {}) {
   const nova = r.headers.getSetCookie().map((b) => /^sesiya=(\w+)/.exec(b)?.[1]).find(Boolean);
   return { status: r.status, x: r.status === 302 ? null : await r.json(), sesiya: nova, kam: r.headers.get('Location'), biskvitki: r.headers.getSetCookie().map((b) => b.split(';')[0]).join('; ') };
 }
-const posledenKod = () => /\d{3} \d{3}/.exec(g.pisma.findLast((p) => p.message.subject.includes('код')).message.subject)[0];
+const posledenZheton = () => g.pisma.map((p) => /#t=([0-9a-f]{64})/.exec(p.message.body.content)?.[1]).findLast(Boolean);
 async function vlez(imeyl) {
-  await api('kod', { telo: { imeyl } });
-  return (await api('vlez', { telo: { imeyl, kod: posledenKod() } })).sesiya;
+  await api('vrazka', { telo: { imeyl } });
+  return (await api('aktivirai', { telo: { t: posledenZheton() } })).sesiya;
 }
 const platforma = () => obekt(exports, 'Platforma', 'platforma');
 const chovek = () => `chovek${++broy}@example.com`;
@@ -117,7 +117,7 @@ test('отказаната заявка стига до човека с прич
   expect((await api('az', { sesiya })).x.zayavki).toMatchObject([{ st: 'otkazana', prichina: 'Няма документ' }]);
 });
 
-test('парола: слага се след влизане с код, грешната не пуска', async () => {
+test('парола: слага се след влизане с връзка, грешната не пуска', async () => {
   const imeyl = chovek(), sesiya = await vlez(imeyl), parola = 'дълга парола 12';
   expect((await api('parola', { telo: { imeyl, parola } })).status).toBe(401);
   expect((await api('novaparola', { sesiya, telo: { parola: 'къса' } })).status).toBe(422);
@@ -152,7 +152,7 @@ test('след пробния и гратисния период касата е
   try { expect(await platforma().mozheDaZapisva(d.id)).toBe(false); } finally { vi.useRealTimers(); }
 });
 
-test('Google и Microsoft: непотвърденият имейл минава през код, чуждо връщане се отказва', async () => {
+test('Google и Microsoft: непотвърденият имейл минава през връзка, чуждо връщане се отказва', async () => {
   const b = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
   const osnova = g.fetch;
   let otgovor;
@@ -172,6 +172,6 @@ test('Google и Microsoft: непотвърденият имейл минава 
   const chuzhd = { iss: `https://login.microsoftonline.com/${tid}/v2.0`, tid, oid: 'o1', email: 'firma@example.com' };
   const m = await mini('microsoft', chuzhd);
   expect([m.sesiya, m.kam]).toEqual([undefined, '/vhod/?potvardi=firma%40example.com']);
-  expect((await api('vlez', { telo: { imeyl: 'firma@example.com', kod: posledenKod() }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
+  expect((await api('aktivirai', { telo: { t: posledenZheton() }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
   expect((await mini('microsoft', chuzhd)).kam).toBe('/profil/'); // вече е свързан
 });

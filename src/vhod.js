@@ -7,7 +7,7 @@ import { primer as primerKasa } from '../public/kasa/src/primer.js';
 import { napravi, roliNa, Greshka } from '../public/portal/src/portal.js';
 import { primer as primerPortal } from '../public/portal/src/primer.js';
 import { posledenIzbor } from '../public/portal/src/organi.js';
-import { imaDostap, izgledPortal, rolyaVKasata } from './izgled.js';
+import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet } from './izgled.js';
 import { svarzhiIzbranite, otDanni } from './start.js';
 import { Lokalen } from './sklad/lokalen.js';
 import { SharePoint } from './sklad/sharepoint.js';
@@ -113,6 +113,13 @@ export class Vhod extends DurableObject {
 
   async portal(imeyl) {
     return this.#cheti(imeyl, (x, p, dnes) => ({ ...izgledPortal(x.portal, p.id, dnes, sastoyanie(x.kasa)), chakat: this.sklad.chakat() }));
+  }
+  /** Публикуван отчет, за всеки с достъп до входа. */
+  async otchet(imeyl, period) {
+    return this.#cheti(imeyl, (x) => {
+      const o = publikuvanOtchet(x.kasa, sastoyanie(x.kasa), period);
+      return o ? { es: { ime: x.portal.es.ime, adres: x.portal.es.adres }, ...o } : { status: 404, greshka: 'Отчетът за този месец не е публикуван.' };
+    });
   }
   async kasa(imeyl) {
     return this.#cheti(imeyl, ({ portal: s, kasa }, p, dnes) => {

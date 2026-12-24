@@ -1,7 +1,8 @@
 // Какво пуска и какво спира сървърът. Работи в истинската среда на Workers, с примерния вход.
 import { exports } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { obekt } from '../../src/obekti.js';
+import { sastoyanie } from '../../public/kasa/src/dnevnik.js';
 
 const URL_ = 'https://bulvhod.test';
 const MARIA = 'maria@example.com', IVAN = 'ivan@example.com', ELENA = 'elena@example.com', PETAR = 'petar@example.com', ANNA = 'anna@example.com', GEORGI = 'georgi@example.com';
@@ -15,15 +16,15 @@ async function api(pat, { telo, sesiya, headers = {} } = {}) {
   return { status: r.status, x: await r.json(), biskvitka: r.headers.get('Set-Cookie') };
 }
 async function vlez(imeyl) {
-  const { x } = await api('kod', { telo: { imeyl } });
-  const r = await api('vlez', { telo: { imeyl, kod: x.kod } });
+  const { x } = await api('vrazka', { telo: { imeyl } });
+  const r = await api('aktivirai', { telo: { t: x.t } });
   expect(r.status).toBe(200);
   return /sesiya=(\w+)/.exec(r.biskvitka)[1];
 }
 const zapishi = (sesiya, kakvo, komanda, klyuch = crypto.randomUUID()) => api(`v/primer/${kakvo}`, { sesiya, telo: { komanda, klyuch, ot: 0 } });
 const plashtane = { tip: 'plashtane', obekt: '7', suma: 1000, myasto: 'smetka_poddrazhka' };
 
-// Едно пълнене на примера и по една сесия на човек; кодовете са ограничени на час.
+// Едно пълнене на примера и по една сесия на човек; връзките са ограничени на час.
 const sesii = {};
 const kato = async (m) => (sesii[m] ??= await vlez(m));
 beforeEach(async () => { await api('v/primer/otnachalo', { sesiya: await kato(IVAN), telo: {} }); });
@@ -33,37 +34,32 @@ test('без сесия няма данни', async () => {
   expect((await api('az', { sesiya: 'a'.repeat(64) })).status).toBe(401);
 });
 
-test('кодът важи веднъж, а новият имейл влиза без нито един вход', async () => {
-  const { x } = await api('kod', { telo: { imeyl: ANNA } });
-  expect((await api('vlez', { telo: { imeyl: ANNA, kod: x.kod } })).status).toBe(200);
-  expect((await api('vlez', { telo: { imeyl: ANNA, kod: x.kod } })).status).toBe(401);
-  const n = await api('kod', { telo: { imeyl: 'nyakoy@example.com' } });
-  const { biskvitka } = await api('vlez', { telo: { imeyl: 'nyakoy@example.com', kod: n.x.kod } });
+test('връзката важи веднъж, а поглеждането не я изразходва', async () => {
+  const { x } = await api('vrazka', { telo: { imeyl: 'nyakoy@example.com' } });
+  for (let i = 0; i < 2; i++) expect((await api('vizhvrazka', { telo: { t: x.t } })).x).toMatchObject({ imeyl: 'nyakoy@example.com', vid: 'aktivirane', vazhi: true, imaParola: false });
+  const { biskvitka } = await api('aktivirai', { telo: { t: x.t } });
+  for (const t of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(biskvitka).toContain(t);
+  expect((await api('aktivirai', { telo: { t: x.t } })).status).toBe(410);
+  expect((await api('vizhvrazka', { telo: { t: x.t } })).x).toEqual({ nyama: true });
   const sesiya = /sesiya=(\w+)/.exec(biskvitka)[1];
   expect((await api('az', { sesiya })).x).toMatchObject({ vhodove: [], operator: false });
   expect((await api('v/primer/portal', { sesiya })).status).toBe(403);
 });
 
-test('кодовете за истински имейл са най-много пет на час', async () => {
-  const r = obekt(exports, 'Registar', 'granitsa');
-  await r.obnovi('vhod', ['a@example.com']);
-  const k = [];
-  for (let i = 0; i < 6; i++) k.push(await r.novKod('a@example.com'));
+test('връзките за един имейл са най-много пет на час', async () => {
+  const r = obekt(exports, 'Registar', 'granitsa'), k = [];
+  for (let i = 0; i < 6; i++) k.push(await r.novaVrazka('a@example.com'));
   expect(k.map(Boolean)).toEqual([true, true, true, true, true, false]);
 });
 
-test('след пет грешни опита и верният код не важи', async () => {
-  const { x } = await api('kod', { telo: { imeyl: ANNA } });
-  const greshen = x.kod === '000000' ? '000001' : '000000';
-  for (let i = 0; i < 5; i++) expect((await api('vlez', { telo: { imeyl: ANNA, kod: greshen } })).status).toBe(401);
-  expect((await api('vlez', { telo: { imeyl: ANNA, kod: x.kod } })).status).toBe(401);
-});
-
-test('бисквитката е недостъпна за скриптове и минава само по https', async () => {
-  const { x } = await api('kod', { telo: { imeyl: PETAR } });
-  const { biskvitka } = await api('vlez', { telo: { imeyl: PETAR, kod: x.kod } });
-  for (const t of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(biskvitka).toContain(t);
-});
+test('след използване спират и по-старите писма, а паролата се слага направо', async () => {
+  const imeyl = 'parola@example.com', t = [];
+  for (let i = 0; i < 2; i++) t.push((await api('vrazka', { telo: { imeyl } })).x.t);
+  expect((await api('aktivirai', { telo: { t: t[1], parola: 'къса' } })).status).toBe(422); // връзката остава
+  expect((await api('aktivirai', { telo: { t: t[1], parola: 'дълга парола 12' } })).status).toBe(200);
+  expect((await api('aktivirai', { telo: { t: t[0] } })).status).toBe(410);
+  expect((await api('parola', { telo: { imeyl, parola: 'дълга парола 12' } })).status).toBe(200);
+}, 30_000);
 
 test('чужд сайт не може да записва', async () => {
   const sesiya = await kato(GEORGI);
@@ -83,6 +79,22 @@ test('собственикът получава само своите обект
   expect(t).not.toContain('Чернова'); // домакинството на съседа
   expect(t).not.toContain(ELENA); // контрольорът не е съгласен имейлът да се вижда
   expect((await api('v/primer/kasa', { sesiya: await kato(MARIA) })).status).toBe(403);
+});
+
+test('живущият вижда разходите и публикуваните отчети, но не и чакащите и чуждите задължения', async () => {
+  const sesiya = await kato(MARIA), { pari, vKasata } = (await api('v/primer/portal', { sesiya })).x;
+  expect(vKasata).toBe(null);
+  expect(Object.keys(pari.zadalzheniya)).toEqual(['3', '10']);
+  const { dnevnik } = (await api('v/primer/kasa', { sesiya: await kato(IVAN) })).x, s = sastoyanie(dnevnik);
+  expect([...s.razhodi.values()].some((r) => r.st === 'chaka')).toBe(true);
+  expect(pari.razhodi.map((r) => r.id).sort((a, b) => a - b)).toEqual([...s.razhodi.values()].filter((r) => ['odobren', 'platen'].includes(r.st)).map((r) => r.id));
+  expect(pari.razhodi.every((r) => !('koy' in r) && !('reshil' in r))).toBe(true);
+  const [o] = pari.otcheti;
+  const { x } = await api(`v/primer/otchet?period=${o.period}`, { sesiya });
+  expect(x.otchet.obshtoRazhodi).toBe(Object.values(x.otchet.razhodi).reduce((a, b) => a + b, 0));
+  expect(x.otchet.plateni).toBeUndefined();
+  expect((await api('v/primer/otchet?period=2026-12', { sesiya })).status).toBe(404);
+  expect((await api(`v/primer/otchet?period=${o.period}`, { sesiya: await vlez('strannik@example.com') })).status).toBe(403);
 });
 
 test('касиерът вижда касата, но не и книгата', async () => {
@@ -137,4 +149,21 @@ test('новият касиер влиза с имейла от избора, а
   expect((await api('v/primer/kasa', { sesiya: nova })).x.rolya).toBe('kasier');
   expect((await api('v/primer/kasa', { sesiya: await kato(GEORGI) })).status).toBe(403);
   expect((await api('v/primer/kasa', { sesiya: await kato(MARIA) })).status).toBe(403); // подаденият от браузъра номер не важи
+});
+
+// Последен: преместеният часовник изтрива сесиите на останалите.
+test('новият профил има 24 часа, старият един, а изтеклата връзка сама иска нова', async () => {
+  const chas = 3_600_000, imeyl = 'srok@example.com', sega = Date.now();
+  const a = (await api('vrazka', { telo: { imeyl } })).x.t;
+  expect((await api('vizhvrazka', { telo: { t: a } })).x.do - sega).toBeGreaterThan(24 * chas - 1000);
+  vi.setSystemTime(sega + 24 * chas + 60_000);
+  try {
+    expect((await api('vizhvrazka', { telo: { t: a } })).x).toMatchObject({ vazhi: false, imeyl });
+    expect((await api('aktivirai', { telo: { t: a } })).status).toBe(410);
+    const n = (await api('novavrazka', { telo: { t: a } })).x;
+    expect(n.imeyl).toBe(imeyl);
+    expect((await api('aktivirai', { telo: { t: n.t } })).status).toBe(200);
+    const v = (await api('vizhvrazka', { telo: { t: (await api('vrazka', { telo: { imeyl } })).x.t } })).x;
+    expect([v.vid, v.do - sega < 26 * chas]).toEqual(['vlizane', true]);
+  } finally { vi.useRealTimers(); }
 });
