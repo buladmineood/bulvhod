@@ -14,10 +14,11 @@ const kray = { ime: 'гр. Примерград', obshtina: 'Примерна', 
 
 test('кадастърът се внася наведнъж, търси се и се вижда само след влизане', async () => {
   const sesiya = await obekt(exports, 'Registar', 'registar').sesiya('kad@example.com', 'kod');
-  expect((await api('admin/kadastar', { klyuch: 'greshen', telo: { ekatte: '00001', seans: 'seans-0001', redove: [] } })).status).toBe(404);
-  await vnesi({ seans: 'seans-0001', redove: [sgr(8)] });
+  expect((await api('admin/kadastar', { klyuch: 'greshen', telo: { ekatte: '00001', seans: 'seans-0001', partida: 0, redove: [] } })).status).toBe(404);
+  await vnesi({ seans: 'seans-0001', partida: 0, redove: [sgr(8)] });
   expect((await api('kadastar/00001?q=8', { sesiya })).status).toBe(404); // още не е завършено
-  await vnesi({ seans: 'seans-0001', redove: [sgr(18), sgr(80)] });
+  await vnesi({ seans: 'seans-0001', partida: 1, redove: [sgr(18), sgr(80)] });
+  await vnesi({ seans: 'seans-0001', partida: 1, redove: [sgr(18), sgr(80)] }); // изгубен отговор, същата партида пак
   expect((await vnesi({ seans: 'seans-0001', broy: 4, ...kray })).status).toBe(409);
   expect((await vnesi({ seans: 'seans-0001', broy: 3, ...kray })).x).toEqual({ ok: true, broy: 3 });
 
@@ -34,9 +35,9 @@ test('кадастърът се внася наведнъж, търси се и 
   expect((await api('kadastar/99999?q=8', { sesiya })).status).toBe(404);
 
   // Нова версия заменя старата; прекъснато внасяне не я разваля.
-  await vnesi({ seans: 'seans-0002', redove: [sgr(9)] });
+  await vnesi({ seans: 'seans-0002', partida: 0, redove: [sgr(9)] });
   expect(await tarsi('Примерна')).toHaveLength(3);
-  await vnesi({ seans: 'seans-0003', redove: [sgr(10)] });
+  await vnesi({ seans: 'seans-0003', partida: 0, redove: [sgr(10)] });
   expect((await vnesi({ seans: 'seans-0002', broy: 1, ...kray })).status).toBe(409);
   await vnesi({ seans: 'seans-0003', broy: 1, ...kray });
   expect(await tarsi('Примерна')).toEqual(['00001.1.10.1']);

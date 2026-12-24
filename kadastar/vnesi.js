@@ -94,9 +94,9 @@ async function vnesi(x) {
     for (const lok of pat) fs.rmSync(lok);
   }
   if (!rez.size) return 'няма сгради с поне два обекта';
-  const seans = crypto.randomUUID(), red = [...rez.values()], sreda = (k) => red.map((s) => s[k]).sort((a, b) => a - b)[red.length >> 1];
-  let redove = [], golemina = 0;
-  const izprati = async () => { if (redove.length) await prati({ ekatte: x.ekatte, seans, redove }); redove = []; golemina = 0; };
+  const seans = crypto.randomUUID(), red = [...rez.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })), sreda = (k) => red.map((s) => s[k]).sort((a, b) => a - b)[red.length >> 1];
+  let redove = [], golemina = 0, partida = 0;
+  const izprati = async () => { if (redove.length) await prati({ ekatte: x.ekatte, seans, partida: partida++, redove }); redove = []; golemina = 0; };
   for (const s of red) {
     const n = JSON.stringify(s).length;
     if (golemina + n > PARTIDA) await izprati();
