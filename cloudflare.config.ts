@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => ({
         ADMIN_KLYUCH: bindings.secret(),
       }),
     },
+    ...(mode === "production" && { domains: ["www.bulvhod.eu"] }),
     exports: {
       Vhod: exports.durableObject({ storage: "sqlite" }),
       Registar: exports.durableObject({ storage: "sqlite" }),
