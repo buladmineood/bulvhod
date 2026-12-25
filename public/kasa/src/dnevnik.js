@@ -265,7 +265,7 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       iska(!k.izbrani || k.izbrani.length > 0, 'Изберете поне едно задължение.');
       const redove = predlozhi(s, k.obekt, k.suma, k.izbrani ?? null);
       iska(sbor(redove, (r) => r.suma) === k.suma, 'Сумата не е разпределена докрай.');
-      return { ...z, nomer: s.nomer, obekt: k.obekt, myasto: k.myasto, suma: k.suma, platets: (k.platets ?? '').trim(), redove };
+      return { ...z, nomer: s.nomer, obekt: k.obekt, myasto: k.myasto, suma: k.suma, platets: (k.platets ?? '').trim(), redove, ...prevod(s, k) };
     }
     case 'prihod':
       iska(DRUGI_PRIHODI.some(([v]) => v === k.vid), 'Изберете вид приход.');
@@ -273,7 +273,7 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       imaMyasto(k.myasto, ['kasa', SMETKA_NA[k.fond]]);
       if (k.myasto === 'kasa') zaKasata();
       suma(k.suma); tekst(k.ot, 'Напишете от кого е приходът.'); tekst(k.dokument, 'Въведете номер на договор или документ.');
-      return { ...z, nomer: s.nomer, vid: k.vid, fond: k.fond, myasto: k.myasto, suma: k.suma, ot: k.ot.trim(), dokument: k.dokument.trim() };
+      return { ...z, nomer: s.nomer, vid: k.vid, fond: k.fond, myasto: k.myasto, suma: k.suma, ot: k.ot.trim(), dokument: k.dokument.trim(), ...prevod(s, k), ...(k.vrazka && { vrazka: k.vrazka }) }; // връзката с наем е проверена в zapis.js
     case 'storno': {
       const p = [...s.plashtaniya, ...s.prihodi].find((x) => x.nomer === k.kam);
       iska(p, 'Няма такъв документ.');
@@ -361,6 +361,16 @@ export function sazday(dnevnik, k, { rolya, koy, sega = new Date() }) {
       return { ...z, period: k.period, izvlecheniya: k.izvlecheniya };
     }
   }
+}
+
+/** Номерът на превода от банковото извлечение. Един превод се записва веднъж. */
+function prevod(s, k) {
+  if (!k.prevod) return {};
+  iska(typeof k.prevod === 'string' && k.prevod.length <= 120, 'Проверете номера на превода.');
+  iska(k.myasto !== 'kasa', 'Банков превод не влиза в касата.');
+  const veche = [...s.plashtaniya, ...s.prihodi].find((x) => x.prevod === k.prevod && !x.storno);
+  iska(!veche, `Този превод вече е записан с документ № ${veche?.nomer}.`);
+  return { prevod: k.prevod };
 }
 
 function proveriNastroyki(n) {

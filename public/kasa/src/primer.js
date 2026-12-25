@@ -96,7 +96,7 @@ export function primer() {
   const r = razhod('2026-11-18', 'III.1', 46800, 'Покриви Пример ЕООД', 'Фактура 312', null, null, { fond: 'remont', osnovanie: 'sabranie', reshenie: 'Протокол 2 от 05.11.2026 г., т. 3' });
   D('2026-11-19', { tip: 'reshenie_razhod', razhod: r.id, odobren: true });
   K('2026-11-24', { tip: 'plati_razhod', razhod: r.id, myasto: 'smetka_remont' });
-  K('2026-11-25', { tip: 'prihod', vid: 'IV', fond: 'poddrazhka', myasto: 'smetka_poddrazhka', suma: 6000, ot: 'Реклама Пример АД', dokument: 'Договор 7/2026' });
+  K('2026-11-25', { tip: 'prihod', vid: 'IV', fond: 'poddrazhka', myasto: 'smetka_poddrazhka', suma: 6000, ot: 'Реклама Пример АД', dokument: 'Договор 7/2026', vrazka: { vid: 'naem', id: 1, period: '2026-11' } });
   razhod('2026-11-30', 'I.1', 4000, 'Домоуправител', 'РКО 3', '2026-11-30');
   razhod('2026-11-30', 'I.3', 2000, 'Касиер', 'РКО 4', '2026-11-30');
   razhod('2026-11-30', 'IV.4', 350, 'Банка', 'Извлечение 11', '2026-11-30');
