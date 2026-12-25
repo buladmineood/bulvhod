@@ -186,9 +186,9 @@ const PDF = Buffer.from('%PDF-1.7 проба').toString('base64');
 test('фактура: издава се с номер, праща се като PDF и се вижда от домоуправителя', async () => {
   const d = await registrirai(), o = await vlez(OPERATOR), op = (komanda, oshte) => api('op/abonament', { sesiya: o, telo: { komanda, ...oshte } });
   expect((await op({ tip: 'iskane', vhod: d.id })).x.greshka).toContain('данните на фирмата');
-  await op({ tip: 'nastroyki', nastroyki: { tseni: { mesechen: 120, godishen: null }, edinitsa: 'obekt', probniDni: 30, dniPredi: 14, gratisniDni: 14 } });
+  await op({ tip: 'nastroyki', nastroyki: { tseni: { osnoven: { mesechen: 120, godishen: null } }, minimum: {}, godishni: false, edinitsa: 'obekt', probniDni: 30, dniPredi: 14, gratisniDni: 14 } });
   expect((await op({ tip: 'firma', firma: FIRMA })).status).toBe(200);
-  expect((await api('tseni')).x).toMatchObject({ tseni: { mesechen: 120 }, dds: 20 });
+  expect((await api('tseni')).x).toMatchObject({ tseni: { osnoven: { mesechen: 120 } }, godishni: false, dds: 20 });
   expect(JSON.stringify((await api('tseni')).x)).not.toContain('BNBG');
   expect((await op({ tip: 'iskane', vhod: d.id })).x.greshka).toContain('ЕИК на етажната собственост');
   const kupuvach = { ime: 'ЕС Проба', bezEik: true, adres: 'ул. Пробна', mol: 'Проба' };

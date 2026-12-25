@@ -11,9 +11,9 @@ function svyat() {
   let d = [];
   const w = { get s() { return sastoyanie(d); }, pravi: (dnes, k) => { const z = sazday(d, k, { rolya: 'buladmin', koy: 'Т', dnes }); d = [...d, z]; return z; } };
   const { dds, iban, ...n } = NACHALNI;
-  w.pravi('2027-01-01', { tip: 'nastroyki', nastroyki: { ...n, tseni: { mesechen: 100, godishen: 1000 } } });
+  w.pravi('2027-01-01', { tip: 'nastroyki', nastroyki: { ...n, tseni: { osnoven: { mesechen: 100, godishen: 1000 }, razshiren: { mesechen: 100, godishen: 1000 }, profesionalen: { mesechen: 100, godishen: 1000 } }, minimum: {} } });
   w.pravi('2027-01-01', { tip: 'firma', firma: FIRMA });
-  for (const e of ES) w.pravi('2027-01-01', { tip: 'vhod', vhod: e.id, ime: e.ime, eik: '209083825', adres: 'гр. Проба', mol: 'Проба', obekti: 10, plan: 'mesechen' });
+  for (const e of ES) w.pravi('2027-01-01', { tip: 'vhod', vhod: e.id, ime: e.ime, eik: '209083825', adres: 'гр. Проба', mol: 'Проба', obekti: 10, plan: 'mesechen', nivo: 'osnoven' });
   return w;
 }
 

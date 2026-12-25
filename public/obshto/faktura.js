@@ -4,6 +4,7 @@ import { h, Html } from '../kasa/src/html.js';
 import { format } from '../kasa/src/pari.js';
 import { pokazhiData as data } from '../kasa/src/dati.js';
 import { PLANOVE } from '../abonament/src/abonament.js';
+import { NIVA } from '../abonament/src/niva.js';
 import { pokazhiIban } from '../abonament/src/firma.js';
 
 const LOGO = new URL('../brand/logos/bulvhod-logo-color.svg', import.meta.url).href;
@@ -31,7 +32,7 @@ export function listFaktura(i, k = null) {
   <h2>${k ? 'Кредитно известие' : 'Фактура'} ${nomer}</h2><p class="s">Оригинал${k && `. Към фактура ${i.faktura.nomer} от ${data(i.faktura.data)}`}</p>
   <div class="koloni"><div><p class="s">Дата на издаване</p><p><b>${data(den)}</b></p></div><div><p class="s">Дата на данъчното събитие</p><p><b>${data(den)}</b></p></div></div>
   <div class="koloni">${strana('Доставчик', p, p.ddsNomer)}${strana('Получател', kupuvach)}</div>
-  <table><thead><tr><th>Услуга</th><th class="n">Количество</th><th class="n">Цена без ДДС</th><th class="n">Стойност</th></tr></thead><tbody><tr><td>Абонамент за БулВход, ${PLANOVE[i.plan].ime.toLowerCase()}<br><span class="s">${data(i.predi?.ot ?? i.ot)} до ${data(i.predi?.do ?? i.do)}</span></td><td class="n">${c.edinitsa === 'obekt' ? `${c.obekti} ${c.obekti === 1 ? 'обект' : 'обекта'}` : '1 вход'}</td><td class="n">${format(c.tsena)}</td><td class="n">${format(c.redovno ?? c.osnova)}</td></tr></tbody></table>
+  <table><thead><tr><th>Услуга</th><th class="n">Количество</th><th class="n">Цена без ДДС</th><th class="n">Стойност</th></tr></thead><tbody><tr><td>Абонамент за БулВход, ${i.nivo ? `план „${NIVA[i.nivo].ime}“, ` : ''}${PLANOVE[i.plan].ime.toLowerCase()}<br><span class="s">${data(i.predi?.ot ?? i.ot)} до ${data(i.predi?.do ?? i.do)}${c.minimum && `. Най-малката сума за плана, ${c.obekti} ${c.obekti === 1 ? 'обект' : 'обекта'}`}</span></td><td class="n">${c.edinitsa === 'obekt' && !c.minimum ? `${c.obekti} ${c.obekti === 1 ? 'обект' : 'обекта'}` : '1 вход'}</td><td class="n">${format(c.minimum ?? c.tsena)}</td><td class="n">${format(c.redovno ?? c.osnova)}</td></tr></tbody></table>
   <table class="sbor"><tbody>${c.otstapka && red(`Отстъпка ${c.protsent}%`, -c.otstapka)}${red('Данъчна основа', c.osnova)}${red(`ДДС ${c.stavka}%`, c.danak)}${red(k ? 'Намаление общо' : 'За плащане', c.obshto, 'obshto')}</tbody></table>
   ${!c.stavka && h`<p>Основание за неначисляване на ДДС: ${p.osnovanie}</p>`}
   ${k ? h`<p>Основание за издаване: ${k.prichina}</p>` : h`<div class="kutiya"><div><p><b>Платете по банков път до ${data(i.padezh)}</b></p><p>Получател: ${s.titulyar}</p><p>Банка: ${s.banka}</p><p>IBAN: ${pokazhiIban(s.iban)}</p><p>BIC: ${s.bic}</p><p>Основание: ${osnovanie(nomer)}</p></div>${qr(danniZaPrevod(s, c.obshto, nomer))}</div>`}

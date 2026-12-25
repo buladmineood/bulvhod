@@ -72,3 +72,9 @@ button.chip[aria-pressed=true] span { color: inherit; }
   .panel table.karti, .panel .karti tbody { display: block; } .panel .karti td .znak { white-space: normal; }
 }
 @media (max-width: 600px) { .panel .karti td:has([data-c=vhod]) + td { display: block; text-align: left; font-size: 17px; } .panel .karti td:has([data-c=vhod]) + td::before { display: none; } }
+.tseni-red th[scope=row] { text-align: left; }
+.tseni-red input { width: 110px; }
+.tseni-red input[readonly] { opacity: .5; }
+.funktsii th[scope=row] { font-weight: 400; text-align: left; }
+.funktsii td, .funktsii thead th + th { text-align: center; }
+details > summary { cursor: pointer; font-weight: 600; }

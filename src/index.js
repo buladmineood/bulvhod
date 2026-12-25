@@ -502,7 +502,7 @@ async function vavVhoda({ id, kakvo, pishe, t, url, koy, imeyl, env, ctx, regist
     }
     case 'GET abonament': return otgovor({ id, dnevnik: await platforma.abonamentNa(id) });
     case 'POST abonament': {
-      if (!['plan', 'prekrati', 'vazobnovi', 'kupuvach'].includes(t.komanda?.tip)) return otkaz(422, 'Непознато действие.');
+      if (!['plan', 'nivo', 'prekrati', 'vazobnovi', 'kupuvach'].includes(t.komanda?.tip)) return otkaz(422, 'Непознато действие.');
       return kato(await platforma.abonamentZapis({ ...t.komanda, vhod: id }, { rolya: 'domoupravitel', koy: koy?.operator ? 'БУЛАДМИН' : az.ime, vhod: id }));
     }
   }

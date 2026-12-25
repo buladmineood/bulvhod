@@ -5,7 +5,8 @@ import { dnesVSofia, pokazhiData as data } from '../kasa/src/dati.js';
 import { cheti, prati, izhod, koySam, neTragna } from '../obshto/api.js';
 import { kazhi, pitay, svarzhi } from '../obshto/ekran.js';
 import { listFaktura, pdfNaFaktura } from '../obshto/faktura.js';
-import { PLANOVE, sastoyanie, sastoyanieNa, sledvasht, smetka, otvoreno, prechki, sledvashtNomer } from '../abonament/src/abonament.js';
+import { PLANOVE, sastoyanie, sastoyanieNa, sledvasht, smetka, otvoreno, prechki, sledvashtNomer, nivoNa, planNa } from '../abonament/src/abonament.js';
+import { NIVA } from '../abonament/src/niva.js';
 import { dobaviDni, dobaviMesetsi, dniMezhdu } from '../abonament/src/srokove.js';
 import { ROLI, mozhe } from './src/prava.js';
 import { zaFakturi, redoveZaSchetovodstvo, csv } from './src/danni.js';
@@ -153,7 +154,8 @@ const DEYSTVIYA = {
     });
     poVid();
   },
-  plan: (v) => { const drug = Object.keys(PLANOVE).find((k) => k !== s.vhodove.get(v).plan); pitay('Сменете плана', h`<p>${ime(v)} минава на ${PLANOVE[drug].ime.toLowerCase()} план от следващия период.</p>`, `Сменете на ${PLANOVE[drug].ime.toLowerCase()}`, async () => { await zapishi({ tip: 'plan', vhod: v, plan: drug }); return sled('Планът е сменен.'); }); },
+  plan: (v) => { const drug = Object.keys(PLANOVE).find((k) => k !== s.vhodove.get(v).plan); pitay('Сменете плащането', h`<p>${ime(v)} минава на ${PLANOVE[drug].ime.toLowerCase()} плащане от следващия период.</p>`, `Сменете на ${PLANOVE[drug].ime.toLowerCase()}`, async () => { await zapishi({ tip: 'plan', vhod: v, plan: drug }); return sled('Плащането е сменено.'); }); },
+  nivo: (v) => pitay('Сменете плана', h`<p>${ime(v)}. Сега работи с „${NIVA[nivoNa(s, v, dnes())].ime}“.</p><label for="d-n">План<select id="d-n" name="nivo">${opts(Object.entries(NIVA).map(([k, y]) => [k, y.ime]), s.vhodove.get(v).nivo)}</select></label><label class="izbor"><input type="checkbox" name="vednaga">Пуснете го веднага, без да чака следващия период</label><p class="s">Веднага пуснатият план не променя вече издадените фактури.</p>`, 'Сменете', async (f) => { await zapishi({ tip: 'nivo', vhod: v, nivo: f.nivo, vednaga: Boolean(f.vednaga) }); return sled('Планът е сменен.'); }),
   obekti: (v) => pitay('Брой обекти', h`<p>${ime(v)}. Промяната важи от следващата фактура.</p>${E.pole('obekti', 'Обекти', s.vhodove.get(v).obekti, 'type="number" min="1" required')}`, 'Запазете', async (f) => { await zapishi({ tip: 'obekti', vhod: v, obekti: Number(f.obekti) }); return sled('Броят е променен.'); }),
   prekrati: (v) => pitay('Прекратете подновяването', h`<p>${ime(v)} работи до ${data(sastoyanieNa(s, v, dnes()).kray)} После остава само за четене.</p>`, 'Прекратете', async () => { await zapishi({ tip: 'prekrati', vhod: v }); return sled('Абонаментът няма да се подновява.'); }),
   vazobnovi: async (v) => { await zapishi({ tip: 'vazobnovi', vhod: v }); await sled(); risuvay(); kazhi('Абонаментът ще се подновява.'); },
@@ -193,9 +195,15 @@ function poVid() { const v = $('#d-vid')?.value; for (const el of document.query
 function sravni() {
   const el = $('[data-f=tseni]');
   if (!el) return;
-  const f = Object.fromEntries(new FormData(el)), dds = s.nastroyki.dds, n = { tseni: { mesechen: procheti(f.mesechen) || null, godishen: procheti(f.godishen) || null }, edinitsa: f.edinitsa, dds: dds ?? 0 };
-  const y = Object.keys(PLANOVE).map((k) => [k, smetka(n, k, 20)]).filter(([, c]) => c);
-  $('#sravnenie').textContent = y.length ? `Вход с 20 обекта плаща ${y.map(([k, c]) => `${format(c.obshto)} ${PLANOVE[k].na}`).join(' или ')}${dds === null ? ' без ДДС. Дали се начислява ДДС, се избира във „Фирма и банка“.' : dds ? ' с ДДС.' : ', без ДДС.'}` : 'Въведете цена, за да видите колко плаща вход с 20 обекта.';
+  const f = chetiTseni(el, (x) => procheti(x) || null), dds = s.nastroyki.dds, n = { ...f, dds: dds ?? 0 };
+  for (const p of el.querySelectorAll('[data-godishno]')) p.readOnly = !f.godishni;
+  const redove = Object.entries(NIVA).map(([v, y]) => { const c = ['mesechen', ...(f.godishni ? ['godishen'] : [])].map((p) => [p, smetka(n, v, p, 20)]).filter(([, z]) => z); return c.length ? `„${y.ime}“ ${c.map(([p, z]) => `${format(z.obshto)} ${PLANOVE[p].na}`).join(' или ')}` : ''; }).filter(Boolean);
+  $('#sravnenie').textContent = redove.length ? `Вход с 20 обекта плаща: ${redove.join('; ')}.${dds === null ? ' Без ДДС. Дали се начислява, се избира във „Фирма и банка“.' : dds ? ' С ДДС.' : ' Не се начислява ДДС.'}` : 'Въведете цена, за да видите колко плаща вход с 20 обекта.';
+}
+/** Таблицата с цените. `chislo` превръща текста в центове или null. */
+function chetiTseni(el, chislo) {
+  const f = Object.fromEntries(new FormData(el)), vzemi = (vid) => Object.fromEntries(Object.keys(NIVA).map((v) => [v, Object.fromEntries(Object.keys(PLANOVE).map((p) => [p, f[`${vid}|${v}|${p}`].trim() ? chislo(f[`${vid}|${v}|${p}`]) : null]))]));
+  return { tseni: vzemi('tseni'), minimum: vzemi('minimum'), godishni: f.godishni === 'on', edinitsa: f.edinitsa, probniDni: Number(f.probniDni), dniPredi: Number(f.dniPredi), gratisniDni: Number(f.gratisniDni) };
 }
 
 function risuvay() {
@@ -210,7 +218,7 @@ svarzhi({
   formi: {
     belezhka: async (f, el) => { const r = await prati('op/belezhka', { id: el.dataset.id, tekst: f.tekst }); if (vhodat) vhodat.belezhki = r.belezhki; return 'Бележката е записана.'; },
     firma: async (_, el) => { firma = chetiFirma(el); await zapishi({ tip: 'firma', firma }); firma = E.nachalnaFirma(s); return 'Данните важат за следващите фактури.'; },
-    tseni: async (f) => { await zapishi({ tip: 'nastroyki', nastroyki: { tseni: Object.fromEntries(Object.keys(PLANOVE).map((k) => [k, f[k].trim() ? pari(f[k]) : null])), edinitsa: f.edinitsa, probniDni: Number(f.probniDni), dniPredi: Number(f.dniPredi), gratisniDni: Number(f.gratisniDni) } }); return 'Цените и сроковете са записани.'; },
+    tseni: async (_, el) => { await zapishi({ tip: 'nastroyki', nastroyki: chetiTseni(el, pari) }); return 'Цените и сроковете са записани.'; },
   },
 });
 document.addEventListener('input', (e) => {

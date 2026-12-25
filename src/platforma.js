@@ -16,7 +16,7 @@ const PROVERKA = 10_000, NAY_RYADKO = 60 * 60_000; // колко често се
 const mesets = (d) => new Date(Date.parse(d) - 30 * 86_400_000).toISOString().slice(0, 10);
 const zaTarsene = (t) => t.toLowerCase().replace(/[„“"'.,№]/g, ' ').replace(/\s+/g, ' ').trim();
 const noviyatId = () => `es-${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')}`;
-const KAKVO = { iskane: 'издаде фактура', plateno: 'отбеляза плащане', storno: 'върна плащане', kreditno: 'издаде кредитно известие', proben: 'удължи пробния период', podarak: 'подари месеци', uslovie: 'смени условието за цената', kupuvach: 'поправи данните за фактурата', obekti: 'смени броя обекти', plan: 'смени плана', prekrati: 'спря подновяването', vazobnovi: 'пусна подновяването', nastroyki: 'смени цените и сроковете', firma: 'смени данните на фирмата' };
+const KAKVO = { iskane: 'издаде фактура', plateno: 'отбеляза плащане', storno: 'върна плащане', kreditno: 'издаде кредитно известие', proben: 'удължи пробния период', podarak: 'подари месеци', uslovie: 'смени условието за цената', kupuvach: 'поправи данните за фактурата', obekti: 'смени броя обекти', plan: 'смени начина на плащане', nivo: 'смени плана', prekrati: 'спря подновяването', vazobnovi: 'пусна подновяването', nastroyki: 'смени цените и сроковете', firma: 'смени данните на фирмата' };
 const otkaz = (g) => {
   if (g instanceof Greshka || g instanceof GreshkaAbonament) return { status: 422, greshka: g.message };
   console.error('Платформа:', g?.stack);
@@ -64,7 +64,7 @@ export class Platforma extends DurableObject {
         iska(!veche, 'Тази етажна собственост вече е регистрирана. Намерете я от профила си и поискайте достъп. Ако не я е регистрирал домоуправителят, пишете на БУЛАДМИН.');
 
         const id = noviyatId();
-        const abonament = this.#noviyat({ tip: 'vhod', vhod: id, ime: es.ime, eik: String(k.eik ?? '').trim(), adres: es.adres, mol: glaven.ime, obekti: portal.obekti.length, plan: k.plan }, { rolya: 'buladmin', koy: 'Регистрация', dnes });
+        const abonament = this.#noviyat({ tip: 'vhod', vhod: id, ime: es.ime, eik: String(k.eik ?? '').trim(), adres: es.adres, mol: glaven.ime, obekti: portal.obekti.length, plan: k.plan, nivo: k.nivo ?? 'osnoven' }, { rolya: 'buladmin', koy: 'Регистрация', dnes });
         const v = obekt(this.ctx.exports, 'Vhod', id), r = await v.zapochni(danni);
         if (r.greshka) return r;
         const registar = obekt(this.ctx.exports, 'Registar', 'registar');
@@ -84,7 +84,7 @@ export class Platforma extends DurableObject {
   /** Вход, започнат със скрипта за администратора. */
   dobaviEs({ id, ime, adres, identifikator, upravitel, podal, obekti, sayt }) {
     if (this.#vsichki('SELECT 1 FROM es WHERE id = ?', id).length) return;
-    const dnes = dnesVSofia(), a = this.#noviyat({ tip: 'vhod', vhod: id, ime, adres, mol: upravitel, obekti, plan: 'mesechen' }, { rolya: 'buladmin', koy: 'Скрипт', dnes });
+    const dnes = dnesVSofia(), a = this.#noviyat({ tip: 'vhod', vhod: id, ime, adres, mol: upravitel, obekti, plan: 'mesechen', nivo: 'osnoven' }, { rolya: 'buladmin', koy: 'Скрипт', dnes });
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("INSERT INTO es VALUES (?, ?, ?, ?, ?, ?, ?, 'aktivna', ?, ?)", id, ime, adres, zaTarsene(`${ime} ${adres}`), identifikator, upravitel, podal, sayt, dnes);
       this.#dobavi(a);

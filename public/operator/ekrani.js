@@ -3,10 +3,11 @@ import { Html, h, znak, opts } from '../kasa/src/html.js';
 import { format, sbor } from '../kasa/src/pari.js';
 import { pokazhiData as data, pokazhiChas } from '../kasa/src/dati.js';
 import { koloni, lenti } from '../obshto/grafiki.js';
-import { PLANOVE, EDINITSI, sastoyanieNa, sledvasht, otvoreno, prechki, sledvashtNomer } from '../abonament/src/abonament.js';
+import { PLANOVE, EDINITSI, sastoyanieNa, nivoNa, planNa, sledvasht, otvoreno, prechki, sledvashtNomer } from '../abonament/src/abonament.js';
 import { pokazhiIban } from '../abonament/src/firma.js';
 import { dniMezhdu, dobaviDni } from '../abonament/src/srokove.js';
-import { broyObekti, znakSt, stIskane, kakESmetnato } from '../abonament/izgled.js';
+import { NIVA } from '../abonament/src/niva.js';
+import { broyObekti, znakSt, stIskane, kakESmetnato, tablitsaFunktsii } from '../abonament/izgled.js';
 import { ROLI, MOZHE, mozhe } from './src/prava.js';
 import { GRUPI, grupa, poGrupi, poMesetsi, prevarnati, zaFakturi, chaka } from './src/danni.js';
 
@@ -53,14 +54,15 @@ export function vhod(x) {
   if (!e) return h`<h1>Няма такъв вход</h1><p><a href="#vhodove">Към всички входове</a></p>`;
   if (!v) return h`<h1>${e.ime}</h1><p>Този вход е без абонамент.</p>`;
   const st = sastoyanieNa(s, id, dnes), o = otvoreno(s, id), sl = sledvasht(s, id, dnes), k = v.kupuvach, l = prechki(s, id), dni = dniMezhdu(dnes, st.kray), sega = Date.now();
-  const fakturi = [...s.iskaniya.values()].filter((i) => i.vhod === id).reverse(), platil = fakturi.some((i) => i.st === 'plateno'), cena = s.nastroyki.tseni[v.plan];
+  const fakturi = [...s.iskaniya.values()].filter((i) => i.vhod === id).reverse(), platil = fakturi.some((i) => i.st === 'plateno'), cena = s.nastroyki.tseni[v.nivo][planNa(s, v)], sega = nivoNa(s, id, dnes);
   return h`<div class="gl"><div><p class="s"><a href="#vhodove">Входове</a></p><h1>${e.ime}</h1><p class="s">${e.adres}</p></div><div class="butoni">${mozhe(p.rolya, 'vliza') && h`<a class="kopche vtori" href="/portal/?op=${id}">Влезте като поддръжка</a>`}${o ? h`<button type="button" data-a="faktura" data-id="${o.faktura?.nomer}">Фактура ${o.faktura?.nomer} чака</button>` : !v.prekraten && buton(x, ['izday', id, 'Издайте фактура', 'fakturi'], '')}</div></div>
-  <section class="karta glava-vhod"><div><p class="s">Абонамент</p>${e.st !== 'aktivna' ? znak('zle', 'Спрян от нас') : znakSt(st)}</div><div><p class="s">План</p><p class="sr">${PLANOVE[v.plan].ime}</p></div><div><p class="s">Обекти</p><p class="sr">${v.obekti}</p></div><div><p class="s">${o ? 'Неплатена фактура' : 'Следваща фактура'}</p><p class="sr">${o ? format(o.smetka.obshto) : v.prekraten ? 'няма' : sl.smetka ? format(sl.smetka.obshto) : 'няма цена'}</p></div></section>
+  <section class="karta glava-vhod"><div><p class="s">Абонамент</p>${e.st !== 'aktivna' ? znak('zle', 'Спрян от нас') : znakSt(st)}</div><div><p class="s">План</p><p class="sr">${NIVA[v.nivo].ime}</p></div><div><p class="s">Обекти</p><p class="sr">${v.obekti}</p></div><div><p class="s">${o ? 'Неплатена фактура' : 'Следваща фактура'}</p><p class="sr">${o ? format(o.smetka.obshto) : v.prekraten ? 'няма' : sl.smetka ? format(sl.smetka.obshto) : 'няма цена'}</p></div></section>
   <div class="dve-kol"><section class="karta"><h2>Абонамент</h2>
     ${!platil && !v.podarenDo && fn('Пробен период', st.st === 'proben' ? (dni === 0 ? 'Изтича днес' : `Изтича след ${broyat(dni, '1 ден', 'дни')}, на ${data(st.kray)}`) : `Изтекъл на ${data(v.probenDo)}`, buton(x, ['udalzhi', id, 'Удължете', 'poddrazhka']))}
     ${fn('Безплатни месеци', v.podarenDo ? `Подарени до ${data(v.podarenDo)}` : 'Няма', buton(x, ['podari', id, 'Подарете', 'otstapki']))}
     ${fn('Цена', v.uslovie ? opisUslovie(v.uslovie) : cena === null ? 'Още не е обявена' : `${format(cena)} ${EDINITSI[s.nastroyki.edinitsa]}, по ценоразписа`, buton(x, ['uslovie', id, v.uslovie ? 'Променете' : 'Отстъпка', 'otstapki']))}
-    ${fn('План', PLANOVE[v.plan].ime, buton(x, ['plan', id, 'Сменете', 'otstapki']))}
+    ${fn('План', `${NIVA[v.nivo].ime}${sega !== v.nivo ? `. Днес работи ${st.st === 'proben' ? 'с всички функции, пробно' : `„${NIVA[sega].ime}“`}` : ''}`, buton(x, ['nivo', id, 'Сменете', 'otstapki']))}
+    ${fn('Плащане', `${PLANOVE[planNa(s, v)].ime}${planNa(s, v) !== v.plan ? '. Избрано е годишно, но то е изключено' : ''}`, (s.nastroyki.godishni || v.plan === 'godishen') && buton(x, ['plan', id, 'Сменете', 'otstapki']))}
     ${fn('Брой обекти', `${v.obekti}, по тях се смята фактурата`, buton(x, ['obekti', id, 'Променете', 'fakturi']))}
     ${fn('Подновяване', v.prekraten ? `Прекратено на ${data(v.prekraten)}` : `Следващият период е от ${data(sl.ot)}`, buton(x, [v.prekraten ? 'vazobnovi' : 'prekrati', id, v.prekraten ? 'Подновете' : 'Прекратете', 'otstapki']))}</section>
   <div><section class="karta"><h2>Домоуправител и достъп</h2>
@@ -75,7 +77,7 @@ export function vhod(x) {
   <section class="karta"><h2>История</h2>${istoriya(x, id, e, vhodat)}</section></div>`;
 }
 const V_ISTORIYATA = {
-  vhod: (z) => `Регистрация, пробен период до ${data(z.probenDo)}`, obekti: (z) => `Брой обекти: ${z.obekti}`, plan: (z) => `План: ${PLANOVE[z.plan].ime.toLowerCase()}`, prekrati: () => 'Подновяването е спряно', vazobnovi: () => 'Абонаментът се подновява',
+  vhod: (z) => `Регистрация, пробен период до ${data(z.probenDo)}`, obekti: (z) => `Брой обекти: ${z.obekti}`, plan: (z) => `Плащане: ${PLANOVE[z.plan].ime.toLowerCase()}`, nivo: (z) => `План „${NIVA[z.nivo].ime}“${z.vednaga ? ', пуснат веднага' : ' от следващия период'}`, prekrati: () => 'Подновяването е спряно', vazobnovi: () => 'Абонаментът се подновява',
   proben: (z) => `Пробният период е удължен до ${data(z.do)}: ${z.prichina}`, podarak: (z) => `Подарени месеци: ${z.meseci}, до ${data(z.do)}: ${z.prichina}`, uslovie: (z) => `${z.uslovie ? opisUslovie(z.uslovie) : 'Цена по ценоразписа'}: ${z.prichina}`, kupuvach: () => 'Поправени данни за фактурата',
   iskane: (z) => `Фактура ${z.faktura?.nomer ?? z.nomer} за ${format(z.smetka.obshto)}`, plateno: (z) => `Платено на ${data(z.dataPlashtane)}, ${z.referentsiya}`, storno: (z) => `Плащането е върнато: ${z.prichina}`, kreditno: (z) => `Кредитно известие ${z.nomer}: ${z.prichina}`,
 };
@@ -123,8 +125,10 @@ export function firma(x) {
 export function tseni(x) {
   const n = x.s.nastroyki, zaklyucheno = !mozhe(x.p.rolya, 'firma');
   return h`<form data-f="tseni" class="goliyama"><div class="gl"><h1>Цени и срокове</h1>${!zaklyucheno && h`<button>Запазете</button>`}</div><p class="s">Нова цена важи за следващите фактури. Пробният период важи за нови регистрации. Докато цената е празна, на сайта се вижда само пробният срок.</p><p class="greshka" role="alert"></p>
-  <fieldset ${zaklyucheno ? 'disabled' : ''}><div class="dve-kol" style="margin-top:20px"><section class="karta forma-karta"><h2>Цени</h2><div class="poleta">${pole('mesechen', 'На месец, без ДДС', kratko(n.tseni.mesechen), 'inputmode="decimal" placeholder="Още не е решена"')}${pole('godishen', 'На година, без ДДС', kratko(n.tseni.godishen), 'inputmode="decimal" placeholder="Още не е решена"')}<label for="f-edinitsa">Цената е<select id="f-edinitsa" name="edinitsa">${opts(Object.entries(EDINITSI), n.edinitsa)}</select></label></div><p id="sravnenie" class="pregled" aria-live="polite"></p></section>
-  <section class="karta forma-karta"><h2>Срокове</h2><div class="poleta">${pole('probniDni', 'Пробен период, дни', n.probniDni, 'type="number" min="0" max="365" required')}${pole('dniPredi', 'Фактура преди края, дни', n.dniPredi, 'type="number" min="0" max="28" required')}${pole('gratisniDni', 'Пълен достъп след края, дни', n.gratisniDni, 'type="number" min="0" max="90" required')}</div><p>След тези дни без плащане касата остава само за четене. Декларациите, справките и документите работят. Щом преводът бъде отбелязан, всичко се отключва.</p></section></div></fieldset></form>`;
+  <fieldset ${zaklyucheno ? 'disabled' : ''}><section class="karta forma-karta" style="margin-top:20px"><h2>Годишни абонаменти</h2><label class="izbor"><input type="checkbox" name="godishni" ${n.godishni ? 'checked' : ''}>Предлагат се годишни абонаменти</label><p class="s">Когато са изключени, на сайта, при регистрация и в „Абонамент“ се вижда само месечното плащане. Вече платените години остават до края си, а следващата фактура е за месец.</p></section>
+  <section class="karta forma-karta"><h2>Цени без ДДС</h2><div class="scroll"><table class="tseni-red"><thead><tr><th>План</th><th>На месец</th><th>На година</th><th>Най-малко на месец</th><th>Най-малко на година</th></tr></thead><tbody>${Object.entries(NIVA).map(([k, y]) => h`<tr><th scope="row">${y.ime}</th>${[['tseni', 'mesechen', 'на месец'], ['tseni', 'godishen', 'на година'], ['minimum', 'mesechen', 'най-малко на месец'], ['minimum', 'godishen', 'най-малко на година']].map(([v, p, t]) => h`<td><input name="${v}|${k}|${p}" value="${kratko(n[v][k][p])}" inputmode="decimal" aria-label="${y.ime}, ${t}" ${p === 'godishen' ? 'data-godishno' : ''}></td>`)}</tr>`)}</tbody></table></div>
+  <label for="f-edinitsa">Цената е<select id="f-edinitsa" name="edinitsa">${opts(Object.entries(EDINITSI), n.edinitsa)}</select></label><p id="sravnenie" class="pregled" aria-live="polite"></p><p class="s">Празна цена значи, че този план още не се таксува.</p></section>
+  <div class="dve-kol">  <section class="karta forma-karta"><h2>Срокове</h2><div class="poleta">${pole('probniDni', 'Пробен период, дни', n.probniDni, 'type="number" min="0" max="365" required')}${pole('dniPredi', 'Фактура преди края, дни', n.dniPredi, 'type="number" min="0" max="28" required')}${pole('gratisniDni', 'Пълен достъп след края, дни', n.gratisniDni, 'type="number" min="0" max="90" required')}</div><p>След тези дни без плащане касата остава само за четене. Декларациите, справките и документите работят. Щом преводът бъде отбелязан, всичко се отключва.</p></section></div></fieldset></form><details class="karta"><summary>Какво влиза във всеки план</summary>${tablitsaFunktsii()}</details>`;
 }
 
 export function operatori(x) {
