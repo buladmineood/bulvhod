@@ -95,7 +95,8 @@
             "enableShrinkResourcesInReleaseBuilds": true,
             "extraMavenRepos": [
               "https://pkgs.dev.azure.com/MicrosoftDeviceSDK/DuoSDK-Public/_packaging/Duo-SDK-Feed/maven/v1"
-            ]
+            ],
+            "extraProguardRules": "# Незадължителни части на nimbus-jose-jwt, която идва с библиотеката на Microsoft. Не ги ползваме.\n-dontwarn com.google.crypto.tink.**\n-dontwarn org.bouncycastle.**"
           }
         }
       ]
