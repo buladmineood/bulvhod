@@ -1,0 +1,65 @@
+# Сглобява тестовия файл за Android и го отваря в емулатор. Нищо не публикува: резултатът е прикачен към изпълнението.
+name: Приложение за Android
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['prilozhenie/**', '.github/workflows/prilozhenie.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prilozhenie-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sglobi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: prilozhenie
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: prilozhenie/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('prilozhenie/package-lock.json', 'prilozhenie/app.json') }}
+          restore-keys: gradle-
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+      - name: Сглобяване
+        working-directory: prilozhenie/android
+        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - run: cp android/app/build/outputs/apk/release/app-release.apk bulvhod-test.apk && ls -la bulvhod-test.apk && "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | tail -1)/aapt2 dump badging bulvhod-test.apk | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label:"
+      - uses: actions/upload-artifact@v4
+        with: { name: bulvhod-test, path: prilozhenie/bulvhod-test.apk, retention-days: 30 }
+  otvori:
+    needs: sglobi
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v5
+        with: { name: bulvhod-test }
+      - name: Ускорение на емулатора
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: node prilozhenie/proba/emulator.mjs bulvhod-test.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ekrani, path: ekrani, retention-days: 14 }

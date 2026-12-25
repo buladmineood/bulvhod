@@ -22,13 +22,16 @@ export const imaDostap = (s, koy, dnes) => chlenstva(s, koy).some((x) => deystva
  * Парите на входа за всеки с достъп: общи суми, одобрени и платени разходи, публикувани отчети.
  * Чакащите одобрение, отказаните и сторнираните остават за управлението, а чуждите задължения не излизат никъде.
  */
-function parite(kasa, moiObekti) {
+function parite(kasa, moiObekti, otKoga = {}) {
   const razhodi = [...kasa.razhodi.values()].filter((r) => ['odobren', 'platen'].includes(r.st))
     .map(({ id, st, vid, fond, suma, dostavchik, dokument, platenData, reshenData }) => ({ id, st, vid, fond, suma, dostavchik, dokument, data: platenData ?? reshenData }))
     .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
   return {
     padezhDen: kasa.nastroyki.padezhDen,
     zadalzheniya: Object.fromEntries([...moiObekti].map((id) => [id, dalzhi(kasa, id).map(({ fond, period, padezh, ostatak }) => ({ fond, period, padezh, ostatak }))])),
+    // Само за времето, в което човекът има достъп до обекта: предишният собственик не е негова работа.
+    kvitantsii: kasa.plashtaniya.filter((x) => moiObekti.has(x.obekt) && x.data >= (otKoga[x.obekt] ?? '')).slice(-24).reverse()
+      .map(({ nomer, data, obekt, suma, myasto, redove, storno }) => ({ nomer, data, obekt, suma, myasto, redove, storno: Boolean(storno) })),
     fondove: { poddrazhka: saldo(kasa, { fond: 'poddrazhka' }), remont: saldo(kasa, { fond: 'remont' }) },
     tsel: kasa.tsel,
     razhodi,
@@ -51,7 +54,7 @@ export function izgledPortal(s, koy, dnes, kasa) {
   const obshto = {
     koy,
     vnoska: kasa.nastroyki.remont,
-    pari: parite(kasa, moiObekti),
+    pari: parite(kasa, moiObekti, moi.filter((x) => x.obekt !== null).reduce((a, x) => ({ ...a, [x.obekt]: a[x.obekt] && a[x.obekt] < x.ot ? a[x.obekt] : x.ot }), {})),
     vKasata: rolyaVKasata(s, koy, dnes),
     dalgove: Object.fromEntries([...moiObekti].map((id) => [id, sbor(dalzhi(kasa, id), (x) => x.ostatak)])),
   };

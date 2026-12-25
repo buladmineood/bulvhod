@@ -58,6 +58,7 @@ const PAMET = 'bulvhod-vhod', KAM = 'bulvhod-kam';
 /** Къде да се върне човекът след влизане. Пази се само в този раздел. */
 export function kamVlizane(q = '') { sessionStorage.setItem(KAM, location.pathname + location.search + location.hash); location.replace(`/vhod/${q}`); return new Promise(() => {}); }
 export function sledVlizane() { const x = sessionStorage.getItem(KAM); sessionStorage.removeItem(KAM); return x?.startsWith('/') && !x.startsWith('//') ? x : null; }
+export const pomniKam = (put) => sessionStorage.setItem(KAM, put);
 /** Влезлият човек или страницата за вход. */
 export async function koySam(pat = 'az') { try { return await cheti(pat); } catch (g) { if (g.status === 401) return kamVlizane(); throw g; } }
 export function izhod(b) { b.addEventListener('click', async () => { await prati('izlez').catch(() => {}); sessionStorage.clear(); location.assign('/vhod/'); }); }

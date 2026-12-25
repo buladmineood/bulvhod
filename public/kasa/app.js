@@ -6,7 +6,7 @@ import { sastoyanie, saldo, dalzhi, avans, predlozhi, posledenPriklyuchen, posle
 import { otchet, kasovaKniga, csv } from './src/otcheti.js';
 import { parche, h, $, znak, opts } from './src/html.js';
 import { zapaziFayl as zapazi, svaliList as svaliKato, pdfZaPismo } from './src/svali.js';
-import { glava as glavaNa, otchetList } from './src/listove.js';
+import { glava as glavaNa, otchetList, kvitantsiyaList, imeZad } from './src/listove.js';
 import { napredak } from '../obshto/grafiki.js';
 import { sLenta, relsa, ko, av, zn, dva } from '../obshto/relsa.js';
 import { dekodiray, razcheti, namiraGlava, poznayKoloni, prochetiPrevodi, razpoznay, stigat, KOLONI } from './src/prevodi.js';
@@ -28,7 +28,6 @@ const obekt = (id) => s.obekti.find((o) => o.id === id);
 // Помощникът записва само това, за което домоуправителят му е дал право.
 const moga = (tip) => PRAVA[tip].includes(v.rolya) && (v.rolya !== 'pomoshtnik' || v.mozhe.includes(tip));
 const periodi = () => [...new Set(s.nachisleniya.map((x) => x.period).filter(Boolean))].sort();
-const imeZad = (x) => (x.period ? `${pokazhiPeriod(x.period)}, ${x.fond === 'remont' ? 'ремонт' : 'поддържане'}` : `Старо задължение, ${x.fond === 'remont' ? 'ремонт' : 'поддържане'}`);
 const dataPole = (id) => h`<label for="${id}">Дата<input type="date" id="${id}" name="data" value="${dnes()}" max="${dnes()}" required></label>`;
 const samo = (tip) => h`<p class="s">Това го прави ${PRAVA[tip].filter((r) => r !== 'pomoshtnik').map((r) => ROLI[r].toLowerCase()).join(' или ')}. Сега работите като ${ROLI[v.rolya].toLowerCase()}.</p>`;
 
@@ -274,11 +273,7 @@ function listPredavane() {
   <h3>Преди подписване</h3><p>Неприключени дни в касата: ${neprikl.length ? neprikl.map(pokazhiData).join(', ') : 'няма.'}</p><p>Последен номер на документ: ${s.nomer - 1}. Чакащи разходи: ${chakat.length ? `${chakat.length}, общо ${format(sbor(chakat, (r) => r.suma))}` : 'няма'}.</p><p>Неплатени вноски: ${format(sbor(s.nachisleniya, (x) => x.ostatak))}.</p>
   <div class="podpisi"><span>Предал касиер</span><span>Приел касиер</span><span>Домоуправител</span></div>`;
 }
-function listKvitantsiya(p) {
-  return h`${glava(`Квитанция № ${p.nomer}`, `${pokazhiData(p.data)} ${MESTA[p.myasto]}`)}<p>Получено от ${obekt(p.obekt).ime}${p.platets && `, ${p.platets}`}.${p.storno ? ` Сторнирана с № ${p.storno.nomer} на ${pokazhiData(p.storno.data)}` : ''}</p>
-  <table><tbody>${p.redove.map((r) => { const x = s.nachisleniya.find((n) => n.id === r.nachislenie); return h`<tr><td>${x ? imeZad(x) : `Предплатено, ${r.fond === 'remont' ? 'ремонт' : 'поддържане'}`}</td><td class="n">${format(r.suma)}</td></tr>`; })}
-  ${Object.keys(FONDOVE).map((f) => [f, sbor(p.redove.filter((r) => r.fond === f), (r) => r.suma)]).filter(([, x]) => x).map(([f, x]) => h`<tr class="grupa"><td>Фонд „${FONDOVE[f]}“</td><td class="n">${format(x)}</td></tr>`)}<tr class="obshto"><td>Общо</td><td class="n">${format(p.suma)}</td></tr></tbody></table><div class="podpisi"><span>Касиер</span></div>`;
-}
+const listKvitantsiya = (p) => kvitantsiyaList(s.es, obekt(p.obekt), p, s.nachisleniya, primer);
 
 const neSvali = () => kazhi('Файлът не беше свален.');
 const zapaziFayl = (...x) => zapazi(...x).catch(neSvali);

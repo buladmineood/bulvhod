@@ -17,6 +17,8 @@ const SKORO_MS = 15 * MIN; // докога след влизане с връзк
 const hash = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 export const slucheen = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
+const SLABI = ['parola', 'prilozhenie']; // тези начини не стигат за операторския панел и за смяна на парола без старата
+
 export class Registar extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -145,9 +147,9 @@ export class Registar extends DurableObject {
 
   // ---- сесии
   /** { token, novo }: `novo` е true, когато профилът се отваря от устройство, от което досега не е влизано. */
-  async sesiya(imeyl, nachin, ime = '', { ustroystvo = '', klyuchUstroystvo = null, zapomni = false } = {}) {
+  async sesiya(imeyl, nachin, ime = '', { ustroystvo = '', klyuchUstroystvo = null, zapomni = false, sKod = false } = {}) {
     const token = slucheen(), ht = await hash(token), hu = klyuchUstroystvo && (await hash(klyuchUstroystvo)), sega = Date.now();
-    const chakaKod = this.imaVtori(imeyl) && !(hu && this.sql.exec('SELECT 1 FROM doverni WHERE hash = ? AND imeyl = ? AND do > ?', hu, imeyl, sega).toArray().length) ? 1 : 0;
+    const chakaKod = !sKod && this.imaVtori(imeyl) && !(hu && this.sql.exec('SELECT 1 FROM doverni WHERE hash = ? AND imeyl = ? AND do > ?', hu, imeyl, sega).toArray().length) ? 1 : 0;
     const poznati = this.sql.exec('SELECT hash FROM ustroystva WHERE imeyl = ?', imeyl).toArray().map((r) => r.hash);
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("INSERT INTO profili (imeyl, ime, aktiviran, posledno, posledenNachin) VALUES (?, ?, ?, ?, ?) ON CONFLICT (imeyl) DO UPDATE SET ime = CASE WHEN ime = '' THEN excluded.ime ELSE ime END, aktiviran = coalesce(aktiviran, excluded.aktiviran), posledno = excluded.posledno, posledenNachin = excluded.posledenNachin", imeyl, ime, sega, sega, nachin);
@@ -169,7 +171,7 @@ export class Registar extends DurableObject {
     });
     if (r.chakaKod) return { chakaKod: true, imeyl: r.imeyl, sesiya: r.id };
     // Паролата сама не стига за операторския панел.
-    return { sesiya: r.id, usloviya: this.priel(r.imeyl), imeyl: r.imeyl, ime: r.ime, nachin: r.nachin, imaParola: Boolean(r.parola), skoro: r.nachin !== 'parola' && sega - r.ot < SKORO_MS, operator: this.rolyaOperator(r.imeyl), silno: r.nachin !== 'parola', vtori: this.imaVtori(r.imeyl) };
+    return { sesiya: r.id, usloviya: this.priel(r.imeyl), imeyl: r.imeyl, ime: r.ime, nachin: r.nachin, imaParola: Boolean(r.parola), skoro: !SLABI.includes(r.nachin) && sega - r.ot < SKORO_MS, operator: this.rolyaOperator(r.imeyl), silno: !SLABI.includes(r.nachin), vtori: this.imaVtori(r.imeyl) };
   }
   sesii(imeyl) { return this.sql.exec('SELECT id, ustroystvo, nachin, ot, posledno, do FROM vlizaniya WHERE imeyl = ? AND do > ? ORDER BY posledno DESC', imeyl, Date.now()).toArray(); }
   /** Излиза от едно устройство или от всички без текущото. */

@@ -1,0 +1,98 @@
+{
+  "expo": {
+    "name": "БулВход",
+    "slug": "bulvhod",
+    "version": "1.0.0",
+    "scheme": "bulvhod",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/ikona.png",
+    "backgroundColor": "#fbfaf6",
+    "android": {
+      "package": "eu.bulvhod.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/ikona-pred.png",
+        "monochromeImage": "./assets/ikona-edna.png",
+        "backgroundColor": "#10294c"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "eu.bulvhod.app",
+      "supportsTablet": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/nachalen.png",
+          "imageWidth": 110,
+          "backgroundColor": "#fbfaf6",
+          "dark": {
+            "image": "./assets/nachalen-tamen.png",
+            "backgroundColor": "#0f1829"
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Камерата се ползва за снимка към сигнал и за стикера с QR код.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Избирате снимка за сигнала.",
+          "cameraPermission": "Снимате повредата за сигнала.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Отключвате БулВход с лице."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/ikona-izv.png",
+          "color": "#10294c"
+        }
+      ],
+      "expo-font",
+      "expo-web-browser",
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ]
+    ]
+  }
+}

@@ -34,12 +34,15 @@ async function ednakvi(a, b) {
   const [x, y] = await Promise.all([a, b].map(async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))));
   return x.reduce((r, v, i) => r | (v ^ y[i]), 0) === 0;
 }
+const otpechatakUrl = async (t) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const otBiskvitka = (req, ime) => new RegExp(`(?:^|;\\s*)${ime}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.get('Cookie') ?? '')?.[1] ?? null;
 const biskvitka = (url, token, sekundi, ime = 'sesiya') => `${ime}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sekundi}${url.protocol === 'https:' ? '; Secure' : ''}`;
 
 /** „Chrome на Windows“: колкото човек да познае устройството си. */
 function ustroystvoNa(req) {
-  const u = req.headers.get('User-Agent') ?? '', koe = (d) => d.find(([re]) => re.test(u))?.[1];
+  const u = req.headers.get('User-Agent') ?? '', prilozhenie = /^BulVhod\/[\d.]+ \((Android|iOS)/.exec(u)?.[1];
+  if (prilozhenie) return `Приложението на ${prilozhenie === 'iOS' ? 'iPhone' : 'Android'}`;
+  const koe = (d) => d.find(([re]) => re.test(u))?.[1];
   const b = koe([[/Edg/, 'Edge'], [/OPR|Opera/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]) ?? 'Браузър';
   const o = koe([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Mac OS/, 'Mac'], [/Linux/, 'Linux']]);
   return o ? `${b} на ${o}` : b;
@@ -220,6 +223,12 @@ export default {
           if (!(await parolnik().proveri(String(t.parola ?? '').slice(0, 200), parola))) return otkaz(401, 'Имейлът или паролата не са верни. Ако нямате парола, поискайте връзка от „Забравена парола“.');
           return vlyazal(await registar.vernaParola(imeyl, otkade(t.zapomni)), imeyl, t.zapomni);
         }
+        // Приложението за телефон влиза с еднократния код от браузъра. Само то знае ключа, с който е започнало.
+        case 'vlezprilozhenie': {
+          const x = await registar.vzemi(String(t.k ?? ''));
+          if (!x?.prilozhenie || !(await ednakvi(x.prilozhenie, await otpechatakUrl(String(t.klyuch ?? '').slice(0, 200))))) return otkaz(410, 'Влизането не завърши. Опитайте пак от приложението.');
+          return vlyazal(await registar.sesiya(x.imeyl, 'prilozhenie', '', { ...otkade(true), sKod: true }), x.imeyl, true);
+        }
         case 'izlez': {
           const token = otBiskvitka(req, 'sesiya');
           if (token) await registar.izlez(token);
@@ -295,6 +304,11 @@ export default {
           if (ime === '') return otkaz(422, 'Въведете името си.');
           await registar.promeniProfil(imeyl, { ime, ...(typeof t.pismoNovo === 'boolean' && { pismoNovo: t.pismoNovo }) });
           return otgovor(await registar.profil(imeyl));
+        }
+        // Влезлият в браузъра пуска приложението на същия телефон. Кодът важи две минути и само веднъж.
+        case 'POST prilozhenie': {
+          if (!/^[\w-]{43}$/.test(t.proba ?? '')) return otkaz(422, 'Започнете влизането от приложението.');
+          return otgovor({ k: await registar.zapomni({ prilozhenie: t.proba, imeyl }, 2 * 60_000) });
         }
         // ---- код от телефона
         case 'POST vtorinachalo': return kato(await registar.vtoriNachalo(imeyl));
