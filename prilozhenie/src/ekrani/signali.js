@@ -105,7 +105,7 @@ export function Skaner() {
   };
   if (!p?.granted) return <Ekran bezObnovyavane><Prazno ik="camera" t="Камерата е нужна само за стикера" pod="Приложението не записва и не праща нищо от нея." /><Kopche t="Разрешете камерата" onPress={() => (p?.canAskAgain === false ? Linking.openSettings() : iskam())} /></Ekran>;
   return <View style={{ flex: 1, backgroundColor: '#0a162a' }}><CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={st_.zaeto || st_.greshka ? undefined : (r) => prochete(r.data)} />
-    <View pointerEvents="none" style={st.ramka}><View style={{ width: 240, height: 240, borderWidth: 4, borderColor: '#e3b04b', borderRadius: 20 }} /></View>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><View style={{ width: 240, height: 240, borderWidth: 4, borderColor: '#e3b04b', borderRadius: 20 }} /></View>
     <View style={[st.podskazka, { backgroundColor: c.fon }]}>{st_.greshka ? <><Greshka t={st_.greshka} /><Kopche t="Сканирайте пак" onPress={() => setSt({})} /></> : <T style={{ textAlign: 'center' }}>{st_.zaeto ? 'Отваря се мястото' : 'Насочете камерата към стикера с QR код'}</T>}</View></View>;
 }
 /** Сигнал от стикер в чужд вход: без профил там, с име и телефон. */
@@ -117,6 +117,5 @@ export function Gost() {
 }
 const st = StyleSheet.create({
   mahni: { position: 'absolute', top: -8, right: -8, width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  ramka: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   podskazka: { position: 'absolute', left: 16, right: 16, bottom: 36, borderRadius: 14, padding: 16, gap: 10 },
 });

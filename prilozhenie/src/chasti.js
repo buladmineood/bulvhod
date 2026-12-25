@@ -102,6 +102,7 @@ export function Ekran({ children, gore, dolu, bezObnovyavane }) {
       {d.bezMrezha && !bezObnovyavane && <View style={[s.greshka, { backgroundColor: c.zlatoFon }]}><Ikona ime="wifi-off" n={18} tsvyat={c.zlatoTekst} /><T v="s" style={{ flex: 1 }} tsvyat={c.zlatoTekst}>Няма интернет. Виждате данните от {new Date(d.ot).toLocaleString('bg-BG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} ч.</T></View>}
       {children}
     </ScrollView>
+    {gore && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: r.top, backgroundColor: c.fon }} />}
     {dolu && <View style={[s.dolu, { borderTopColor: c.liniya, backgroundColor: c.karta, paddingBottom: Math.max(r.bottom, 12) }]}>{dolu}</View>}
   </KeyboardAvoidingView>;
 }

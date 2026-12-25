@@ -9,7 +9,7 @@ mkdirSync('ekrani', { recursive: true });
 let n = 0, zle = 0;
 const snimka = (ime) => writeFileSync(`ekrani/${String(++n).padStart(2, '0')}-${ime}.png`, adb('exec-out', 'screencap', '-p'));
 const darvo = () => { try { sh('uiautomator', 'dump', '/sdcard/d.xml'); return sh('cat', '/sdcard/d.xml'); } catch { return ''; } };
-const chisto = (t) => t.replaceAll('&quot;', '"').replaceAll('&#10;', '\n').replaceAll('&amp;', '&');
+const chisto = (t) => t.replaceAll('&quot;', '"').replaceAll('&#10;', '\n').replaceAll('&amp;', '&').replaceAll('&#160;', ' ').replaceAll('\u00a0', ' ');
 /** Елементът с този текст или описание, последният отгоре надолу. */
 function nameri(t) {
   const r = [...darvo().matchAll(/<node [^>]*>/g)].map(([x]) => ({ t: chisto(/ text="([^"]*)"/.exec(x)[1]), o: chisto(/content-desc="([^"]*)"/.exec(x)[1]), b: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x).slice(1).map(Number) }));
@@ -38,6 +38,9 @@ await stapka('signal', async () => { await nazad(); await natisni('Сигнал�
 await stapka('kalendar', async () => { await natisni('Календар'); await vizh('Януари 2027 г.'); });
 await stapka('tamen', async () => { sh('cmd', 'uimode', 'night', 'yes'); await chakay(2500); await natisni('Начало'); });
 await stapka('izhod', async () => { await natisni('Още'); await natisni('Излезте от примера'); await vizh('Влезте в БулВход', 40); });
+await stapka('nov-profil', async () => { await natisni('Нов профил или забравена парола'); await vizh('Вашият имейл'); });
+await stapka('google', async () => { await nazad(); await natisni('Продължете с Google'); await chakay(9000); });
+await stapka('ot-google', async () => { for (let i = 0; i < 4 && !nameri('Влезте в БулВход'); i++) await nazad(); await vizh('Влезте в БулВход'); });
 // Истинският сървър: грешна парола за адрес, който не съществува. Показва, че мрежата и бисквитките работят.
 await stapka('parola', async () => { await natisni('Имейл'); sh('input', 'text', 'proba@example.com'); await natisni('Парола'); sh('input', 'text', 'nevyarnaparola1'); sh('input', 'keyevent', '66'); await vizh('Имейлът или паролата', 30); });
 const d = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ReactNativeJS:V').toString();
