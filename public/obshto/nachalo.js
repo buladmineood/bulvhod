@@ -15,7 +15,7 @@ if (zaglavie) {
     zaglavie.textContent = `${probniDni} дни пробно, без банкова карта`;
     const ima = Object.keys(NIVA).filter((v) => tseni[v].mesechen !== null), list = document.getElementById('tsenorazpis');
     if (ima.length && list) {
-      list.innerHTML = parche(h`<div class="planove">${ima.map((v) => h`<div class="plan"><h3>${NIVA[v].ime}</h3><p>${NIVA[v].za}</p><p class="suma">${kray(tseni[v].mesechen)}</p><p>${za} на месец${minimum[v].mesechen ? `, най-малко ${kray(minimum[v].mesechen)}` : ''}${godishni && tseni[v].godishen !== null ? h`<br>или ${kray(tseni[v].godishen)} ${za} на година` : ''}</p></div>`)}</div><p>${dds === null ? 'Цените са без ДДС.' : dds ? 'Цените са с ДДС.' : 'Не се начислява ДДС.'} През пробния период са отключени всички функции.</p><details><summary>Какво влиза във всеки план</summary>${tablitsaFunktsii()}</details>`);
+      list.innerHTML = parche(h`<div class="planove">${ima.map((v) => h`<div class="plan"><h3>${NIVA[v].ime}</h3><p>${NIVA[v].za}</p><p class="suma">${kray(tseni[v].mesechen)}</p><p>${za} на месец${minimum[v].mesechen ? `, минимум ${kray(minimum[v].mesechen)} за входа` : ''}${godishni && tseni[v].godishen !== null ? h`<br>или ${kray(tseni[v].godishen)} ${za} на година` : ''}</p></div>`)}</div><p>${dds === null ? 'Цените са без ДДС.' : dds ? 'Цените са с ДДС.' : 'Не се начислява ДДС.'} През пробния период са отключени всички функции.</p><details><summary>Какво влиза във всеки план</summary>${tablitsaFunktsii()}</details>`);
     }
   } catch (g) { console.error(g); }
 }

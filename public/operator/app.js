@@ -201,14 +201,24 @@ function poVid() { const v = $('#d-vid')?.value; for (const el of document.query
 function sravni() {
   const el = $('[data-f=tseni]');
   if (!el) return;
-  const f = chetiTseni(el, (x) => procheti(x) || null), dds = s.nastroyki.dds, n = { ...f, dds: dds ?? 0 };
+  const f = chetiTseni(el, (x) => procheti(x)), dds = s.nastroyki.dds, n = { ...f, dds: dds ?? 0 };
   for (const p of el.querySelectorAll('[data-godishno]')) p.readOnly = !f.godishni;
   const redove = Object.entries(NIVA).map(([v, y]) => { const c = ['mesechen', ...(f.godishni ? ['godishen'] : [])].map((p) => [p, smetka(n, v, p, 20)]).filter(([, z]) => z); return c.length ? `„${y.ime}“ ${c.map(([p, z]) => `${format(z.obshto)} ${PLANOVE[p].na}`).join(' или ')}` : ''; }).filter(Boolean);
+  const evtina = f.godishni ? Object.entries(NIVA).filter(([v]) => f.tseni[v].godishen !== null && f.tseni[v].mesechen !== null && f.tseni[v].godishen <= f.tseni[v].mesechen).map(([, y]) => `„${y.ime}“`) : [];
+  $('#proverka-tseni').textContent = evtina.length ? `Проверете цената на година за ${evtina.join(', ')}: цялата година излиза колкото един месец или по-малко. Тук се пише сумата за 12 месеца.` : '';
   $('#sravnenie').textContent = redove.length ? `Вход с 20 обекта плаща: ${redove.join('; ')}.${dds === null ? ' Без ДДС. Дали се начислява, се избира във „Фирма и банка“.' : dds ? ' С ДДС.' : ' Не се начислява ДДС.'}` : 'Въведете цена, за да видите колко плаща вход с 20 обекта.';
+}
+const PO_PERIOD = { mesechen: 'на месец', godishen: 'на година' };
+/** Цена над нула; за минимума нула значи „няма минимум“. Грешката казва кое поле е. */
+function tsenaOt(t, { vid, nivo, plan }) {
+  const c = procheti(t), kade = `План „${NIVA[nivo].ime}“, ${vid === 'minimum' ? 'минимум' : 'цена'} ${PO_PERIOD[plan]}`;
+  if (c === null) throw new Error(`${kade}: въведете сума като 0,45.`);
+  if (!c && vid === 'tseni') throw new Error(`${kade}: цената трябва да е над нула. Оставете полето празно, ако планът още не се таксува.`);
+  return c;
 }
 /** Таблицата с цените. `chislo` превръща текста в центове или null. */
 function chetiTseni(el, chislo) {
-  const f = Object.fromEntries(new FormData(el)), vzemi = (vid) => Object.fromEntries(Object.keys(NIVA).map((v) => [v, Object.fromEntries(Object.keys(PLANOVE).map((p) => [p, f[`${vid}|${v}|${p}`].trim() ? chislo(f[`${vid}|${v}|${p}`]) : null]))]));
+  const f = Object.fromEntries(new FormData(el)), vzemi = (vid) => Object.fromEntries(Object.keys(NIVA).map((v) => [v, Object.fromEntries(Object.keys(PLANOVE).map((p) => [p, f[`${vid}|${v}|${p}`].trim() ? chislo(f[`${vid}|${v}|${p}`], { vid, nivo: v, plan: p }) || null : null]))]));
   return { tseni: vzemi('tseni'), minimum: vzemi('minimum'), godishni: f.godishni === 'on', edinitsa: f.edinitsa, probniDni: Number(f.probniDni), dniPredi: Number(f.dniPredi), gratisniDni: Number(f.gratisniDni) };
 }
 
@@ -225,7 +235,7 @@ svarzhi({
     otgovor: async (f, el) => { await zaZapitvane(el.dataset.id, { tekst: f.tekst, deystvie: f.resheno ? 'resheno' : '' }); return 'Отговорът е изпратен.'; },
     belezhka: async (f, el) => { const r = await prati('op/belezhka', { id: el.dataset.id, tekst: f.tekst }); if (vhodat) vhodat.belezhki = r.belezhki; return 'Бележката е записана.'; },
     firma: async (_, el) => { firma = chetiFirma(el); await zapishi({ tip: 'firma', firma }); firma = E.nachalnaFirma(s); return 'Данните важат за следващите фактури.'; },
-    tseni: async (_, el) => { await zapishi({ tip: 'nastroyki', nastroyki: chetiTseni(el, pari) }); return 'Цените и сроковете са записани.'; },
+    tseni: async (_, el) => { await zapishi({ tip: 'nastroyki', nastroyki: chetiTseni(el, tsenaOt) }); return 'Цените и сроковете са записани.'; },
   },
 });
 document.addEventListener('input', (e) => {
