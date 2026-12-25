@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Статистиката е изключена, докато човекът сам не я разреши. Рекламни номера не се събират никога. -->
+    <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+    <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
+    <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+    <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
+    <meta-data android:name="google_analytics_default_allow_analytics_storage" android:value="false" />
+    <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false" />
+    <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="false" />
+    <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+    <!-- Връщането от Microsoft: msauth://eu.bulvhod.app/<отпечатък на ключа> -->
+    <activity android:name="com.microsoft.identity.client.BrowserTabActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="msauth" android:host="eu.bulvhod.app" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

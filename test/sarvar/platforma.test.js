@@ -212,6 +212,38 @@ test('Google и Microsoft: непотвърденият имейл минава 
   expect([v.x.kod, (await api('az', { sesiya: v.sesiya })).status]).toEqual([true, 401]);
 });
 
+test('профил от самия телефон: приема се само пресен жетон, подписан от доставчика и издаден за нас', async () => {
+  const RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+  const [nash, chuzhd] = await Promise.all([1, 2].map(() => crypto.subtle.generateKey(RSA, true, ['sign', 'verify'])));
+  const jwk = await crypto.subtle.exportKey('jwk', nash.publicKey), osnova = g.fetch, tid = '22222222-2222-4222-8222-222222222222';
+  vi.stubGlobal('fetch', async (u, i) => (/oauth2\/v3\/certs|discovery\/v2\.0\/keys/.test(String(u)) ? Response.json({ keys: [{ ...jwk, kid: 'k1', ...(String(u).includes('microsoft') && { issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0' }) }] }) : osnova(u, i)));
+  const b = (x) => Buffer.from(x).toString('base64url'), sega = () => Math.floor(Date.now() / 1000);
+  async function opit(dostavchik, danni, { klyuch = nash, alg = 'RS256', nonce = null, zheton = null } = {}) {
+    const n = (await api('telefonnachalo', { telo: {} })).x;
+    const t = `${b(JSON.stringify({ alg, kid: 'k1' }))}.${b(JSON.stringify({ aud: n[dostavchik], nonce: n.nonce, iat: sega(), exp: sega() + 600, ...danni }))}`;
+    const j = zheton ?? `${t}.${b(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', klyuch.privateKey, new TextEncoder().encode(t))))}`;
+    return { ...(await api('telefonvlez', { telo: { dostavchik, zheton: j, nonce: nonce ?? n.nonce } })), nonce: n.nonce, zheton: j };
+  }
+  const google = { iss: 'https://accounts.google.com', sub: 'tel1', email: 'telefon@example.com', email_verified: true };
+  const nov = await opit('google', google); // нов човек: първо условията
+  expect([nov.sesiya, nov.x.nov]).toEqual([undefined, expect.stringMatching(/^[0-9a-f]{64}$/)]);
+  await api('aktivirai', { telo: { t: nov.x.nov, usloviya: true } });
+  const r = await opit('google', google);
+  expect((await api('az', { sesiya: r.sesiya })).x.imeyl).toBe('telefon@example.com');
+  const zle = [
+    await opit('google', google, { klyuch: chuzhd }), await opit('google', google, { alg: 'none' }), await opit('google', { ...google, aud: 'drug' }), await opit('google', { ...google, iss: 'https://example.com' }),
+    await opit('google', { ...google, exp: sega() - 5 }), await opit('google', { ...google, nonce: 'drug' }), await opit('google', google, { nonce: r.nonce }), await opit('google', google, { zheton: r.zheton }), await opit('google', google, { zheton: 'a.b.c' }), await opit('toString', google),
+  ];
+  expect(zle.map((x) => [x.status, x.sesiya])).toEqual(zle.map(() => [401, undefined]));
+  // Microsoft: чужда организация без доказан имейл минава през браузъра и писмо
+  const ms = { iss: `https://login.microsoftonline.com/${tid}/v2.0`, tid, oid: 'tel', email: 'telefon@example.com', nonce: 'на библиотеката' };
+  expect((await opit('microsoft', ms)).x).toEqual({ brauzar: true });
+  const m = await opit('microsoft', { ...ms, xms_edov: true });
+  expect((await api('az', { sesiya: m.sesiya })).x.imeyl).toBe('telefon@example.com');
+  const pak = [await opit('microsoft', ms, { zheton: m.zheton }), await opit('microsoft', { ...ms, iat: sega() - 3600 }), await opit('microsoft', { ...ms, tid: '33333333-3333-4333-8333-333333333333' })];
+  expect(pak.map((x) => [x.status, x.sesiya])).toEqual(pak.map(() => [401, undefined]));
+});
+
 const FIRMA = { ime: 'Проба ЕООД', eik: '000000000', mol: 'Проба', adres: 'гр. Проба', imeyl: 'f@example.com', telefon: '', dds: 20, ddsNomer: 'BG000000000', osnovanie: '', smetki: [{ banka: 'Банка', iban: 'BG80BNBG96611020345678', bic: 'BNBGBGSD', titulyar: 'Проба ЕООД' }], glavna: 0, parviNomer: '0000000124', sastavitel: 'Проба' };
 const PDF = Buffer.from('%PDF-1.7 проба').toString('base64');
 

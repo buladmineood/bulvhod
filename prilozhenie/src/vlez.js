@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { SAYT, prati } from './vrazka';
+import Nativno from './nativno';
 
 const KLYUCH = 'vlizane-klyuch', vidyani = new Set();
 const base64url = (x) => x.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -28,8 +29,32 @@ export async function zavarshi(adres) {
 }
 /** Google и Microsoft отварят направо избора на профил. Връща false, ако човекът се е отказал. */
 export async function prezBrauzara(dostavchik) {
-  const r = await WebBrowser.openAuthSessionAsync(`${SAYT}/api/oauth/${dostavchik}/nachalo?prilozhenie=${await novaProba()}`, 'bulvhod://vlizane');
+  return otvori(`${SAYT}/api/oauth/${dostavchik}/nachalo?prilozhenie=${await novaProba()}`);
+}
+async function otvori(adres) {
+  const r = await WebBrowser.openAuthSessionAsync(adres, 'bulvhod://vlizane');
   return r.type === 'success' ? zavarshi(r.url) : false;
+}
+/** С профилите от самия телефон. Каквото телефонът или сървърът не може, минава през браузъра. */
+export async function sTelefona(dostavchik) {
+  if (!Nativno) return prezBrauzara(dostavchik);
+  let zheton, nonce;
+  try {
+    const n = await prati('telefonnachalo');
+    if (!n[dostavchik]) return prezBrauzara(dostavchik);
+    nonce = n.nonce;
+    zheton = await (dostavchik === 'google' ? Nativno.google(n.google, nonce) : Nativno.microsoft(n.microsoft));
+  } catch (g) {
+    if (g.mrezha) throw g;
+    if (g.code === 'OTKAZ') return false;
+    console.log(`Влизане с ${dostavchik}: ${g.message}`);
+    return prezBrauzara(dostavchik);
+  }
+  const r = await prati('telefonvlez', { dostavchik, zheton, nonce });
+  if (r.brauzar) return prezBrauzara(dostavchik);
+  // Нов човек: условията се приемат на сайта, който после връща в приложението.
+  if (r.nov) return otvori(`${SAYT}/vhod/?prilozhenie=${await novaProba()}#t=${r.nov}`);
+  return true;
 }
 /** Връзка по имейл: за нов профил и за забравена парола. Отворена на този телефон, връща в приложението. */
 export const poImeyl = async (imeyl) => prati('vrazka', { imeyl, prilozhenie: await novaProba() });

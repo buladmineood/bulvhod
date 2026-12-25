@@ -11,3 +11,5 @@ vhodove/*
 !vhodove/obrazets.json
 # сваленото от КАИС
 kadastar/danni/
+# настройките от Firebase идват от тайните на GitHub
+prilozhenie/google-services.json

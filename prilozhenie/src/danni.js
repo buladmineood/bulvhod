@@ -10,6 +10,7 @@ import { moga } from '../../public/portal/src/prava.js';
 import { sledi, neSledi } from './izvestiya';
 import { zavarshi, zabraviProbata } from './vlez';
 import { izchistiSnimki } from './snimki';
+import { statistika } from './nativno';
 
 const K = createContext(null);
 export const useDanni = () => useContext(K);
@@ -129,6 +130,9 @@ export function Danni({ children }) {
       return 'chaka';
     }
   }, [zapishi]);
+
+  // Статистиката върви само със съгласие и спира с излизането от профила.
+  useEffect(() => { statistika(nastroyki.statistika === true && !ePrimer()); }, [nastroyki.statistika]);
 
   // ---- вход и изход
   const vlyazah = useCallback(async () => { setFaza('zarezhda'); vreme.current = Date.now(); zabraviProbata(); await obnovi(); }, [obnovi]);

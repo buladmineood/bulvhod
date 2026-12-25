@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'eu.bulvhod.nativno'
+version = '1.0.0'
+
+android {
+  namespace "eu.bulvhod.nativno"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // По-новите googleid и firebase-analytics искат Kotlin 2.4, а Expo 58 сглобява с 2.2.
+  implementation "androidx.credentials:credentials:1.6.0"
+  implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.2.0"
+  implementation "com.microsoft.identity.client:msal:8.7.1"
+  implementation "com.google.firebase:firebase-analytics:23.2.0"
+}
