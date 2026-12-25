@@ -34,7 +34,7 @@ export function Oshte() {
       {d.kasa && <Red ik="chart-column" t="Разходи на входа" onPress={() => nav.navigate('RazhodiVhod')} />}
       {m.zali.some((x) => !x.spryana) && m.granitsi.zaemane > 0 && <Red ik="party-popper" t="Общо помещение" onPress={() => nav.navigate('Zaemane')} />}
       <Red ik="bell" t="Известия" posleden onPress={() => nav.navigate('Izvestiya')} /></Karta>
-    <Karta style={{ paddingVertical: 4 }}><Red ik="smartphone" t="Настройки на телефона" pod="Заключване и известия" onPress={() => nav.navigate('Nastroyki')} /><Red ik="map" t="Отворете входа на сайта" pod={upr ? 'Настройки, протоколи, извлечения и книга' : 'Документи и профил'} onPress={() => sayt(`portal/?v=${d.v?.id}`)} /><Red ik="shield-check" t="Лични данни" posleden onPress={() => Linking.openURL(`${SAYT}/poveritelnost/`)} /></Karta>
+    <Karta style={{ paddingVertical: 4 }}><Red ik="smartphone" t="Настройки на телефона" pod="Заключване и известия" onPress={() => nav.navigate('Nastroyki')} />{!d.ePrimer && <Red ik="users" t="Още един вход" pod="Поискайте достъп или регистрирайте" onPress={() => nav.navigate('DrugVhod')} />}<Red ik="map" t="Отворете входа на сайта" pod={upr ? 'Настройки, протоколи, извлечения и книга' : 'Документи и профил'} onPress={() => sayt(`portal/?v=${d.v?.id}`)} /><Red ik="shield-check" t="Лични данни" posleden onPress={() => Linking.openURL(`${SAYT}/poveritelnost/`)} /></Karta>
     {!d.ePrimer && <Kopche t="Излезте от профила" ik="log-out" vid="vtoro" onPress={d.izlez} />}<T v="s" style={{ textAlign: 'center' }}>БулВход {VERSIYA}, БУЛАДМИН ЕООД</T></Ekran>;
 }
 

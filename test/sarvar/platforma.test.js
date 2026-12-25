@@ -176,8 +176,8 @@ test('Google и Microsoft: непотвърденият имейл минава 
   const osnova = g.fetch;
   let otgovor;
   vi.stubGlobal('fetch', async (u, i) => (/oauth2\/v2\.0\/token|googleapis/.test(String(u)) && !String(u).includes('test-tenant') ? Response.json({ id_token: `a.${b(otgovor)}.c` }) : osnova(u, i)));
-  async function mini(dostavchik, danni, { state = null } = {}) {
-    const n = await api(`oauth/${dostavchik}/nachalo`), u = new URL(n.kam).searchParams;
+  async function mini(dostavchik, danni, { state = null, oshte = '' } = {}) {
+    const n = await api(`oauth/${dostavchik}/nachalo${oshte}`), u = new URL(n.kam).searchParams;
     otgovor = { aud: u.get('client_id'), nonce: u.get('nonce'), exp: Date.now() / 1000 + 600, ...danni };
     return api(`oauth/${dostavchik}/obratno?code=x&state=${state ?? u.get('state')}`, { biskvitki: n.biskvitki });
   }
@@ -197,6 +197,19 @@ test('Google и Microsoft: непотвърденият имейл минава 
   expect([m.sesiya, m.kam]).toEqual([undefined, '/vhod/?potvardi=firma%40example.com']);
   expect((await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
   expect((await mini('microsoft', chuzhd)).kam).toBe('/profil/'); // вече е свързан
+  // от приложението: направо обратно в него, браузърът остава невлязъл
+  const klyuch = 'd4'.repeat(32), proba = await otpechatak(klyuch), otApp = (danni) => mini('google', danni, { oshte: `?prilozhenie=${proba}` });
+  const a = await otApp(google);
+  expect([a.sesiya, a.kam]).toEqual([undefined, expect.stringMatching(/^bulvhod:\/\/vlizane\?k=[0-9a-f]{64}$/)]);
+  const vleze = (x) => api('vlezprilozhenie', { telo: { k: x.kam.slice(-64), klyuch } }), s = await vleze(a);
+  expect((await api('az', { sesiya: s.sesiya })).x.imeyl).toBe('google@example.com');
+  expect((await otApp({ ...google, aud: 'drug' })).kam).toBe('bulvhod://vlizane?greshka=1');
+  expect((await otApp({ ...google, sub: '2', email: 'nov-app@example.com' })).kam).toMatch(new RegExp(`^/vhod/\\?prilozhenie=${proba}#t=[0-9a-f]{64}$`)); // нов човек: първо условията
+  // с включен код от телефона приложението пита за него
+  const { x } = await api('vtorinachalo', { sesiya: r.sesiya, telo: {} });
+  expect((await api('vtoripotvardi', { sesiya: r.sesiya, telo: { kod: await kod(x.tayna, Math.floor(Date.now() / 30_000)) } })).status).toBe(200);
+  const v = await vleze(await otApp(google));
+  expect([v.x.kod, (await api('az', { sesiya: v.sesiya })).status]).toEqual([true, 401]);
 });
 
 const FIRMA = { ime: 'Проба ЕООД', eik: '000000000', mol: 'Проба', adres: 'гр. Проба', imeyl: 'f@example.com', telefon: '', dds: 20, ddsNomer: 'BG000000000', osnovanie: '', smetki: [{ banka: 'Банка', iban: 'BG80BNBG96611020345678', bic: 'BNBGBGSD', titulyar: 'Проба ЕООД' }], glavna: 0, parviNomer: '0000000124', sastavitel: 'Проба' };
@@ -342,6 +355,14 @@ test('Приложението влиза с еднократен код от б
   expect(r.status).toBe(200);
   expect((await api('az', { sesiya: r.sesiya })).x.imeyl).toBe(m);
   expect((await api('vlezprilozhenie', { telo: { k: nov, klyuch } })).status).toBe(410);
+});
+
+test('Връзката от приложението помни откъде е тръгнала', async () => {
+  const m = chovek(), proba = await otpechatak('e5'.repeat(32)), posledno = () => g.pisma.at(-1).message.body.content;
+  expect((await api('vrazka', { telo: { imeyl: m, prilozhenie: proba } })).status).toBe(200);
+  expect(posledno()).toMatch(new RegExp(`/vhod/\\?prilozhenie=${proba}#t=[0-9a-f]{64}`));
+  await api('vrazka', { telo: { imeyl: chovek(), prilozhenie: '"><b>' } });
+  expect(posledno()).toMatch(/\/vhod\/#t=[0-9a-f]{64}/);
 });
 
 test('Сесията от приложението не отваря операторския панел', async () => {

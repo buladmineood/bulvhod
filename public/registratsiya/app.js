@@ -24,6 +24,8 @@ const tsena = (v) => {
   return c ? `${format(c.obshto)} ${PLANOVE[p].na}${bezDds ? ', без ДДС' : ''}` : 'цената ще се обяви преди първото плащане';
 };
 
+// В приложението за телефон цени и планове не се показват: започва се с основния, а се сменя от сайта.
+const vPrilozhenie = /\bBulVhod\//.test(navigator.userAgent);
 function risuvay() {
   $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><p><a href="/profil/" style="color:#fff">Към профила</a></p><h1>Регистрирайте етажна собственост</h1></div>
   <p>Входът тръгва веднага, с ${usloviya.probniDni} дни пробен период. Пригответе протокола от избора Ви, списъка с идеалните части и парите в касата и по сметките.</p>
@@ -44,10 +46,10 @@ function risuvay() {
     <label for="r-mnozhitel">Дейност с посетители плаща<select id="r-mnozhitel" name="mnozhitel">${opts([['3', '3 пъти'], ['4', '4 пъти'], ['5', '5 пъти']], '3')}</select><small>чл. 51, ал. 5</small></label></div>
     <h3 style="margin:8px 0 0">Месечен бюджет за поддържане, €</h3><div class="poleta">${BYUDZHET.map((k) => pole(`b-${k}`, VID_RAZHOD[k].replace(/^Разходи за /, '').replace(/^./, (c) => c.toUpperCase()), { pari: true, po: true, primer: '0,00' }))}</div></section>
   <section class="karta"><h2>5. Парите днес</h2><p class="s">Колко има в деня на регистрацията. Празно поле е нула.</p><div class="poleta">${pole('s-poddrazhka-kasa', 'В брой, за поддържане, €', { pari: true, po: true })}${pole('s-remont-kasa', 'В брой, за ремонт, €', { pari: true, po: true })}${pole('s-poddrazhka-smetka_poddrazhka', 'По сметката за поддържане, €', { pari: true, po: true })}${pole('s-remont-smetka_remont', 'По сметката за ремонт, €', { pari: true, po: true })}</div></section>
-  <section class="karta"><h2>6. Абонамент</h2><label for="r-plan">Плащане<select id="r-plan" name="plan" data-c="plan">${opts(Object.entries(PLANOVE).filter(([k]) => k === 'mesechen' || usloviya.godishni).map(([k, p]) => [k, p.ime]), 'mesechen')}</select></label>
+  <section class="karta" ${vPrilozhenie && 'hidden'}><h2>6. Абонамент</h2><label for="r-plan">Плащане<select id="r-plan" name="plan" data-c="plan">${opts(Object.entries(PLANOVE).filter(([k]) => k === 'mesechen' || usloviya.godishni).map(([k, p]) => [k, p.ime]), 'mesechen')}</select></label>
     <fieldset>${Object.entries(NIVA).map(([k, p]) => h`<label class="izbor"><input type="radio" name="nivo" value="${k}" ${k === 'osnoven' ? 'checked' : ''}><span><b>${p.ime}</b>, <span data-tsena="${k}"></span><br><span class="s">${p.za}</span></span></label>`)}</fieldset>
     <p class="s">През пробния период не се плаща и са отключени всички функции. Планът се сменя по всяко време. Ако след него няма плащане, още ${usloviya.gratisniDni} дни всичко работи, после касата остава само за четене.</p></section>
-  <section class="karta"><h2>7. Потвърдете от името на входа</h2>
+  <section class="karta"><h2>${vPrilozhenie ? '6' : '7'}. Потвърдете от името на входа</h2>
     <label class="izbor potvardi"><input type="checkbox" name="saglasen" required><span>Общото събрание ме избра да управлявам този вход и данните са верни.</span></label>
     <label class="izbor potvardi"><input type="checkbox" name="usloviya" required><span>Приемам <a href="/usloviya/" target="_blank" rel="noopener">условията за ползване</a> от името на етажната собственост.</span></label>
     <label class="izbor potvardi"><input type="checkbox" name="dogovor" required><span>Приемам <a href="/dogovor/" target="_blank" rel="noopener">договора за обработване на лични данни</a>. БУЛАДМИН пази данните на входа по указания на етажната собственост.</span></label>

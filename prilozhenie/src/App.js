@@ -24,11 +24,12 @@ import { Pari, Moite, MoyaKvitantsiya, RazhodiVhod, Otcheti, Dalzhat, Obekt, Pri
 import { Kalendar, Zaemane, Sabranie } from './ekrani/kalendar';
 import { Ankety, Anketa } from './ekrani/ankety';
 import { Obekti, Deklaratsiya } from './ekrani/deklaratsiya';
+import { DrugVhod } from './ekrani/registratsiya';
 import { Oshte, Izvestiya, Nastroyki, Zayavki, otidi } from './ekrani/oshte';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 const Stek = createNativeStackNavigator(), Tabove = createBottomTabNavigator();
-const EKRANI = { Signal, NovSignal, Gost, Moite, MoyaKvitantsiya, RazhodiVhod, Otcheti, Dalzhat, Obekt, Priemi, Kvitantsiya, Razhodi, Zaemane, Sabranie, Ankety, Anketa, Obekti, Deklaratsiya, Izvestiya, Nastroyki, Zayavki };
+const EKRANI = { Signal, NovSignal, Gost, Moite, MoyaKvitantsiya, RazhodiVhod, Otcheti, Dalzhat, Obekt, Priemi, Kvitantsiya, Razhodi, Zaemane, Sabranie, Ankety, Anketa, Obekti, Deklaratsiya, Izvestiya, Nastroyki, Zayavki, DrugVhod };
 const TABOVE = [['Nachaloto', 'Начало', 'layout-dashboard', Nachalo], ['Signalite', 'Сигнали', 'wrench', Signali], ['Parite', 'Пари', 'wallet', Pari], ['Kalendarat', 'Календар', 'calendar-days', Kalendar], ['Oshte', 'Още', 'menu', Oshte]];
 
 function Osnovno() {

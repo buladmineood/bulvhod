@@ -1,50 +1,49 @@
 // Влизане, код от телефона, условия и заключеният екран.
 import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
-import * as Crypto from 'expo-crypto';
-import * as WebBrowser from 'expo-web-browser';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { SvgXml } from 'react-native-svg';
 import { Ekran, Karta, T, Kopche, Vrazka, Pole, Otmetka, Greshka, List, Red, useDeystvie } from '../chasti';
 import { useDanni } from '../danni';
 import { useVid } from '../vid';
 import { SAYT, prati } from '../vrazka';
+import { prezBrauzara, poImeyl } from '../vlez';
+import { NameriVhod } from './registratsiya';
 import { ROLI } from '../../../public/obshto/demo.js';
 
 const ZNAK = (t) => `<svg viewBox="0 0 48.5 56" xmlns="http://www.w3.org/2000/svg"><path fill="#e3b04b" d="M2.5 0H10.5a2.5 2.5 0 0 1 2.5 2.5V53.5a2.5 2.5 0 0 1-2.5 2.5H2.5a2.5 2.5 0 0 1-2.5-2.5V2.5a2.5 2.5 0 0 1 2.5-2.5Z"/><path fill="${t}" d="M19 0H32.4a13.1 13.1 0 0 1 13.1 13.1V13.15a13.1 13.1 0 0 1-13.1 13.1H19a2.5 2.5 0 0 1-2.5-2.5V2.5a2.5 2.5 0 0 1 2.5-2.5Z"/><path fill="${t}" d="M19 29.75H35.4a13.1 13.1 0 0 1 13.1 13.1V42.9a13.1 13.1 0 0 1-13.1 13.1H19a2.5 2.5 0 0 1-2.5-2.5V32.25a2.5 2.5 0 0 1 2.5-2.5Z"/></svg>`;
 export function Znakat({ n = 44 }) { const c = useVid(); return <SvgXml xml={ZNAK(c.tekst)} width={n * 0.866} height={n} accessibilityLabel="БулВход" />; }
 const Glava = ({ t, pod }) => <View style={{ gap: 14, marginTop: 26, marginBottom: 6 }}><Znakat /><T v="h1">{t}</T>{Boolean(pod) && <T tih>{pod}</T>}</View>;
 
-const base64url = (x) => x.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-/** Влизане през браузъра: Google, Microsoft, връзка по имейл или парола, както на сайта. Връща false, ако човекът се е отказал. */
-async function prezBrauzara() {
-  const klyuch = [...Crypto.getRandomBytes(32)].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const proba = base64url(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, klyuch, { encoding: Crypto.CryptoEncoding.BASE64 }));
-  const r = await WebBrowser.openAuthSessionAsync(`${SAYT}/vhod/?prilozhenie=${proba}`, 'bulvhod://vlizane');
-  if (r.type !== 'success') return false;
-  const k = /[?&]k=([0-9a-f]{64})/.exec(r.url)?.[1];
-  if (!k) throw new Error('Влизането не завърши. Опитайте пак.');
-  await prati('vlezprilozhenie', { k, klyuch });
-  return true;
+/** Нов профил или забравена парола: сървърът праща връзка, която връща в приложението. */
+function PoImeyl({ nachalen, otvoren, zatvori }) {
+  const x = useDeystvie(), [m, setM] = useState(nachalen), [praten, setPraten] = useState(null);
+  const pusni = () => x.pravi(async () => { const i = m.trim(); await poImeyl(i); setPraten(i); });
+  return <List otvoren={otvoren} zatvori={() => { setPraten(null); zatvori(); }} zaglavie={praten ? 'Проверете пощата си' : 'Връзка по имейл'}>{praten
+    ? <><T>Изпратихме връзка на {praten}. Отворете я на този телефон: ще потвърдите имейла си, ще изберете парола и ще се върнете тук.</T><T v="s">Няма писмо? Вижте в „Спам“ или опитайте пак след няколко минути.</T><Kopche t="Добре" onPress={() => { setPraten(null); zatvori(); }} /></>
+    : <><T>За нов профил и за забравена парола. Пишем Ви връзка, с която влизате.</T><Pole etiket="Вашият имейл" value={m} onChangeText={setM} keyboardType="email-address" autoCapitalize="none" autoComplete="email" autoCorrect={false} returnKeyType="send" onSubmitEditing={pusni} /><Greshka t={x.greshka} /><Kopche t="Изпратете връзка" ik="mail" zaeto={x.zaeto} onPress={pusni} /></>}</List>;
 }
 
 export function Vlizane() {
   const d = useDanni(), c = useVid(), x = useDeystvie(), [imeyl, setImeyl] = useState(''), [parola, setParola] = useState(''), [primer, setPrimer] = useState(false), pole = useRef(null);
-  const vlez = () => x.pravi(async () => {
+  const [koy, setKoy] = useState(null), [nov, setNov] = useState(false), sas = (d2) => { setKoy(d2); x.pravi(async () => { if (await prezBrauzara(d2)) await d.vlyazah(); }); };
+  const vlez = () => { setKoy('parola'); x.pravi(async () => {
     if (!imeyl.trim() || !parola) throw new Error('Въведете имейла и паролата си.');
     await prati('parola', { imeyl: imeyl.trim(), parola, zapomni: true });
     setParola(''); await d.vlyazah();
-  });
+  }); };
   return <Ekran gore bezObnovyavane>
     <Glava t="Влезте в БулВход" pod="Таксите, сигналите и решенията на Вашия вход." />
-    <Kopche t="Продължете през браузъра" ik="key-round" zaeto={x.zaeto && !parola} spryano={x.zaeto} onPress={() => { setParola(''); x.pravi(async () => { if (await prezBrauzara()) await d.vlyazah(); }); }} />
-    <T v="s">С Google, Microsoft, връзка по имейл или парола. След влизането се връщате тук.</T>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 }}><View style={{ flex: 1, height: 1, backgroundColor: c.liniya }} /><T v="s">или направо с парола</T><View style={{ flex: 1, height: 1, backgroundColor: c.liniya }} /></View>
+    <Kopche t="Продължете с Google" ik="google" vid="vtoro" zaeto={x.zaeto && koy === 'google'} spryano={x.zaeto} onPress={() => sas('google')} />
+    <Kopche t="Продължете с Microsoft" ik="microsoft" vid="vtoro" zaeto={x.zaeto && koy === 'microsoft'} spryano={x.zaeto} onPress={() => sas('microsoft')} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 }}><View style={{ flex: 1, height: 1, backgroundColor: c.liniya }} /><T v="s">или с имейл и парола</T><View style={{ flex: 1, height: 1, backgroundColor: c.liniya }} /></View>
     <Pole etiket="Имейл" value={imeyl} onChangeText={setImeyl} keyboardType="email-address" autoCapitalize="none" autoComplete="email" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => pole.current?.focus()} />
     <Pole etiket="Парола" ref={pole} value={parola} onChangeText={setParola} secureTextEntry autoCapitalize="none" autoComplete="current-password" returnKeyType="go" onSubmitEditing={vlez} />
     <Greshka t={x.greshka} />
-    <Kopche t="Влезте" vid="vtoro" zaeto={x.zaeto && Boolean(parola)} spryano={x.zaeto} onPress={vlez} />
-    <Karta vid="nebe" style={{ marginTop: 12 }}><T v="h2">Още нямате профил?</T><T>Разгледайте примерен вход с измислени хора. Нищо не се записва и не излиза от телефона.</T><Vrazka t="Отворете примерния вход" onPress={() => setPrimer(true)} /></Karta>
+    <Kopche t="Влезте" zaeto={x.zaeto && koy === 'parola'} spryano={x.zaeto} onPress={vlez} />
+    <Vrazka t="Нов профил или забравена парола" onPress={() => setNov(true)} />
+    <PoImeyl key={nov ? 1 : 0} nachalen={imeyl} otvoren={nov} zatvori={() => setNov(false)} />
+    <Karta vid="nebe" style={{ marginTop: 12 }}><T v="h2">Първо искате да разгледате?</T><T>Има примерен вход с измислени хора. Нищо не се записва и не излиза от телефона.</T><Vrazka t="Отворете примерния вход" onPress={() => setPrimer(true)} /></Karta>
     <Vrazka t="Лични данни" onPress={() => Linking.openURL(`${SAYT}/poveritelnost/`)} />
     <List otvoren={primer} zatvori={() => setPrimer(false)} zaglavie="Гледайте примера като">
       <View>{[['sobstvenik', 'user', 'Своите задължения, сигнали и анкети'], ['domoupravitel', 'layout-dashboard', 'Какво чака, сигнали, разходи, кой дължи'], ['kasier', 'wallet', 'Приема плащания с квитанция'], ['kontrolyor', 'shield-check', 'Вижда всичко, без да променя']].map(([r, ik, pod], i) => <Red key={r} ik={ik} t={ROLI[r][1]} pod={pod} posleden={i === 3} onPress={() => { setPrimer(false); d.primer(r); }} />)}</View>
@@ -89,8 +88,8 @@ export function Zaklyucheno() {
 
 export function BezVhod() {
   const d = useDanni(), z = d.az?.zayavki ?? [];
-  return <Ekran gore><Glava t={z.length ? 'Заявката Ви чака' : 'Още нямате вход'} pod={z.length ? 'Домоуправителят ще я прегледа. Щом Ви даде достъп, входът се отваря тук.' : 'Домоуправителят Ви кани по имейл или Вие търсите входа си и пращате заявка от сайта.'} />
-    <T v="s">Влезли сте с {d.az?.imeyl}.</T><Kopche t="Проверете пак" zaeto={d.obnovyava} onPress={() => d.obnovi()} /><Kopche t="Намерете входа си на сайта" vid="vtoro" onPress={() => Linking.openURL(`${SAYT}/profil/`)} /><Vrazka t="Излезте" onPress={d.izlez} /></Ekran>;
+  return <Ekran gore><Glava t={z.length ? 'Заявката Ви чака' : 'Още нямате вход'} pod={z.length ? 'Домоуправителят ще я прегледа. Щом Ви даде достъп, входът се отваря тук.' : 'Домоуправителят Ви кани по имейл или Вие намирате входа си и искате достъп.'} />
+    <NameriVhod /><Kopche t="Проверете пак" vid="vtoro" zaeto={d.obnovyava} onPress={() => d.obnovi()} /><T v="s">Влезли сте с {d.az?.imeyl}.</T><Vrazka t="Излезте" onPress={d.izlez} /></Ekran>;
 }
 export function NyamaVrazka() {
   const d = useDanni();

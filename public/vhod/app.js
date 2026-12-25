@@ -68,7 +68,7 @@ forma('#f-parola', async () => { const r = await prati('parola', { imeyl: $('#im
 forma('#f-imeyl', async () => { const m = $('#imeyl').value.trim(), r = await prati('vrazka', { imeyl: m }); if (r.t) await otvori(r.t); else prateno(m); });
 forma('#f-nova', async () => vlyazoh(await prati('aktivirai', { t, parola: $('#nova').value, ...izbori() })));
 forma('#f-usloviya', async () => { await prati('priemi', { usloviya: true }); vlyazoh(); });
-forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
+forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t, prilozhenie: q.get('prilozhenie') }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
 $('#bez-parola').addEventListener('click', async () => { if (!$('#u-nova input').reportValidity()) return; try { vlyazoh(await prati('aktivirai', { t, ...izbori() })); } catch (g) { $('#obshta').textContent = g.message; } });
 $('#s-zabravena').addEventListener('click', () => poiskay(false));
 $('#s-nov').addEventListener('click', () => poiskay(true));
@@ -85,6 +85,7 @@ async function kamPrilozhenieto(proba) {
     try { location.assign(`bulvhod://vlizane?k=${(await prati('prilozhenie', { proba })).k}`); } catch (g) { $('#obshta').textContent = g.message; }
     e.target.disabled = false;
   };
+  $('#na-sayta').onclick = () => location.assign('/profil/');
   $('#drug-profil').onclick = async () => { await prati('izlez').catch(() => {}); pomniKam(`/vhod/?prilozhenie=${proba}`); vhod(); };
   return true;
 }
@@ -107,7 +108,11 @@ if (primer) {
   });
 }
 if (otvoren === false) { ekran('prateno', 'Входът още не е отворен', 'Подготвяме платформата. Влизането ще започне скоро.'); $('[data-ekran=prateno] .link').hidden = true; }
-else if (zheton) await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+else if (zheton) {
+  // Нов човек, тръгнал от приложението: след условията се връща в него.
+  if (/^[\w-]{43}$/.test(q.get('prilozhenie') ?? '')) pomniKam(`/vhod/?prilozhenie=${q.get('prilozhenie')}`);
+  await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+}
 else if (q.has('kod')) iskaKod();
 else if (/^[\w-]{43}$/.test(q.get('prilozhenie') ?? '')) { if (!(await kamPrilozhenieto(q.get('prilozhenie')).catch((g) => { vhod(); $('#obshta').textContent = g.message; return true; }))) vhod(); }
 else if (q.has('usloviya')) ekran('usloviya', 'Преди да продължите', 'Условията за ползване са нови. Прочетете ги и решете дали да ги приемете.');

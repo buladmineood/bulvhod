@@ -1,6 +1,6 @@
 // Състоянието на приложението: кой е влязъл, кой вход гледа и последните данни, които остават и без мрежа.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { cheti, prati, kachi, pusniPrimer, ePrimer } from './vrazka';
@@ -8,6 +8,7 @@ import { sastoyanie } from '../../public/kasa/src/dnevnik.js';
 import { dnesVSofia } from '../../public/kasa/src/dati.js';
 import { moga } from '../../public/portal/src/prava.js';
 import { sledi, neSledi } from './izvestiya';
+import { zavarshi, zabraviProbata } from './vlez';
 import { izchistiSnimki } from './snimki';
 
 const K = createContext(null);
@@ -130,7 +131,14 @@ export function Danni({ children }) {
   }, [zapishi]);
 
   // ---- вход и изход
-  const vlyazah = useCallback(async () => { setFaza('zarezhda'); vreme.current = Date.now(); await obnovi(); }, [obnovi]);
+  const vlyazah = useCallback(async () => { setFaza('zarezhda'); vreme.current = Date.now(); zabraviProbata(); await obnovi(); }, [obnovi]);
+  // Връщане от браузъра или от връзка в писмо, и когато приложението е било спряно междувременно.
+  useEffect(() => {
+    const vrashtane = (u) => zavarshi(u).then((da) => { if (!da) return; if (ePrimer()) pusniPrimer(null); return vlyazah(); }).catch((g) => kazhi(g.message, 'zle'));
+    Linking.getInitialURL().then((u) => u && vrashtane(u)).catch(() => {});
+    const s = Linking.addEventListener('url', ({ url }) => vrashtane(url));
+    return () => s.remove();
+  }, [vlyazah, kazhi]);
   const izlez = useCallback(async () => {
     if (ePrimer()) { pusniPrimer(null); setNastroyki({}); setAz(null); setX(null); setIzv(null); setFaza('zarezhda'); return trugni(); }
     await prati('izlez').catch(() => {});

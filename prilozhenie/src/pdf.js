@@ -24,7 +24,7 @@ export function usePdf() {
   /** Вика се веднъж, когато екранът е готов. */
   const kogatoGotov = (f) => { zaGotov.current = f; if (!izvikano.current) { izvikano.current = true; setTimeout(() => zaGotov.current?.(), 400); } };
   const greshka = () => chaka.current?.ne(new Error('Документът не се направи. Проверете интернета и опитайте пак.'));
-  const skrit = iskan ? <View style={{ width: 1, height: 1, opacity: 0, position: 'absolute' }} pointerEvents="none"><WebView source={{ uri: STRANITSA }} originWhitelist={[SAYT]} incognito
+  const skrit = iskan ? <View style={{ width: 1, height: 1, opacity: 0, position: 'absolute' }} pointerEvents="none"><WebView source={{ uri: STRANITSA }} originWhitelist={[SAYT]}
     injectedJavaScript={`window.napraviPdf(${JSON.stringify(iskan).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ')}); true;`}
     onMessage={(e) => { let x; try { x = JSON.parse(e.nativeEvent.data); } catch { return; } if (x.pdf) chaka.current?.da(x.pdf); else greshka(); }} onError={greshka} onHttpError={greshka} /></View> : null;
   return { napravi, spodeli, kogatoGotov, skrit };
