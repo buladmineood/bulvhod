@@ -229,7 +229,7 @@ export default {
     }
 
     // Обявените цени и пробният срок, за началната страница.
-    if (put.length === 1 && put[0] === 'tseni' && !pishe) return otgovor(await platforma.usloviya(), 200, { 'Cache-Control': 'public, max-age=300' });
+    if (put.length === 1 && put[0] === 'tseni' && !pishe) return otgovor(await platforma.usloviya(), 200, { 'Cache-Control': 'no-store' });
 
     // ---- без профил: стикерът с QR и проверката на издаден документ
     if (['stikar', 'spravka'].includes(put[0]) && put.length === 3) {
