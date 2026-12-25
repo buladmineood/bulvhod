@@ -21,11 +21,19 @@ jobs:
       - name: Кодът (хранилището е със SHA-256, което actions/checkout не изтегля)
         working-directory: ${{ github.workspace }}
         run: git init -q --object-format=sha256 . && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+      - uses: actions/cache@v4
+        id: gotov
+        with:
+          path: prilozhenie/bulvhod-test.apk
+          key: apk-${{ hashFiles('prilozhenie/src/**', 'prilozhenie/assets/**', 'prilozhenie/*.js*', 'public/kasa/src/**', 'public/portal/src/**', 'public/obshto/*.js') }}
       - uses: actions/setup-node@v5
+        if: steps.gotov.outputs.cache-hit != 'true'
         with: { node-version: 24, cache: npm, cache-dependency-path: prilozhenie/package-lock.json }
       - uses: actions/setup-java@v5
+        if: steps.gotov.outputs.cache-hit != 'true'
         with: { distribution: temurin, java-version: 17 }
       - uses: actions/cache@v4
+        if: steps.gotov.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.gradle/caches
@@ -33,11 +41,16 @@ jobs:
           key: gradle-${{ hashFiles('prilozhenie/package-lock.json', 'prilozhenie/app.json') }}
           restore-keys: gradle-
       - run: npm ci --no-audit --no-fund
+        if: steps.gotov.outputs.cache-hit != 'true'
       - run: npx expo prebuild --platform android --no-install
+        if: steps.gotov.outputs.cache-hit != 'true'
       - name: Сглобяване
+        if: steps.gotov.outputs.cache-hit != 'true'
         working-directory: prilozhenie/android
         run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
-      - run: cp android/app/build/outputs/apk/release/app-release.apk bulvhod-test.apk && ls -la bulvhod-test.apk && "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | tail -1)/aapt2 dump badging bulvhod-test.apk | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label:"
+      - run: cp android/app/build/outputs/apk/release/app-release.apk bulvhod-test.apk
+        if: steps.gotov.outputs.cache-hit != 'true'
+      - run: ls -la bulvhod-test.apk && "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | tail -1)/aapt2 dump badging bulvhod-test.apk | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label:"
       - uses: actions/upload-artifact@v4
         with: { name: bulvhod-test, path: prilozhenie/bulvhod-test.apk, retention-days: 30 }
   otvori:
@@ -62,6 +75,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           script: node prilozhenie/proba/emulator.mjs bulvhod-test.apk
       - uses: actions/upload-artifact@v4

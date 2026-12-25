@@ -15,12 +15,15 @@ function nameri(t) {
   const r = [...darvo().matchAll(/<node [^>]*>/g)].map(([x]) => ({ t: chisto(/ text="([^"]*)"/.exec(x)[1]), o: chisto(/content-desc="([^"]*)"/.exec(x)[1]), b: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x).slice(1).map(Number) }));
   return r.findLast((x) => x.t === t || x.o === t) ?? r.findLast((x) => x.t.startsWith(t) || x.o.startsWith(t));
 }
-async function vizh(t, sek = 20) { for (const kray = Date.now() + sek * 1000; Date.now() < kray; await chakay(500)) { const x = nameri(t); if (x) return x; } throw new Error(`Няма „${t}“ на екрана`); }
+/** Прозорец на самия Android върху приложението: „Wait“ го маха. Спряло наше приложение се хваща от дневника накрая. */
+function sistemen() { const x = nameri('Wait'); if (x) sh('input', 'tap', String((x.b[0] + x.b[2]) >> 1), String((x.b[1] + x.b[3]) >> 1)); }
+async function vizh(t, sek = 20) { for (const kray = Date.now() + sek * 1000; Date.now() < kray; await chakay(500)) { const x = nameri(t); if (x) return x; sistemen(); } throw new Error(`Няма „${t}“ на екрана`); }
 async function natisni(t) { const { b } = await vizh(t); sh('input', 'tap', String((b[0] + b[2]) >> 1), String((b[1] + b[3]) >> 1)); await chakay(900); }
 async function stapka(ime, f) { try { await f(); console.log('ok ', ime); } catch (g) { zle++; console.log('ZLE', ime, g.message); } snimka(ime); }
 const nadolu = async () => { sh('input', 'swipe', '540', '1700', '540', '600', '300'); await chakay(700); };
 const nazad = async () => { sh('input', 'keyevent', '4'); await chakay(800); };
 
+sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); // бавният емулатор показва „isn't responding“ за собствения си начален екран
 adb('install', '-r', apk);
 adb('logcat', '-c');
 await stapka('vhod', async () => { sh('monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'); await vizh('Влезте в БулВход', 60); });
@@ -40,5 +43,5 @@ await stapka('parola', async () => { await natisni('Имейл'); sh('input', 't
 const d = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ReactNativeJS:V').toString();
 writeFileSync('ekrani/dnevnik.txt', d);
 console.log(d.split('\n').slice(-30).join('\n'));
-if (/FATAL EXCEPTION/.test(d)) { console.log('Приложението е спряло.'); zle++; }
+if (/FATAL EXCEPTION/.test(d) || /ANR in eu\.bulvhod\.app/.test(adb('logcat', '-d', '-s', 'ActivityManager:E').toString())) { console.log('Приложението е спряло.'); zle++; }
 process.exit(zle ? 1 : 0);
