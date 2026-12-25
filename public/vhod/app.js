@@ -1,4 +1,4 @@
-import { cheti, prati, sledVlizane } from '../obshto/api.js';
+import { cheti, prati, sledVlizane, pomniKam } from '../obshto/api.js';
 import { pokazhiChas, pokazhiData } from '../kasa/src/dati.js';
 import { h, parche, $ } from '../kasa/src/html.js';
 import { VERSII } from '../obshto/versii.js';
@@ -68,11 +68,27 @@ forma('#f-parola', async () => { const r = await prati('parola', { imeyl: $('#im
 forma('#f-imeyl', async () => { const m = $('#imeyl').value.trim(), r = await prati('vrazka', { imeyl: m }); if (r.t) await otvori(r.t); else prateno(m); });
 forma('#f-nova', async () => vlyazoh(await prati('aktivirai', { t, parola: $('#nova').value, ...izbori() })));
 forma('#f-usloviya', async () => { await prati('priemi', { usloviya: true }); vlyazoh(); });
-forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
+forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t, prilozhenie: q.get('prilozhenie') }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
 $('#bez-parola').addEventListener('click', async () => { if (!$('#u-nova input').reportValidity()) return; try { vlyazoh(await prati('aktivirai', { t, ...izbori() })); } catch (g) { $('#obshta').textContent = g.message; } });
 $('#s-zabravena').addEventListener('click', () => poiskay(false));
 $('#s-nov').addEventListener('click', () => poiskay(true));
 for (const b of document.querySelectorAll('[data-nazad]')) b.addEventListener('click', vhod);
+
+/** Приложението за телефон е отворило тази страница: влезлият потвърждава и се връща в него с еднократен код. */
+async function kamPrilozhenieto(proba) {
+  const az = await cheti('profil').catch((g) => { if (g.status === 401) return null; throw g; });
+  if (!az) { pomniKam(`/vhod/?prilozhenie=${proba}`); return false; }
+  if (!az.usloviya) { pomniKam(`/vhod/?prilozhenie=${proba}`); ekran('usloviya', 'Преди да продължите', 'Условията за ползване са нови. Прочетете ги и решете дали да ги приемете.'); return true; }
+  ekran('prilozhenie', 'Влизане в приложението', `Приложението БулВход на този телефон ще се отвори с профила ${az.imeyl}. Продължете само ако Вие сте го пуснали.`);
+  $('#kam-prilozhenie').onclick = async (e) => {
+    e.target.disabled = true;
+    try { location.assign(`bulvhod://vlizane?k=${(await prati('prilozhenie', { proba })).k}`); } catch (g) { $('#obshta').textContent = g.message; }
+    e.target.disabled = false;
+  };
+  $('#na-sayta').onclick = () => location.assign('/profil/');
+  $('#drug-profil').onclick = async () => { await prati('izlez').catch(() => {}); pomniKam(`/vhod/?prilozhenie=${proba}`); vhod(); };
+  return true;
+}
 
 const q = new URLSearchParams(location.search), otPismo = () => /^#t=([0-9a-f]{64})$/.exec(location.hash)?.[1];
 const zheton = otPismo();
@@ -92,8 +108,13 @@ if (primer) {
   });
 }
 if (otvoren === false) { ekran('prateno', 'Входът още не е отворен', 'Подготвяме платформата. Влизането ще започне скоро.'); $('[data-ekran=prateno] .link').hidden = true; }
-else if (zheton) await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+else if (zheton) {
+  // Нов човек, тръгнал от приложението: след условията се връща в него.
+  if (/^[\w-]{43}$/.test(q.get('prilozhenie') ?? '')) pomniKam(`/vhod/?prilozhenie=${q.get('prilozhenie')}`);
+  await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+}
 else if (q.has('kod')) iskaKod();
+else if (/^[\w-]{43}$/.test(q.get('prilozhenie') ?? '')) { if (!(await kamPrilozhenieto(q.get('prilozhenie')).catch((g) => { vhod(); $('#obshta').textContent = g.message; return true; }))) vhod(); }
 else if (q.has('usloviya')) ekran('usloviya', 'Преди да продължите', 'Условията за ползване са нови. Прочетете ги и решете дали да ги приемете.');
 else if (q.has('potvardi')) ekran('prateno', 'Потвърдете имейла си', `Изпратихме връзка на ${sNachalo}. Отворете я в този браузър и следващия път ще влизате направо.`);
 else { vhod(); if (sNachalo) $('#obshta').textContent = 'Влизането не завърши. Опитайте пак или влезте с имейл.'; }

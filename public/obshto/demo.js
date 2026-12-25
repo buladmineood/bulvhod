@@ -20,7 +20,10 @@ const DNES = '2027-01-04', SEGA = Date.parse(`${DNES}T10:00:00Z`), DEN = 86_400_
 spriChasovnika(SEGA); // измислените суми и дати са верни само в този ден
 export const ROLI = { domoupravitel: ['u2', 'Домоуправител'], kasier: ['u6', 'Касиер'], sobstvenik: ['u1', 'Собственик'], kontrolyor: ['u3', 'Контрольор'] };
 const NIVO = 'razshiren', PAMET = 'bulvhod-demo-2', OBEKT = '3'; // апартаментът на Мария, по който вървят стъпките
-const q = new URLSearchParams(location.search), rolya = Object.hasOwn(ROLI, q.get('demo')) ? q.get('demo') : 'domoupravitel';
+const q = new URLSearchParams(globalThis.location?.search ?? '');
+let rolya = Object.hasOwn(ROLI, q.get('demo')) ? q.get('demo') : 'domoupravitel';
+/** Приложението за телефон няма адрес: сменя ролята оттук. */
+export function kato(r) { rolya = Object.hasOwn(ROLI, r) ? r : 'domoupravitel'; spriChasovnika(SEGA); }
 
 const profil = (dni, nachin) => ({ profil: true, aktiviran: SEGA - 300 * DEN, posledno: SEGA - dni * DEN, nachin, pokana: null });
 const nachalo = () => { const portal = primerPortal(), kasa = primerKasa(); return {
@@ -180,7 +183,7 @@ export function pokazhi() {
   }
   const css = document.createElement('link');
   css.rel = 'stylesheet';
-  css.href = new URL('demo.css', import.meta.url).href;
+  css.href = '/obshto/demo.css';
   document.head.append(css);
   const el = document.createElement('div'), vKasa = location.pathname.startsWith('/kasa');
   el.id = 'demo-lenta';

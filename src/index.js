@@ -34,12 +34,15 @@ async function ednakvi(a, b) {
   const [x, y] = await Promise.all([a, b].map(async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))));
   return x.reduce((r, v, i) => r | (v ^ y[i]), 0) === 0;
 }
+const otpechatakUrl = async (t) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const otBiskvitka = (req, ime) => new RegExp(`(?:^|;\\s*)${ime}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.get('Cookie') ?? '')?.[1] ?? null;
 const biskvitka = (url, token, sekundi, ime = 'sesiya') => `${ime}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sekundi}${url.protocol === 'https:' ? '; Secure' : ''}`;
 
 /** „Chrome на Windows“: колкото човек да познае устройството си. */
 function ustroystvoNa(req) {
-  const u = req.headers.get('User-Agent') ?? '', koe = (d) => d.find(([re]) => re.test(u))?.[1];
+  const u = req.headers.get('User-Agent') ?? '', prilozhenie = /^BulVhod\/[\d.]+ \((Android|iOS)/.exec(u)?.[1];
+  if (prilozhenie) return `Приложението на ${prilozhenie === 'iOS' ? 'iPhone' : 'Android'}`;
+  const koe = (d) => d.find(([re]) => re.test(u))?.[1];
   const b = koe([[/Edg/, 'Edge'], [/OPR|Opera/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]) ?? 'Браузър';
   const o = koe([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Mac OS/, 'Mac'], [/Linux/, 'Linux']]);
   return o ? `${b} на ${o}` : b;
@@ -89,10 +92,11 @@ export default {
       if (!r.greshka) await registar.obnovi(PRIMEREN, await vhod(PRIMEREN).imeyli());
       return r;
     };
-    const izpratiVrazka = async (imeyl, bezGranitsa = false) => {
+    const otpechatakLi = (x) => (/^[\w-]{43}$/.test(x ?? '') ? x : null); // от приложението за телефон, за ключа, който знае само то
+    const izpratiVrazka = async (imeyl, bezGranitsa = false, prilozhenie = null) => {
       const v = await registar.novaVrazka(imeyl, { ip, bezGranitsa });
       // Без изчакване: по времето на отговора не личи дали писмото е изпратено.
-      if (v) ctx.waitUntil(pisma.pratiVrazka(env, imeyl, v));
+      if (v) ctx.waitUntil(pisma.pratiVrazka(env, imeyl, { ...v, prilozhenie }));
       return v;
     };
     const klyuchUstroystvo = otBiskvitka(req, 'ustroystvo') ?? slucheen(), otkade = (zapomni) => ({ ustroystvo: ustroystvoNa(req), klyuchUstroystvo, zapomni: zapomni === true });
@@ -144,14 +148,16 @@ export default {
       if (put[2] === 'nachalo') {
         // От профила: същият човек си свързва още един начин за вход.
         const sesiya = url.searchParams.has('svarzhi') && otBiskvitka(req, 'sesiya'), profil = sesiya && (await registar.koy(sesiya))?.imeyl;
-        const r = await oauth.nachalo(env, url, put[1], (d) => registar.zapomni({ ...d, profil: profil || null, zapomni: url.searchParams.has('zapomni') }));
+        const prilozhenie = otpechatakLi(url.searchParams.get('prilozhenie'));
+        const r = await oauth.nachalo(env, url, put[1], (d) => registar.zapomni({ ...d, oauthPrilozhenie: prilozhenie, profil: (!prilozhenie && profil) || null, zapomni: url.searchParams.has('zapomni') }));
         return r ? kam(r.kam, biskvitka(url, r.state, 600, 'oauth')) : kam('/vhod/?greshka=dostavchik');
       }
       if (put[2] === 'obratno') {
         const iztriy = biskvitka(url, '', 0, 'oauth'), state = url.searchParams.get('state') ?? '';
         const zapomneno = state && state === otBiskvitka(req, 'oauth') ? await registar.vzemi(state) : null;
         const c = zapomneno && (await oauth.kray(env, url, put[1], zapomneno));
-        if (!c) return kam('/vhod/?greshka=dostavchik', iztriy);
+        const vPrilozhenie = zapomneno?.oauthPrilozhenie;
+        if (!c) return kam(vPrilozhenie ? 'bulvhod://vlizane?greshka=1' : '/vhod/?greshka=dostavchik', iztriy);
         const svarzan = await registar.svarzaniyat(c.klyuch);
         if (zapomneno.profil) {
           const token = otBiskvitka(req, 'sesiya'), az = token && (await registar.koy(token));
@@ -170,9 +176,11 @@ export default {
           // Нов човек: имейлът е доказан, но профил има чак след приемане на условията.
           const v = await registar.novaVrazka(m, { ip, bezGranitsa: true, nachin: put[1], ime: c.ime });
           if (!v) return kam('/vhod/?greshka=dostavchik', iztriy);
-          return kam(`/vhod/#t=${v.t}`, iztriy, biskvitka(url, await registar.zapomni({ svarzhi: c.klyuch, imeyl: m }, DEN), DEN / 1000, 'svarzhi'));
+          return kam(`/vhod/${vPrilozhenie ? `?prilozhenie=${vPrilozhenie}` : ''}#t=${v.t}`, iztriy, biskvitka(url, await registar.zapomni({ svarzhi: c.klyuch, imeyl: m }, DEN), DEN / 1000, 'svarzhi'));
         }
         if (!svarzan) await registar.svarzhi(c.klyuch, m);
+        // Браузърът остава невлязъл; кода от телефона, ако е включен, го пита самото приложение.
+        if (vPrilozhenie) return kam(`bulvhod://vlizane?k=${await registar.zapomni({ prilozhenie: vPrilozhenie, imeyl: m, iskaKod: true }, 2 * 60_000)}`, iztriy);
         const s = await registar.sesiya(m, put[1], c.ime, otkade(zapomneno.zapomni));
         return kam(s.chakaKod ? '/vhod/?kod=1' : '/profil/', iztriy, ...sledVhod(s, m, zapomneno.zapomni));
       }
@@ -185,7 +193,7 @@ export default {
           if (!imeylLi(imeyl)) return otkaz(422, 'Въведете имейл като ime@primer.bg.');
           if (env.PRIMER && await registar.prazen()) await napalniPrimera();
           const samoPrimer = Boolean(env.PRIMER) && (await registar.vhodove(imeyl)).includes(PRIMEREN);
-          const v = await izpratiVrazka(imeyl, samoPrimer);
+          const v = await izpratiVrazka(imeyl, samoPrimer, otpechatakLi(t.prilozhenie));
           return otgovor({ ok: true, ...(v && env.PRIMER && { t: v.t }) }); // на екрана излиза само при локална работа
         }
         // Жетонът идва в тялото, за да не остава в адреси и дневници.
@@ -196,7 +204,7 @@ export default {
         case 'novavrazka': {
           const v = await registar.vizhVrazka(String(t.t ?? ''));
           if (!v) return otkaz(410, 'Тази връзка вече е използвана. Въведете имейла си, за да получите нова.');
-          const n = await izpratiVrazka(v.imeyl);
+          const n = await izpratiVrazka(v.imeyl, false, otpechatakLi(t.prilozhenie));
           return n ? otgovor({ ok: true, imeyl: v.imeyl, ...(env.PRIMER && { t: n.t }) }) : otkaz(429, 'Поискахте твърде много връзки. Опитайте след час.');
         }
         case 'aktivirai': {
@@ -219,6 +227,12 @@ export default {
           if (spryan) return otkaz(429, 'Твърде много опити. Изчакайте 15 минути или поискайте връзка от „Забравена парола“.');
           if (!(await parolnik().proveri(String(t.parola ?? '').slice(0, 200), parola))) return otkaz(401, 'Имейлът или паролата не са верни. Ако нямате парола, поискайте връзка от „Забравена парола“.');
           return vlyazal(await registar.vernaParola(imeyl, otkade(t.zapomni)), imeyl, t.zapomni);
+        }
+        // Приложението за телефон влиза с еднократния код от браузъра. Само то знае ключа, с който е започнало.
+        case 'vlezprilozhenie': {
+          const x = await registar.vzemi(String(t.k ?? ''));
+          if (!x?.prilozhenie || !(await ednakvi(x.prilozhenie, await otpechatakUrl(String(t.klyuch ?? '').slice(0, 200))))) return otkaz(410, 'Влизането не завърши. Опитайте пак от приложението.');
+          return vlyazal(await registar.sesiya(x.imeyl, 'prilozhenie', '', { ...otkade(true), sKod: !x.iskaKod }), x.imeyl, true);
         }
         case 'izlez': {
           const token = otBiskvitka(req, 'sesiya');
@@ -295,6 +309,11 @@ export default {
           if (ime === '') return otkaz(422, 'Въведете името си.');
           await registar.promeniProfil(imeyl, { ime, ...(typeof t.pismoNovo === 'boolean' && { pismoNovo: t.pismoNovo }) });
           return otgovor(await registar.profil(imeyl));
+        }
+        // Влезлият в браузъра пуска приложението на същия телефон. Кодът важи две минути и само веднъж.
+        case 'POST prilozhenie': {
+          if (!otpechatakLi(t.proba)) return otkaz(422, 'Започнете влизането от приложението.');
+          return otgovor({ k: await registar.zapomni({ prilozhenie: t.proba, imeyl }, 2 * 60_000) });
         }
         // ---- код от телефона
         case 'POST vtorinachalo': return kato(await registar.vtoriNachalo(imeyl));

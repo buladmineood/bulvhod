@@ -13,7 +13,7 @@ import * as tel from './telefon.js';
 
 const EKRANI = { vhodove: ['Моите входове', 'building'], izvestiya: ['Известия', 'bell'], ustroystva: ['Вход и устройства', 'shield-check'], kod: ['Код от телефона', 'smartphone'], danni: ['Моите данни', 'user'], pomosht: ['Помощ от екипа', 'life-buoy'] };
 const DOKUMENTI = { usloviya: ['Условия за ползване', '/usloviya/'], poveritelnost: ['Лични данни', '/poveritelnost/'], dogovor: ['Договор за данните на входа', '/dogovor/'] };
-const NACHIN = { parola: 'с парола', vrazka: 'с връзка по имейл', google: 'с Google', microsoft: 'с Microsoft' };
+const NACHIN = { parola: 'с парола', vrazka: 'с връзка по имейл', google: 'с Google', microsoft: 'с Microsoft', prilozhenie: 'през браузъра' };
 let az = null, pr, vlizane = {}, ekran = 'vhodove', namereni = null, tarseno = '', izv = null, noviKod = null, kodove = null, tozi = null, tablo = null;
 async function zaredi() {
   pr = await koySam('profil');
