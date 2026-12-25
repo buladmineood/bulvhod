@@ -24,7 +24,7 @@ function zapis(x) {
 export const otZapis = (f) => JSON.parse(`${f.Zapis}${f.Zapis2 ?? ''}${f.Zapis3 ?? ''}`);
 
 /** Map „списък|ключ“ → { spisak, klyuch, poleta }. */
-export function naRedove({ portal: p, kasa }) {
+export function naRedove({ portal: p, kasa, moduli = [] }) {
   const vsichki = new Map();
   const dobavi = (spisak, klyuch, zaglavie, poleta, iztochnik, red) => {
     const chisti = Object.fromEntries(Object.entries(poleta).map(([k, x]) => [k, typeof x === 'number' ? x : kratko(x)]));
@@ -47,6 +47,7 @@ export function naRedove({ portal: p, kasa }) {
   p.dnevnik.forEach((x, i) => dobavi('dnevnik', `${i + 1}`, x.tip, { Data: x.data, Koy: chovek(x.koy), Obekt: ime(x.obekt) }, x, i));
 
   kasa.forEach((z) => dobavi('kasa', `${z.n}`, z.nomer ? `№ ${z.nomer}` : KASA[z.tip], { Data: z.data, Vid: KASA[z.tip], Zapisal: z.koy }, z, z.n));
+  moduli.forEach((z) => dobavi('moduli', `${z.n}`, z.dok?.nomer ?? z.tip, { Data: z.den, Vid: z.tip, Nomer: z.dok?.nomer ?? '', Otnosno: z.dok?.otnosno ?? '', Zapisal: z.ime }, z, z.n));
   for (const x of s.nachisleniya) dobavi('nachisleniya', x.id, `${ime(x.obekt)}, ${x.period ?? 'старо задължение'}`, { Obekt: ime(x.obekt), Period: x.period, Fond: FONDOVE[x.fond], Suma: evro(x.suma), Plateno: evro(x.plateno), Padezh: x.padezh, Osnovanie: x.osnovanie });
   for (const x of s.plashtaniya) {
     const fond = (f) => evro(sbor(x.redove.filter((r) => r.fond === f), (r) => r.suma));
@@ -62,14 +63,15 @@ export function razlika(pred, sled) {
   return [...naRedove(sled)].filter(([k, r]) => JSON.stringify(r) !== JSON.stringify(stari.get(k))).map(([k, r]) => ({ ...r, nov: !stari.has(k) }));
 }
 
-export const IZTOCHNITSI = ['vhod', 'obekti', 'litsa', 'dostap', 'izbori', 'obshtina', 'deklaratsii', 'dnevnik', 'kasa'];
+export const IZTOCHNITSI = ['vhod', 'obekti', 'litsa', 'dostap', 'izbori', 'obshtina', 'deklaratsii', 'dnevnik', 'kasa', 'moduli'];
 /** poleta: { списък: [полета на ред] } → състояние, или null за празен сайт. */
 export function otRedove(poleta) {
   const vzemi = (k) => poleta[k].slice().sort((a, b) => a.Red - b.Red).map(otZapis);
   const [es] = vzemi('vhod');
   if (!es) return null;
-  const kasa = vzemi('kasa');
+  const kasa = vzemi('kasa'), moduli = vzemi('moduli');
   // Липсващ запис би променил салдата мълчаливо, затова входът не се отваря.
   if (kasa.some((z, i) => z.n !== i + 1)) throw new Error('В „Дневник на касата“ липсва или се повтаря запис.');
-  return { portal: { es, obekti: vzemi('obekti'), hora: vzemi('litsa'), vrazki: vzemi('dostap'), izbori: vzemi('izbori'), obshtina: vzemi('obshtina'), deklaratsii: vzemi('deklaratsii'), dnevnik: vzemi('dnevnik') }, kasa };
+  if (moduli.some((z, i) => z.n !== i + 1)) throw new Error('В „Дневник на модулите“ липсва или се повтаря запис.');
+  return { portal: { es, obekti: vzemi('obekti'), hora: vzemi('litsa'), vrazki: vzemi('dostap'), izbori: vzemi('izbori'), obshtina: vzemi('obshtina'), deklaratsii: vzemi('deklaratsii'), dnevnik: vzemi('dnevnik') }, kasa, moduli };
 }

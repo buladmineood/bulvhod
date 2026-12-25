@@ -12,6 +12,7 @@ import { broyGlasove } from '../../public/portal/src/moduli/ankety.js';
 import { mesetsi } from '../../public/portal/src/moduli/naemi.js';
 import { povtaryashtiZa, dyalNa } from '../../public/portal/src/moduli/kontragenti.js';
 import { sabitiyaMezhdu, ics } from '../../public/portal/src/moduli/kalendar.js';
+import { vednaga, poChas, razpredeli } from '../../public/portal/src/moduli/izvestiya.js';
 import { mig, praznik, pochiven, tochno, velikden } from '../../public/portal/src/moduli/obshto.js';
 
 /** Вход, в който часовникът се мести: `v.pravi('u2', { tip }, '2027-01-04T10:00')`. */
@@ -234,4 +235,21 @@ test('файл се отваря само ако записът му се виж
   assert.equal(vizhdaFayl(v.izgled('u1'), id), true);
   assert.equal(vizhdaFayl(v.izgled('u2'), id), true);
   assert.equal(vizhdaFayl(v.izgled('u3'), id), false);
+});
+
+test('известия: кого уведомява всеки запис и кога са напомнянията', () => {
+  const v = vhod(), z = v.pravi('u1', { tip: 'signal_nov', opisanie: 'Теч в мазето' }), s = v.portal, d = '2027-01-04';
+  assert.deepEqual(vednaga(v.m(), z, s, d).map((x) => x.komu), [['u2']]);
+  const o = v.pravi('u2', { tip: 'signal_vazlozhi', id: 4, kontragent: 1, pismo: true });
+  assert.deepEqual(vednaga(v.m(), o, s, d).map((x) => x.komu ?? x.imeyl), [['u1'], 'lift@example.com']);
+  const r = () => razpredeli(poChas(v.m(), sastoyanieKasa(v.kasa), s, v.koga), v.koga, () => false);
+  const klyuchove = poChas(v.m(), sastoyanieKasa(v.kasa), s, v.koga).map((x) => x.klyuch);
+  for (const x of ['anketa|2|den', 'sabitie|1|2027-01-08|den', 'proverka|1|2027-01-20|7', 'naem|1|2026-12|dalg']) assert.ok(klyuchove.includes(x), x);
+  assert.equal(klyuchove.some((x) => x.startsWith('sabranie')), false, 'черновата не се напомня');
+  assert.ok(r().sledvashto > v.koga);
+  v.koga = '2027-01-07T18:05';
+  assert.ok(r().sega.some((x) => x.klyuch === 'sabitie|1|2027-01-08|den'));
+  assert.equal(poChas(v.m(), sastoyanieKasa(v.kasa), s, v.koga, { avtomatichno: false }).some((x) => /^(naem|dogovor|proverka|deklaratsiya)/.test(x.klyuch)), false);
+  const a = poChas(v.m(), sastoyanieKasa(v.kasa), s, v.koga).find((x) => x.klyuch === 'anketa|2|den');
+  assert.ok(!a.komu.includes('u6') && a.komu.includes('u1'), 'гласувалият не получава напомняне');
 });

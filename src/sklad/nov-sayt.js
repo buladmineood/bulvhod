@@ -23,7 +23,8 @@ async function nameri(graph, url) {
     throw g;
   }
 }
-async function spisatsi(graph, sayt) {
+/** Добавя списъците, които липсват. Старите сайтове така получават и новите списъци. */
+export async function spisatsi(graph, sayt) {
   const ima = new Set((await graph.vsichki(`/sites/${sayt}/lists?$select=id,displayName`)).map((x) => x.displayName));
   for (const s of opis.spisatsi) {
     if (!ima.has(s.ime)) await graph.zayavka('POST', `/sites/${sayt}/lists`, { displayName: s.ime, list: { template: 'genericList' }, columns: koloni(s) });

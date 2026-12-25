@@ -3,6 +3,7 @@ import { Graph } from './sklad/graph.js';
 import { pokazhiData, pokazhiChas, pokazhiPeriod } from '../public/kasa/src/dati.js';
 import { format } from '../public/kasa/src/pari.js';
 import { VERSII } from '../public/obshto/versii.js';
+import { nomer } from '../public/obshto/zapitvaniya.js';
 
 // Един вход в Microsoft стига за всички писма от една среда.
 const grafi = new WeakMap();
@@ -20,11 +21,11 @@ function list(redove, buton, zaglavie, sled = []) {
 }
 
 /** Копие в „Изпратени“ не остава. Грешката се записва без имейла и без съдържанието. */
-export async function prati(env, do_, subject, redove, buton = null, sled = [], fayl = null) {
+export async function prati(env, do_, subject, redove, buton = null, sled = [], fayl = null, skrito = false) {
   if (env.PRIMER) { console.log(`Писмо, което локално не се изпраща: ${subject}`); return true; }
   try {
     await graf(env).zayavka('POST', `/users/${env.PODATEL}/sendMail`, {
-      message: { subject, body: { contentType: 'HTML', content: list(redove, buton, subject, sled) }, toRecipients: [].concat(do_).map((address) => ({ emailAddress: { address } })), ...(fayl && { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: fayl.ime, contentType: 'application/pdf', contentBytes: fayl.pdf }] }) },
+      message: { subject, body: { contentType: 'HTML', content: list(redove, buton, subject, sled) }, [skrito ? 'bccRecipients' : 'toRecipients']: [].concat(do_).map((address) => ({ emailAddress: { address } })), ...(fayl && { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: fayl.ime, contentType: 'application/pdf', contentBytes: fayl.pdf }] }) },
       saveToSentItems: false,
     });
     return true;
@@ -64,3 +65,9 @@ export const kvitantsiya = (env, c, k, id, pdf) => prati(env, c.imeyl, `${k.stor
 export const udalzhen = (env, do_, { ime, id, do: d }) => prati(env, do_, 'Пробният период е удължен', [`<b>${esc(ime)}</b>`, `Пробният период в БулВход вече е до ${pokazhiData(d)} Не е нужно да правите нищо.`], { tekst: 'Отворете входа', pat: `/portal/?v=${id}` });
 export const saobshtenie = (env, do_, { zaglavie, tekst }) => prati(env, do_, zaglavie, tekst.split(/\n+/).filter(Boolean).map(esc), { tekst: 'Отворете БулВход', pat: '/vhod/' });
 export const novOperator = (env, imeyl, { rolya, vrazka }) => prati(env, imeyl, 'Достъп до операторския панел на БулВход', [`Добавени сте като „${esc(rolya)}“ в екипа на БУЛАДМИН.`, vrazka ? 'Натиснете бутона, за да активирате профила си.' : 'За панела се влиза с връзка по имейл, Google или Microsoft.'], vrazka ? { tekst: 'Активирайте профила', pat: pat(vrazka.t) } : { tekst: 'Отворете панела', pat: '/operator/' }, vrazka ? [vazhi(vrazka)] : []);
+/** Известие до един или много хора. Адресите са в скрито копие: съседите не си виждат имейлите. */
+export const izvestie = (env, do_, { zaglavie, redove, kam, id, es }) => prati(env, do_, zaglavie, [...redove.map((r) => esc(r).replace(/\n/g, '<br>')), esc(es)], { tekst: 'Отворете входа', pat: `/portal/?v=${id}#${kam}` }, [`Кои писма получавате, избирате от <a href="${ADRES}/profil/#izvestiya">профила си</a>.`], null, true);
+/** До фирма извън платформата. */
+export const vanshno = (env, do_, { zaglavie, redove }) => prati(env, do_, zaglavie, [...redove.map((r) => esc(r).replace(/\n/g, '<br>')), 'На това писмо не се отговаря. Обадете се на домоуправителя.']);
+export const vtoriKod = (env, imeyl, vklyuchen, otEkipa = false) => prati(env, imeyl, vklyuchen ? 'Кодът от телефона е включен' : 'Кодът от телефона е изключен', [vklyuchen ? 'При вход в БулВход вече се иска и код от приложението на телефона Ви. Пазете резервните кодове.' : `${otEkipa ? 'Екипът на БУЛАДМИН изключи кода по Ваша молба и затвори всички сесии.' : 'При вход в БулВход вече не се иска код от телефона.'}`, 'Ако не сте Вие, сменете паролата си и ни пишете.'], { tekst: 'Към профила', pat: '/profil/#ustroystva' });
+export const otgovorZapitvane = (env, do_, { n, zaglavie, tekst, resheno }) => prati(env, do_, `${nomer(n)}: ${zaglavie}`, [...(tekst ? [esc(tekst).replace(/\n/g, '<br>')] : []), ...(resheno ? ['Запитването е отбелязано като решено. Ако не е така, допълнете го от профила си.'] : [])], { tekst: 'Отговорете', pat: '/profil/#pomosht' });

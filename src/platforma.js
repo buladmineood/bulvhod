@@ -3,13 +3,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import { dnesVSofia, pokazhiData } from '../public/kasa/src/dati.js';
 import { format } from '../public/kasa/src/pari.js';
-import { Greshka as GreshkaAbonament, pozvoleno, sastoyanie, sastoyanieNa, sazday, uvedomleniya, zaIzdavane } from '../public/abonament/src/abonament.js';
+import { Greshka as GreshkaAbonament, nivoNa, pozvoleno, sastoyanie, sastoyanieNa, sazday, uvedomleniya, zaIzdavane } from '../public/abonament/src/abonament.js';
 import { Greshka, iska, tekst } from '../public/portal/src/greshka.js';
 import { otDanni } from './start.js';
 import * as pisma from './pisma.js';
 import { obekt } from './obekti.js';
 import { Graph } from './sklad/graph.js';
 import { stapka } from './sklad/nov-sayt.js';
+import { srok, rabotni } from '../public/obshto/rabotno.js';
+import { VIDOVE as VIDOVE_ZAPITVANE } from '../public/obshto/zapitvaniya.js';
 
 const REGISTRATSII = 3, ZAYAVKI = 10;
 const PROVERKA = 10_000, NAY_RYADKO = 60 * 60_000; // колко често се следи новият сайт
@@ -35,6 +37,8 @@ export class Platforma extends DurableObject {
       CREATE TABLE IF NOT EXISTS abonament (n INTEGER PRIMARY KEY, zapis TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS pisma (klyuch TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS belezhki (n INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT NOT NULL, koga TEXT NOT NULL, koy TEXT NOT NULL, tekst TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS zapitvaniya (n INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT, imeyl TEXT NOT NULL, ime TEXT NOT NULL, vid TEXT NOT NULL, zaglavie TEXT NOT NULL, kade TEXT NOT NULL, st TEXT NOT NULL, poel TEXT, koga INTEGER NOT NULL, srok INTEGER NOT NULL, parvi INTEGER, resheno INTEGER, dostapDo TEXT);
+      CREATE TABLE IF NOT EXISTS otgovori (n INTEGER PRIMARY KEY AUTOINCREMENT, zapitvane INTEGER NOT NULL, koga INTEGER NOT NULL, koy TEXT NOT NULL, ekip INTEGER NOT NULL, tekst TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS zhurnal (n INTEGER PRIMARY KEY AUTOINCREMENT, koga TEXT NOT NULL, koy TEXT NOT NULL, kakvo TEXT NOT NULL, es TEXT);
     `);
   }
@@ -192,6 +196,51 @@ export class Platforma extends DurableObject {
     const s = sastoyanie(this.#dnevnik());
     return !s.vhodove.has(vhod) || pozvoleno(sastoyanieNa(s, vhod, dnesVSofia()), 'zapis');
   }
+
+  /** Планът определя границите. Примерът и входовете без абонамент имат всичко. */
+  nivoNa(vhod) { const s = sastoyanie(this.#dnevnik()); return s.vhodove.has(vhod) ? nivoNa(s, vhod, dnesVSofia()) : 'profesionalen'; }
+
+  // ---- запитвания към екипа
+  novoZapitvane(imeyl, ime, k, { es = null, mozheDostap = false } = {}) {
+    try {
+      iska(Object.hasOwn(VIDOVE_ZAPITVANE, String(k.vid)), 'Изберете за какво става дума.');
+      const zaglavie = tekst(k.zaglavie, 'Напишете накратко за какво пишете.').slice(0, 120), opisanie = tekst(k.tekst, 'Опишете какво се случва.') && String(k.tekst).trim().slice(0, 4000), sega = Date.now();
+      iska(this.#vsichki("SELECT 1 FROM zapitvaniya WHERE imeyl = ? AND koga > ?", imeyl, sega - 86_400_000).length < 5, 'Днес вече изпратихте пет запитвания. Допълнете някое от тях.');
+      const dostapDo = es && mozheDostap && k.dostap === true ? new Date(sega + 7 * 86_400_000).toISOString().slice(0, 10) : null;
+      return this.ctx.storage.transactionSync(() => {
+        const { n } = this.#vsichki('INSERT INTO zapitvaniya (es, imeyl, ime, vid, zaglavie, kade, st, koga, srok, dostapDo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING n', es, imeyl, ime, k.vid, zaglavie, String(k.kade ?? '').slice(0, 120), 'novo', sega, srok(sega), dostapDo)[0];
+        this.#otgovor(n, imeyl, 0, opisanie);
+        if (dostapDo) this.zhurnal(imeyl, `Разреши достъп на екипа до ${pokazhiData(dostapDo)}`, es);
+        return { ok: true, n, zaglavie, srok: srok(sega) };
+      });
+    } catch (g) { return otkaz(g); }
+  }
+  #otgovor(n, koy, ekip, t) { this.sql.exec('INSERT INTO otgovori (zapitvane, koga, koy, ekip, tekst) VALUES (?, ?, ?, ?, ?)', n, Date.now(), koy, ekip, t); }
+  #zapitvane(x, zaEkipa) {
+    const { imeyl, poel, ...o } = x, e = x.es && this.ima(x.es);
+    return { ...o, vhod: e?.ime ?? '', ...(zaEkipa && { imeyl, poel, nivo: x.es && this.nivoNa(x.es) }), otgovori: this.#vsichki('SELECT koga, koy, ekip, tekst FROM otgovori WHERE zapitvane = ? ORDER BY n', x.n).map((y) => ({ ...y, koy: y.ekip && !zaEkipa ? 'БУЛАДМИН' : y.ekip ? y.koy : x.ime })) };
+  }
+  moiteZapitvaniya(imeyl) { return this.#vsichki('SELECT * FROM zapitvaniya WHERE imeyl = ? ORDER BY n DESC LIMIT 50', imeyl).map((x) => this.#zapitvane(x, false)); }
+  zapitvaniyata() {
+    const ot = Date.now() - 90 * 86_400_000, x = this.#vsichki("SELECT * FROM zapitvaniya WHERE st <> 'resheno' OR koga > ? ORDER BY st = 'resheno', parvi IS NOT NULL, srok LIMIT 300", ot), parvi = x.filter((y) => y.parvi).map((y) => rabotni(y.koga, y.parvi));
+    return { zapitvaniya: x.map((y) => this.#zapitvane(y, true)), sredno: parvi.length ? Math.round(parvi.reduce((a, b) => a + b, 0) / parvi.length) : null };
+  }
+  /** `ekip` е имейлът на оператора или null, когато пише самият човек. */
+  otgovori(n, k, { imeyl, ekip = null }) {
+    try {
+      const x = this.#vsichki('SELECT * FROM zapitvaniya WHERE n = ?', Number(n))[0], sega = Date.now();
+      iska(x && (ekip || x.imeyl === imeyl), 'Няма такова запитване.');
+      if (ekip && k.deystvie === 'poemi') { this.sql.exec("UPDATE zapitvaniya SET poel = ?, st = CASE WHEN st = 'novo' THEN 'raboti' ELSE st END WHERE n = ?", ekip, x.n); return { ok: true }; }
+      if (k.deystvie === 'resheno') { iska(x.st !== 'resheno', 'Запитването вече е решено.'); this.sql.exec("UPDATE zapitvaniya SET st = 'resheno', resheno = ?, dostapDo = NULL, parvi = coalesce(parvi, ?) WHERE n = ?", sega, ekip ? sega : null, x.n); if (!String(k.tekst ?? '').trim()) return { ok: true, n: x.n, zaglavie: x.zaglavie, komu: ekip ? x.imeyl : null, tekst: '', resheno: true }; }
+      const t = tekst(k.tekst, 'Напишете отговора.') && String(k.tekst).trim().slice(0, 4000);
+      this.#otgovor(x.n, ekip ?? imeyl, ekip ? 1 : 0, t);
+      if (k.deystvie !== 'resheno') this.sql.exec(ekip ? "UPDATE zapitvaniya SET st = 'chaka', parvi = coalesce(parvi, ?), poel = coalesce(poel, ?) WHERE n = ?" : "UPDATE zapitvaniya SET st = CASE WHEN poel IS NULL THEN 'novo' ELSE 'raboti' END, resheno = NULL WHERE n = ?", ...(ekip ? [sega, ekip] : []), x.n);
+      return { ok: true, n: x.n, zaglavie: x.zaglavie, komu: ekip ? x.imeyl : null, poel: x.poel, tekst: t, resheno: k.deystvie === 'resheno' };
+    } catch (g) { return otkaz(g); }
+  }
+  /** Домоуправителят е разрешил на екипа да влезе, със срок. */
+  razreshen(es) { return this.#vsichki("SELECT 1 FROM zapitvaniya WHERE es = ? AND dostapDo >= ? AND st <> 'resheno' LIMIT 1", es, dnesVSofia()).length > 0; }
+  otnemiDostap(es, imeyl) { this.sql.exec('UPDATE zapitvaniya SET dostapDo = NULL WHERE es = ?', es); this.zhurnal(imeyl, 'Спря достъпа на екипа', es); return { ok: true }; }
 
   // ---- панелът на операторите
   ima(id) { return this.#vsichki('SELECT id, ime, adres, upravitel, podal FROM es WHERE id = ?', id)[0] ?? null; }
