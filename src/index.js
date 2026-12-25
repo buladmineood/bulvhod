@@ -302,6 +302,7 @@ export default {
           if (!r.greshka) ctx.waitUntil(pisma.vtoriKod(env, imeyl, true));
           return kato(r);
         }
+        case 'POST vtorirezervni': return kato(await registar.vtoriRezervni(imeyl, t.kod));
         case 'POST vtorispri': {
           if (az.operator) return otkaz(422, 'За хората от екипа на БУЛАДМИН кодът от телефона е задължителен.');
           const r = await registar.vtoriSpri(imeyl, t.kod);

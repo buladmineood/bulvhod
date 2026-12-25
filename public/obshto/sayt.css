@@ -65,3 +65,19 @@ input { display: block; width: 100%; min-height: 50px; margin-top: 6px; padding:
 .kutiya p { margin: 2px 0 0; }
 .vlizane .dolna { margin-top: 32px; display: flex; gap: 20px; }
 .vlizane .s a { color: inherit; }
+/* страниците от QR кодовете */
+textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 14px; font: 400 18px/28px var(--font-sans); color: var(--ink); background: var(--surface-200); border: 1px solid var(--line-strong); border-radius: var(--radius-md); resize: vertical; }
+.bez-profil .kutiya { margin: 12px 0 0; }
+.chesti { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chesti legend { font: 600 15px/22px var(--font-sans); margin-bottom: 8px; padding: 0; }
+.chesti button { min-height: 44px; padding: 8px 16px; font: 600 15px/22px var(--font-sans); color: var(--ink); background: var(--surface-200); border: 1px solid var(--line-strong); border-radius: 22px; cursor: pointer; }
+.chesti button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.sastoyanie { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); font-weight: 600; }
+.sastoyanie .znak { display: flex; align-items: center; gap: 12px; }
+.sastoyanie svg { flex: none; width: 22px; height: 22px; }
+.sastoyanie.dobro { color: var(--success); background: var(--success-soft); }
+.sastoyanie.losho { color: var(--danger); background: var(--danger-soft); }
+.danni { margin: 20px 0; }
+.danni div { display: flex; justify-content: space-between; gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.danni dt { color: var(--ink-muted); font-size: 15px; }
+.danni dd { margin: 0; font-weight: 600; text-align: right; }

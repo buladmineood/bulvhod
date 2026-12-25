@@ -3,7 +3,15 @@ import { pokazhiChas, pokazhiData } from '../kasa/src/dati.js';
 import { h, parche, $ } from '../kasa/src/html.js';
 import { VERSII } from '../obshto/versii.js';
 
-const vlyazoh = () => location.assign(sledVlizane() ?? '/profil/');
+const vlyazoh = (r) => (r?.kod ? iskaKod() : location.assign(sledVlizane() ?? '/profil/'));
+let rezerven = false;
+function iskaKod() {
+  ekran('kod', 'Въведете кода от телефона', rezerven ? 'Всеки резервен код важи за едно влизане.' : 'Отворете приложението за кодове и препишете шестте цифри за БулВход. Сменят се на 30 секунди.');
+  $('#kod-etiket').textContent = rezerven ? 'Резервен код' : 'Код от приложението';
+  Object.assign($('#kod'), { value: '', inputMode: rezerven ? 'text' : 'numeric', maxLength: rezerven ? 10 : 7 });
+  $('#s-rezerven').textContent = rezerven ? 'Имам телефона, ще въведа кода от него' : 'Нямам телефона, имам резервен код';
+  $('#kod').focus();
+}
 let t = null; // жетонът от връзката
 
 function ekran(koy, zaglavie, obyasnenie = '') {
@@ -53,12 +61,15 @@ function forma(id, pri) {
     b.disabled = false;
   });
 }
-forma('#f-parola', async () => { await prati('parola', { imeyl: $('#imeyl-p').value.trim(), parola: $('#parola').value, zapomni: zapomni() }); vlyazoh(); });
+forma('#f-kod', async () => { await prati('vtorikod', { kod: $('#kod').value.trim(), zapomni: $('#kod-pomni input').checked }); vlyazoh(); });
+$('#s-rezerven').addEventListener('click', () => { rezerven = !rezerven; iskaKod(); });
+$('#kod').addEventListener('input', () => { if (!rezerven && /^\d{6}$/.test($('#kod').value.trim())) $('#f-kod').requestSubmit(); });
+forma('#f-parola', async () => { const r = await prati('parola', { imeyl: $('#imeyl-p').value.trim(), parola: $('#parola').value, zapomni: zapomni() }); vlyazoh(r); });
 forma('#f-imeyl', async () => { const m = $('#imeyl').value.trim(), r = await prati('vrazka', { imeyl: m }); if (r.t) await otvori(r.t); else prateno(m); });
-forma('#f-nova', async () => { await prati('aktivirai', { t, parola: $('#nova').value, ...izbori() }); vlyazoh(); });
+forma('#f-nova', async () => vlyazoh(await prati('aktivirai', { t, parola: $('#nova').value, ...izbori() })));
 forma('#f-usloviya', async () => { await prati('priemi', { usloviya: true }); vlyazoh(); });
 forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
-$('#bez-parola').addEventListener('click', async () => { if (!$('#u-nova input').reportValidity()) return; try { await prati('aktivirai', { t, ...izbori() }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; } });
+$('#bez-parola').addEventListener('click', async () => { if (!$('#u-nova input').reportValidity()) return; try { vlyazoh(await prati('aktivirai', { t, ...izbori() })); } catch (g) { $('#obshta').textContent = g.message; } });
 $('#s-zabravena').addEventListener('click', () => poiskay(false));
 $('#s-nov').addEventListener('click', () => poiskay(true));
 for (const b of document.querySelectorAll('[data-nazad]')) b.addEventListener('click', vhod);
@@ -77,11 +88,12 @@ if (primer) {
   $('#hora').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]');
     if (!b) return;
-    try { await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t, usloviya: true }); vlyazoh(); } catch (g) { $('#obshta').textContent = g.message; }
+    try { vlyazoh(await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t, usloviya: true })); } catch (g) { $('#obshta').textContent = g.message; }
   });
 }
 if (otvoren === false) { ekran('prateno', 'Входът още не е отворен', 'Подготвяме платформата. Влизането ще започне скоро.'); $('[data-ekran=prateno] .link').hidden = true; }
 else if (zheton) await otvori(zheton).catch((g) => { vhod(); $('#obshta').textContent = g.message; });
+else if (q.has('kod')) iskaKod();
 else if (q.has('usloviya')) ekran('usloviya', 'Преди да продължите', 'Условията за ползване са нови. Прочетете ги и решете дали да ги приемете.');
 else if (q.has('potvardi')) ekran('prateno', 'Потвърдете имейла си', `Изпратихме връзка на ${sNachalo}. Отворете я в този браузър и следващия път ще влизате направо.`);
 else { vhod(); if (sNachalo) $('#obshta').textContent = 'Влизането не завърши. Опитайте пак или влезте с имейл.'; }

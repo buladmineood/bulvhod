@@ -55,3 +55,10 @@ button.chip[aria-pressed=true] span { color: inherit; }
 .funktsii th[scope=row] { font-weight: 400; text-align: left; }
 .funktsii td, .funktsii thead th + th { text-align: center; }
 details > summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 600px) {
+  .tseni-red, .tseni-red tbody { display: block; } .tseni-red thead { display: none; }
+  .tseni-red tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .tseni-red th[scope=row] { grid-column: 1 / -1; border: 0; padding: 0; font-size: 16px; color: var(--ink); }
+  .tseni-red td { display: block; border: 0; padding: 8px 0 0; } .tseni-red td::before { content: attr(data-l); display: block; font-size: 13px; color: var(--ink-muted); }
+  .tseni-red input { width: 100%; }
+}

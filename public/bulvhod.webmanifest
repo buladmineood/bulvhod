@@ -1,0 +1,16 @@
+{
+  "name": "БулВход",
+  "short_name": "БулВход",
+  "description": "Касата, декларациите и отчетите на етажната собственост.",
+  "lang": "bg",
+  "start_url": "/profil/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf6",
+  "theme_color": "#10294c",
+  "icons": [
+    { "src": "/brand/logos/bulvhod-app-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/logos/bulvhod-app-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/brand/logos/bulvhod-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

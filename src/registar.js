@@ -226,9 +226,19 @@ export class Registar extends DurableObject {
     if (this.imaVtori(imeyl)) return { status: 422, greshka: 'Кодът от телефона вече е включен.' };
     const g = await this.#kod(imeyl, /^\d{6}$/.test(String(kod ?? '').replace(/\s/g, '')) ? kod : '');
     if (g) return g;
-    const kodove = vtori.rezervni(), otpechatatsi = await Promise.all(kodove.map((x) => hash(x.replace('-', ''))));
-    this.sql.exec('UPDATE vtori SET ot = ?, rezervni = ? WHERE imeyl = ?', Date.now(), JSON.stringify(otpechatatsi), imeyl);
+    const kodove = await this.#noviRezervni(imeyl);
+    this.sql.exec('UPDATE vtori SET ot = ? WHERE imeyl = ?', Date.now(), imeyl);
     return { kodove };
+  }
+  /** Нови осем резервни кода; старите спират. */
+  async vtoriRezervni(imeyl, kod) {
+    if (!this.imaVtori(imeyl)) return { status: 422, greshka: 'Първо включете кода от телефона.' };
+    return (await this.#kod(imeyl, kod)) ?? { kodove: await this.#noviRezervni(imeyl) };
+  }
+  async #noviRezervni(imeyl) {
+    const kodove = vtori.rezervni(), otpechatatsi = await Promise.all(kodove.map((x) => hash(x.replace('-', ''))));
+    this.sql.exec('UPDATE vtori SET rezervni = ? WHERE imeyl = ?', JSON.stringify(otpechatatsi), imeyl);
+    return kodove;
   }
   async vtoriSpri(imeyl, kod) { const g = await this.#kod(imeyl, kod); if (g) return g; this.#bezVtori(imeyl); return { ok: true }; }
   #bezVtori(imeyl) { this.sql.exec('DELETE FROM vtori WHERE imeyl = ?', imeyl); this.sql.exec('DELETE FROM doverni WHERE imeyl = ?', imeyl); }
