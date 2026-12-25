@@ -12,6 +12,7 @@ export const segashni = (s, id, dnes) => chlenstva(s, id).filter((x) => x.do == 
 export function sastoyanieNaDostapa(s, id, prof, dnes, sega) {
   const x = segashni(s, id, dnes);
   if (!x.length) return { st: 'spryan', data: s.vrazki.filter((y) => y.potrebitel === id && y.do).map((y) => y.do).sort().at(-1) ?? null };
+  if (s.hora.find((y) => y.id === id)?.imeyl === '') return { st: 'bezimeyl' };
   if (!prof) return { st: 'nyama' };
   if (!prof.profil) return prof.pokana ? { st: prof.pokana > sega ? 'pokanen' : 'iztekla', do: prof.pokana } : { st: 'nepokanen' };
   return x.some((y) => deystva(y, dnes)) ? { st: 'aktiven' } : { st: 'predstoi', data: x.map((y) => y.ot).sort()[0] };

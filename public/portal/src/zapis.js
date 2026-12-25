@@ -7,7 +7,7 @@ import { vrazkaZaPrihod } from './moduli/naemi.js';
 import { pokazhiPeriod } from '../../kasa/src/dati.js';
 import { rolyaVKasata, zapisiNaPomoshtnika } from './izgled.js';
 
-const KOMANDI = ['izbor', 'kontakt', 'obshtina', 'sgrada', 'obekt', 'dostap', 'kraydostap', 'pomoshtnik', 'deklaratsiya', 'vpishi', 'varni'];
+const KOMANDI = ['izbor', 'kontakt', 'obshtina', 'sgrada', 'obekt', 'dostap', 'kraydostap', 'pomoshtnik', 'deklaratsiya', 'deklaratsiya_za', 'vpishi', 'varni'];
 
 /** Достъпът на избраните се определя по имейла за вход, а не от изпратеното от браузъра. */
 export function svarzhiIzbranite(hora, chlenove) {
@@ -59,8 +59,8 @@ export function vModulite({ portal, kasa, moduli = [] }, k, p, dnes, sega = new 
 /** Документът, който остава в деловодството след запис в портала или касата; null, ако няма такъв. */
 export function dokumentOt(portal, k) {
   if (k.tip === 'otchet') return { tip: 'dok_avto', posoka: 'iz', otnosno: `Месечен отчет за ${pokazhiPeriod(k.period)}`, ot: 'Всички собственици', vrazka: { vid: 'otchet', period: k.period } };
-  if (k.tip !== 'deklaratsiya') return null;
+  if (!['deklaratsiya', 'deklaratsiya_za'].includes(k.tip)) return null;
   const d = portal.deklaratsii.at(-1), o = portal.obekti.find((x) => x.id === d.obekt);
-  return { tip: 'dok_avto', posoka: 'vh', otnosno: `Декларация за домовата книга, ${o.ime}`, ot: portal.hora.find((x) => x.id === portal.vrazki.find((v) => v.id === d.vrazka)?.potrebitel)?.ime ?? '', vrazka: { vid: 'deklaratsiya', id: d.id } };
+  return { tip: 'dok_avto', posoka: 'vh', otnosno: `Декларация за домовата книга, ${o.ime}`, ot: portal.hora.find((x) => x.id === portal.vrazki.find((v) => v.id === d.vrazka)?.potrebitel)?.ime ?? '', vrazka: { vid: 'deklaratsiya', id: d.id }, faylove: k.faylove ?? [] };
 }
 export { Greshka };

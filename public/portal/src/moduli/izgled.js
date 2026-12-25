@@ -20,7 +20,7 @@ export function izgledModuli(m, { portal, kasa, p, dnes, sega, nivo, tayni = {} 
     return moy ? bez(y, 'kontragent') : { ...bez(y, 'podal', 'podalIme', 'gost', 'kontragent', 'dok', 'faylove', 'hod'), faylove: [], hod: [] };
   });
   const sabraniya = m.sabraniya.filter((x) => upravlyava || x.st !== 'chernova').map((x) => (upravlyava ? x : { ...bez(x, 'prisastvie', 'deklaratsii', 'svidetel', 'saobshtenieSvidetel'), ...(x.st === 'provedeno' ? { prisastvie: Object.fromEntries(Object.keys(x.prisastvie).map((o) => [o, {}])), deklaratsii: x.deklaratsii.map(({ obekt, glasove }) => ({ obekt, glasove })) } : { glasove: undefined }) }));
-  const zaemaniya = m.zaemaniya.map((x) => (upravlyava || x.koy === p.id ? { ...x, moe: x.koy === p.id } : { id: x.id, zala: x.zala, data: x.data, ot: x.ot, do: x.do, st: x.st })).filter((x) => x.moe !== undefined || ['da', 'chaka'].includes(x.st));
+  const zaemaniya = m.zaemaniya.map((x) => (vizhda || x.koy === p.id ? { ...x, moe: x.koy === p.id } : { id: x.id, zala: x.zala, data: x.data, ot: x.ot, do: x.do, st: x.st })).filter((x) => x.moe !== undefined || ['da', 'chaka'].includes(x.st));
   return {
     mozhe: { upravlyava, vodi, vizhda, potvarzhdava: c.moga('potvarzhdava'), uchastva: c.moga('uchastva') },
     nivo, granitsi: granitsi(nivo), tochno: c.tochno, dnes,
@@ -34,7 +34,8 @@ export function izgledModuli(m, { portal, kasa, p, dnes, sega, nivo, tayni = {} 
     kontragenti: vizhda || vodi ? m.kontragenti.map((x) => (vizhda ? { ...x, chakaIban: x.chakaIban && { ...x.chakaIban, moy: x.chakaIban.koy === p.id } } : bez(x, 'iban', 'chakaIban'))) : [],
     dogovori: vizhda ? m.dogovori : [],
     povtaryashti: vizhda ? m.povtaryashti : [],
-    dokumenti: vodi || vizhda ? m.dokumenti.map((x) => (!vodi && x.tip === 'signal_nov' ? { ...x, otnosno: 'Сигнал', ot: '', faylove: [] } : bez(x, 'iskane'))) : [],
+    dokumenti: vodi || vizhda ? m.dokumenti.map((x) => (!vodi && x.tip === 'signal_nov' ? { ...x, otnosno: 'Сигнал', ot: '', faylove: [] } : !vodi && x.vrazka?.vid === 'deklaratsiya' ? { ...x, ot: '', faylove: [] } : bez(x, 'iskane'))) : [],
+    napomneni: vodi ? m.napomneni : {},
     spravki: vodi ? m.spravki : m.spravki.filter((x) => x.chovek === p.id || moi.includes(x.obekt) && !x.chovek),
     iskaniya: m.dokumenti.filter((x) => x.iskane && !x.priklyuchen && !x.anuliran && (vodi || x.iskane.endsWith(`|${p.id}`))).map((x) => ({ nomer: x.nomer, den: x.den, ot: x.ot, obekt: x.iskane.split('|')[1], chovek: x.iskane.split('|')[2] })),
   };

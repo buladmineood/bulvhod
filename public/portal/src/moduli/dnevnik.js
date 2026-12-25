@@ -12,7 +12,7 @@ import { chlenstva, deystva, moga } from '../prava.js';
 import { granitsa, otkazZa } from '../../../abonament/src/niva.js';
 
 export const KOMANDI = { ...DELO, ...SABRANIYA, ...ANKETY, ...SIGNALI, ...NAEMI, ...KONTRAGENTI, ...KALENDAR };
-export const prazno = () => ({ n: 0, nomera: {}, dokumenti: [], spravki: [], sabraniya: [], ankety: [], signali: [], mesta: [], naemi: [], zali: [], zaemaniya: [], kontragenti: [], dogovori: [], povtaryashti: [], sravneniya: [], sabitiya: [], saorazheniya: [] });
+export const prazno = () => ({ n: 0, nomera: {}, dokumenti: [], spravki: [], napomneni: {}, sabraniya: [], ankety: [], signali: [], mesta: [], naemi: [], zali: [], zaemaniya: [], kontragenti: [], dogovori: [], povtaryashti: [], sravneniya: [], sabitiya: [], saorazheniya: [] });
 
 export function sastoyanie(dnevnik) {
   const m = prazno();

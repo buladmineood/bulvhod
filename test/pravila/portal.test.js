@@ -5,6 +5,7 @@ import { mandat, nayKasenKray, vpisvane, danniZaObshtinata, predavane, posledenI
 import { moga } from '../../public/portal/src/prava.js';
 import { plyusMesetsi } from '../../public/portal/src/srokove.js';
 import { idObekt, idSgrada } from '../../public/portal/src/kais.js';
+import { triImena, razdeliIme } from '../../public/portal/src/deklaratsii.js';
 import { primer } from '../../public/portal/src/primer.js';
 
 const DNES = '2026-12-24';
@@ -136,6 +137,40 @@ test('декларация: подаване, връщане, ново пода�
   assert.equal(moiteObekti(s, 'u1', DNES)[1].deklaratsiya.st, 'ok');
   assert.deepEqual(horaV(s, '10', null, DNES), { lica: 2, deca: 0, zhivotni: 0 });
   assert.ok(!JSON.stringify(s.dnevnik).includes('Никола'));
+});
+
+test('трите имена са отделни полета, а липсата на бащино се отбелязва', () => {
+  const x = { sobstveno: ' Иван ', bashtino: 'Петров', familno: 'Пробен' };
+  assert.equal(triImena(x, 'Имена.').ime, 'Иван Петров Пробен');
+  otkazva(() => triImena({ ...x, bashtino: '' }, 'Имена.'), /няма такова по документ/);
+  assert.equal(triImena({ ...x, bashtino: '', bezBashtino: true }, 'Имена.').ime, 'Иван Пробен');
+  otkazva(() => triImena({ ...x, familno: '' }, 'Имена.'), /фамилно/);
+  assert.deepEqual(razdeliIme({ ime: 'Анна Макетова Образна-Първа' }), { sobstveno: 'Анна', bashtino: 'Макетова', familno: 'Образна-Първа' });
+});
+
+test('получена декларация: домоуправителят я въвежда с начина и датата', () => {
+  const s = primer(), v = s.vrazki.find((x) => x.potrebitel === 'u1' && x.obekt === '10' && !x.spryan), { verno, ...danni } = DEKL;
+  const k = { tip: 'deklaratsiya_za', obekt: '10', vrazka: v.id, nachin: 'hartiya', poluchena: '2026-12-20', danni }, za = (o, koy = 'u2') => napravi(s, { ...k, ...o }, kato(koy));
+  const d = za({}).deklaratsii.at(-1);
+  assert.deepEqual([d.st, d.vavel, d.podal, d.nachin, d.poluchena, d.data], ['podadena', 'u2', 'u1', 'hartiya', '2026-12-20', '2026-12-20']);
+  otkazva(() => za({}, 'u1'), /право/);
+  otkazva(() => za({ nachin: 'telefon' }), /как е получена/);
+  otkazva(() => za({ poluchena: '2026-12-25' }), /бъдещето/);
+  otkazva(() => za({ nachin: 'imeyl', otImeyl: 'chuzhd@example.com' }), /не е в книгата/);
+  assert.equal(za({ nachin: 'imeyl', otImeyl: s.hora.find((x) => x.id === 'u1').imeyl }).deklaratsii.at(-1).nachin, 'imeyl');
+  assert.equal(za({ nachin: 'drug', otImeyl: 'chuzhd@example.com' }).deklaratsii.at(-1).otImeyl, 'chuzhd@example.com');
+});
+
+test('получена декларация от човек извън списъка: влиза в книгата без достъп, имейлът се добавя после', () => {
+  const { verno, ...danni } = { ...DEKL, ime: 'Стоил Хартиен Пробен' };
+  let s = napravi(primer(), { tip: 'deklaratsiya_za', obekt: '2', rolya: 'sobstvenik', nachin: 'hartiya', poluchena: '2026-12-20', danni }, kato('u2'));
+  const p = s.hora.at(-1), d = s.deklaratsii.at(-1);
+  assert.deepEqual([p.ime, p.imeyl], ['Стоил Хартиен Пробен', '']);
+  s = napravi(s, { tip: 'vpishi', id: d.id }, kato('u2'));
+  assert.equal(horaV(s, '2', null, DNES).lica, 2);
+  s = napravi(s, { tip: 'dostap', ime: 'Стоил Хартиен Пробен', imeyl: 'stoil@example.com', rolya: 'sobstvenik', obekt: '2', ot: DNES }, kato('u2'));
+  assert.equal(s.hora.filter((x) => x.ime === p.ime).length, 1);
+  assert.equal(s.hora.find((x) => x.id === p.id).imeyl, 'stoil@example.com');
 });
 
 test('бройката за таксата: чакащата декларация се брои само при вписване', () => {

@@ -13,6 +13,7 @@ import { mesetsi } from '../../public/portal/src/moduli/naemi.js';
 import { povtaryashtiZa, dyalNa } from '../../public/portal/src/moduli/kontragenti.js';
 import { sabitiyaMezhdu, ics } from '../../public/portal/src/moduli/kalendar.js';
 import { vednaga, poChas, razpredeli } from '../../public/portal/src/moduli/izvestiya.js';
+import { chakaOtgovor, sastoyanieDok } from '../../public/portal/src/moduli/delo.js';
 import { mig, praznik, pochiven, tochno, velikden } from '../../public/portal/src/moduli/obshto.js';
 
 /** Вход, в който часовникът се мести: `v.pravi('u2', { tip }, '2027-01-04T10:00')`. */
@@ -192,7 +193,7 @@ test('заемане по час: часовете не се застъпват,
   assert.equal(v.pravi('u1', k).d.tsena, 900);
   otkazva(() => v.pravi('u3', { ...k, ot: '17:30', do: '19:00' }), /зает/);
   otkazva(() => v.pravi('u3', { ...k, ot: '20:00', do: '23:00' }), /отворено/);
-  const chuzhdo = v.izgled('u3').zaemaniya[0];
+  const chuzhdo = v.izgled('u4').zaemaniya[0];
   assert.ok(!('ime' in chuzhdo) && !('tsel' in chuzhdo));
   v.pravi('u2', { tip: 'zaemane_reshi', id: 1, da: true });
   v.pravi('u3', { ...k, ot: '18:00', do: '19:00' });
@@ -252,4 +253,21 @@ test('известия: кого уведомява всеки запис и к�
   assert.equal(poChas(v.m(), sastoyanieKasa(v.kasa), s, v.koga, { avtomatichno: false }).some((x) => /^(naem|dogovor|proverka|deklaratsiya)/.test(x.klyuch)), false);
   const a = poChas(v.m(), sastoyanieKasa(v.kasa), s, v.koga).find((x) => x.klyuch === 'anketa|2|den');
   assert.ok(!a.komu.includes('u6') && a.komu.includes('u1'), 'гласувалият не получава напомняне');
+});
+
+test('напомняне за декларация: до един човек най-много веднъж на ден', () => {
+  const v = vhod(), bez = v.portal.vrazki.filter((x) => x.obekt !== null && !x.spryan && v.portal.hora.find((h) => h.id === x.potrebitel).imeyl && !v.portal.deklaratsii.some((d) => d.vrazka === x.id)), k = { tip: 'dekl_napomni', vrazki: bez.map((x) => x.id) };
+  assert.ok(bez.length > 1);
+  otkazva(() => v.pravi('u1', k), /право/);
+  const z = v.pravi('u2', k, '2027-01-04T10:00');
+  assert.equal(z.d.vrazki.length, bez.length);
+  assert.ok(vednaga(v.m(), z, v.portal, '2027-01-04').length > 0);
+  otkazva(() => v.pravi('u2', k), /вече е писано днес/);
+  v.pravi('u2', k, '2027-01-05T10:00');
+});
+
+test('деловодство: отговор чакат писмата и исканията, не сигналите и проверките', () => {
+  const v = vhod(), dnes = '2027-01-04', chakat = v.m().dokumenti.filter(chakaOtgovor).map((x) => x.tip);
+  assert.ok(chakat.length && chakat.every((x) => ['dok_nov', 'dok_iskane'].includes(x)));
+  for (const x of v.m().dokumenti.filter((y) => y.posoka === 'vh' && !chakaOtgovor(y))) assert.equal(sastoyanieDok(x, dnes)[0], 'ok', x.nomer);
 });

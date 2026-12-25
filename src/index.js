@@ -285,7 +285,7 @@ export default {
         case 'GET az': {
           const spisak = await Promise.all(vhodove.map(async (id) => ({ id, ...(await vhod(id).koy(imeyl)) })));
           if (spisak.length && spisak.every((x) => x.status === 503)) return otkaz(503, spisak[0].greshka);
-          return otgovor({ primer: Boolean(env.PRIMER), imeyl, ime: az.ime, operator: az.operator, registratsiya: Boolean(env.REGISTRATSIYA || az.operator), imaParola: az.imaParola, bezStara: az.skoro || !az.imaParola, zayavki: await platforma.moite(imeyl), vhodove: spisak.filter((x) => x.ime) });
+          return otgovor({ primer: Boolean(env.PRIMER), imeyl, novi: await registar.novi(imeyl), ime: az.ime, operator: az.operator, registratsiya: Boolean(env.REGISTRATSIYA || az.operator), imaParola: az.imaParola, bezStara: az.skoro || !az.imaParola, zayavki: await platforma.moite(imeyl), vhodove: spisak.filter((x) => x.ime) });
         }
         case 'GET profil': return otgovor({ ...(await registar.profil(imeyl)), tekushta: az.sesiya, usloviya: az.usloviya, imaParola: az.imaParola, postoyanen: az.operator === 'admin' });
         case 'POST izlezot': await registar.krayNaSesiya(imeyl, t.id ? String(t.id) : null, az.sesiya); return otgovor(await registar.profil(imeyl));
@@ -504,7 +504,7 @@ async function vavVhoda({ id, kakvo, pishe, t, req, url, koy, imeyl, env, ctx, r
     }
     const f = await v.fayl(koy, url.searchParams.get('id') ?? '', nivo);
     if (f.greshka) return kato(f);
-    return new Response(f.danni, { headers: { 'Content-Type': f.vid, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.ime)}` } });
+    return new Response(f.danni, { headers: { 'Content-Type': f.vid, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': `${f.vid === 'application/pdf' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(f.ime)}` } });
   }
   if (kakvo === 'portal') {
     if (!pishe) return kato(await v.portal(koy));

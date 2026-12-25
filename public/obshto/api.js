@@ -1,5 +1,6 @@
 // Връзката на екраните със сървъра.
 import { h, parche, $ } from '../kasa/src/html.js';
+import { av } from './relsa.js';
 
 // С ?demo=… екранът работи с примерния вход в браузъра и не говори със сървъра.
 const DEMO = new URLSearchParams(location.search).get('demo');
@@ -13,12 +14,35 @@ async function zayavka(pat, telo) {
   const x = await r.json().catch(() => ({ greshka: 'Сървърът не отговори. Опитайте пак.' }));
   if (r.ok) return x;
   if (x.usloviya) return kamVlizane('?usloviya=1'); // нова версия на условията
+  if (x.kod) return kamVlizane('?kod=1'); // чака се кодът от телефона
   const g = new Error(x.greshka);
   g.status = r.status;
+  g.vtori = x.vtori;
   throw g;
 }
 export const cheti = (pat) => zayavka(pat);
 export const prati = (pat, telo = {}) => zayavka(pat, telo);
+
+/** Качва един файл и връща { id, ime }. Големите снимки се намаляват тук, за да минат и през слаб интернет. */
+export async function kachi(pat, fayl) {
+  if (DEMO) throw new Error('В демонстрацията не се качват файлове. Махнете файла и продължете.');
+  const f = await namali(fayl);
+  if (f.size > 5 * 1024 * 1024) throw new Error(`„${fayl.name}“ е над 5 MB. Изберете по-малък файл.`);
+  let r;
+  try { r = await fetch(`/api/${pat}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-BulVhod': '1', 'X-Ime': encodeURIComponent(fayl.name.slice(0, 100)) }, body: f }); } catch { throw new Error('Файлът не се качи. Проверете интернет и опитайте пак.'); }
+  const x = await r.json().catch(() => ({ greshka: 'Файлът не се качи. Опитайте пак.' }));
+  if (!r.ok) throw Object.assign(new Error(x.greshka), { status: r.status });
+  return { id: x.id, ime: x.ime ?? fayl.name };
+}
+async function namali(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 900_000) return f;
+  try {
+    const b = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+    c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    return (await new Promise((da) => { c.toBlob(da, 'image/jpeg', 0.82); })) ?? f;
+  } catch { return f; }
+}
 
 // Ако отговорът се изгуби и същата команда се прати пак, ключът е същият и сървърът не записва втори път.
 let posledna = null;
@@ -47,16 +71,17 @@ export async function lenta(ekran) {
   if (!v) { location.replace('/profil/'); return new Promise(() => {}); }
   if (!op && !DEMO) sessionStorage.setItem(PAMET, v.id);
   const dopalva = DEMO ? `demo=${DEMO}` : `${op ? 'op' : 'v'}=${v.id}`, kam = (put) => `/${put}/?${dopalva}`;
-  const vrazki = [['portal', v.kasa ? 'Табло' : 'Портал', true], ['kasa', 'Каса', v.kasa], ['abonament', 'Абонамент', v.kasa === 'domoupravitel' && !DEMO]].filter(([k, , vidima]) => vidima && k !== ekran);
-  $('#koy').innerHTML = parche(h`<span><b>${op ? 'БУЛАДМИН' : v.ime}</b><br>${op ? 'Работите като домоуправител' : v.roli.join(', ')}</span>
-    ${az.vhodove.length > 1 && h`<label>Вход <select id="izbor-vhod">${az.vhodove.map((x) => h`<option value="${x.id}" ${x === v ? 'selected' : ''}>${x.vhod}</option>`)}</select></label>`}
-    ${vrazki.map(([k, t]) => h`<a href="${kam(k)}">${t}</a>`)}
-    ${DEMO ? h`<a href="/">Към сайта</a>` : h`<a href="${op ? '/operator/' : '/profil/'}">${op ? 'Към панела' : 'Профил'}</a>
-    <button type="button" id="izlez">Излезте</button>`}`);
+  const relsa = Boolean($('#stranichno')), abonament = v.kasa === 'domoupravitel' && !DEMO ? kam('abonament') : null;
+  const vrazki = relsa ? [] : [['portal', v.kasa ? 'Табло' : 'Портал', true], ['kasa', 'Каса', v.kasa], ['abonament', 'Абонамент', abonament]].filter(([k, , vidima]) => vidima && k !== ekran);
+  const ime = op ? 'БУЛАДМИН' : v.ime, rolya = op ? 'Работите като домоуправител' : v.roli.join(', '), kade = [op ? '/operator/' : '/profil/', op ? 'Към панела' : 'Профил'];
+  const izborVhod = az.vhodove.length > 1 && h`<label>Вход <select id="izbor-vhod">${az.vhodove.map((x) => h`<option value="${x.id}" ${x === v ? 'selected' : ''}>${x.vhod}</option>`)}</select></label>`;
+  $('#koy').innerHTML = parche(relsa
+    ? h`${izborVhod}<div class="koy-red">${av(ime, 34)}<span><b>${ime}</b><br>${rolya}</span></div><div class="koy-dolu">${DEMO ? h`<a href="/">Към сайта</a>` : h`<a href="${kade[0]}">${kade[1]}</a>${!op && h`<a href="/profil/#izvestiya">Известия${az.novi > 0 && ` (${az.novi})`}</a>`}<button type="button" class="link" id="izlez">Излезте</button>`}</div>`
+    : h`<span><b>${ime}</b><br>${rolya}</span>${izborVhod}${vrazki.map(([k, t]) => h`<a href="${kam(k)}">${t}</a>`)}${DEMO ? h`<a href="/">Към сайта</a>` : h`<a href="${kade[0]}">${kade[1]}</a><button type="button" id="izlez">Излезте</button>`}`);
   if (!DEMO) izhod($('#izlez'));
   $('#izbor-vhod')?.addEventListener('change', (e) => location.assign(`/portal/?v=${e.target.value}`));
   if (az.primer && !DEMO && v.id === 'primer' && $('.dolu')) $('.dolu').hidden = false;
-  return { pat: op ? `op/v/${op}` : `v/${v.id}`, primer: az.primer, v, op, dopalva };
+  return { pat: op ? `op/v/${op}` : `v/${v.id}`, primer: az.primer, v, op, dopalva, abonament };
 }
 /** Записите са приети, но още не са в SharePoint. */
 export function chakat(n) {

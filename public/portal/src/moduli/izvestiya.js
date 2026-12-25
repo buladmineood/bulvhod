@@ -28,6 +28,13 @@ export function vednaga(m, z, s, dnes) {
   const n = (vid, komu, zaglavie, redove, kam) => { if (komu.length) izhod.push({ klyuch: `${z.n}|${izhod.length}`, vid, komu, zaglavie, redove, kam }); };
   const signal = () => m.signali.find((x) => x.id === d.id), podatel = (x) => (x.podal !== z.koy && s.hora.some((y) => y.id === x.podal) ? [x.podal] : []);
   switch (z.tip) {
+    case 'dekl_napomni': {
+      for (const id of d.vrazki) {
+        const v = s.vrazki.find((x) => x.id === id), o = s.obekti.find((x) => x.id === v.obekt), srok = plyusDni(v.ot, 15);
+        n('dokumenti', [v.potrebitel], `Подайте декларация за ${o.ime}`, [`Срокът по чл. 7, ал. 3 ЗУЕС ${srok < dnes ? 'беше' : 'е'} ${pokazhiData(srok)}`, 'Подава се от „Моите обекти“ или на хартия при домоуправителя.', 'За неподадена декларация законът предвижда глоба от общината (чл. 55, ал. 3).'], 'moite');
+      }
+      break;
+    }
     case 'signal_nov': { const x = m.signali.at(-1); n('signali', vodyat, `Нов сигнал: ${x.zaglavie}`, red(x.kade, x.opisanie, x.gost && `Подаден от стикера от ${x.gost.ime}, ${x.gost.telefon}.`), `signali/${x.id}`); break; }
     case 'signal_vazlozhi': {
       const x = signal(), k = m.kontragenti.find((y) => y.id === d.kontragent);

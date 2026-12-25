@@ -1,6 +1,7 @@
 // Деловодство: един дневник за входящи, изходящи и вътрешни документи. Издаденият номер не се трие и не се повтаря.
 import { iska, tekst, dalag, kratak, poZhelanie, data, edno, faylove } from './obshto.js';
 import { dalzhi } from '../../../kasa/src/dnevnik.js';
+import { sastoyanieNa } from '../deklaratsii.js';
 import { pokazhiData, pokazhiPeriod } from '../../../kasa/src/dati.js';
 
 export const POSOKI = { vh: ['ВХ', 'Входящ'], iz: ['ИЗ', 'Изходящ'], vt: ['ВТ', 'Вътрешен'], pr: ['ПР', 'Протокол'] };
@@ -19,7 +20,20 @@ export const KOMANDI = {
     prilozhi: (m, d, z) => smeni(m, z.dok.nomer, { tekst: d.tekst }),
   },
   // Документ, който идва от друг модул: декларация или отчет. Записва го платформата.
-  dok_avto: { pravo: 'sistema', proveri: (m, k) => ({ dok: { posoka: edno(k.posoka, POSOKI, ''), otnosno: k.otnosno, ot: k.ot, vrazka: k.vrazka } }), prilozhi() {} },
+  dok_avto: { pravo: 'sistema', proveri: (m, k) => ({ dok: { posoka: edno(k.posoka, POSOKI, ''), otnosno: k.otnosno, ot: k.ot, vrazka: k.vrazka, faylove: faylove(k.faylove) } }), prilozhi() {} },
+  // Напомняне с един бутон до хората без декларация. До един човек най-много веднъж на ден.
+  dekl_napomni: {
+    pravo: 'vodi',
+    proveri(m, k, c) {
+      const vrazki = [...new Set(k.vrazki ?? [])].filter((id) => {
+        const v = c.portal.vrazki.find((x) => x.id === id && x.obekt !== null && !x.spryan), p = v && c.portal.hora.find((x) => x.id === v.potrebitel);
+        return p?.imeyl && m.napomneni[id] !== c.dnes && sastoyanieNa(v, c.portal.deklaratsii.filter((d) => d.vrazka === id), c.dnes).srok;
+      });
+      iska(vrazki.length, 'Няма на кого да се напомни: или вече е писано днес, или човекът няма имейл.');
+      return { vrazki };
+    },
+    prilozhi: (m, d, z) => { for (const id of d.vrazki) m.napomneni[id] = z.den; },
+  },
   // Собственик иска документ, пита или подава молба до управлението.
   dok_iskane: {
     pravo: 'uchastva',
@@ -50,4 +64,6 @@ export const KOMANDI = {
   },
 };
 export const redLipsa = (r) => `${r.period ? pokazhiPeriod(r.period) : 'Старо задължение'}, ${r.fond === 'remont' ? 'ремонт' : 'поддържане'}`;
-export const sastoyanieDok = (x, dnes) => (x.anuliran ? ['zle', `Анулиран: ${x.anuliran}`] : x.priklyuchen ? ['ok', 'Приключен'] : x.srok ? [x.srok < dnes ? 'zle' : 'chaka', `До ${pokazhiData(x.srok)}`] : x.posoka === 'vh' ? ['chaka', 'Чака'] : ['ok', 'Издаден']);
+/** Чака ли отговор: само писмата и исканията. Сигналите, декларациите и проверките се следят в своите модули. */
+export const chakaOtgovor = (x) => !x.anuliran && !x.priklyuchen && Boolean(x.srok || (x.posoka === 'vh' && ['dok_nov', 'dok_iskane'].includes(x.tip)));
+export const sastoyanieDok = (x, dnes) => (x.anuliran ? ['zle', `Анулиран: ${x.anuliran}`] : x.priklyuchen ? ['ok', 'Приключен'] : x.srok ? [x.srok < dnes ? 'zle' : 'chaka', `До ${pokazhiData(x.srok)}`] : chakaOtgovor(x) ? ['chaka', 'Чака'] : x.posoka === 'vh' ? ['ok', 'Вписан'] : ['ok', 'Издаден']);

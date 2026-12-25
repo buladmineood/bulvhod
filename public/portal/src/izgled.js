@@ -27,6 +27,7 @@ function parite(kasa, moiObekti) {
     .map(({ id, st, vid, fond, suma, dostavchik, dokument, platenData, reshenData }) => ({ id, st, vid, fond, suma, dostavchik, dokument, data: platenData ?? reshenData }))
     .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
   return {
+    padezhDen: kasa.nastroyki.padezhDen,
     zadalzheniya: Object.fromEntries([...moiObekti].map((id) => [id, dalzhi(kasa, id).map(({ fond, period, padezh, ostatak }) => ({ fond, period, padezh, ostatak }))])),
     fondove: { poddrazhka: saldo(kasa, { fond: 'poddrazhka' }), remont: saldo(kasa, { fond: 'remont' }) },
     tsel: kasa.tsel,

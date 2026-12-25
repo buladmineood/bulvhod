@@ -132,13 +132,17 @@ export class Vhod extends DurableObject {
     if (!r.greshka) await this.#nasrochi();
     return r.greshka ? r : { ...r, es: izvestiya.length ? (await this.sklad.zaredi()).portal.es.ime : '', izvestiya };
   }
+  /** Към запис се прикачат само файлове, които същият човек току-що е качил. Връща отбелязването им. */
+  #prikachi(id, p) {
+    for (const x of id) if (!this.sql.exec('SELECT 1 FROM faylove WHERE id = ? AND koy = ? AND prikachen = 0', x, p.id).toArray().length) throw new Greshka('Файлът не е качен докрай. Изберете го пак.');
+    return () => { for (const x of id) this.sql.exec('UPDATE faylove SET prikachen = 1 WHERE id = ?', x); };
+  }
   #noviyModul(pred, k, p, dnes, oshte = {}) {
     const { zapis: z, taen } = vModulite(pred, k, p, dnes, new Date(), { tayni: this.#tayni(), ...oshte });
     const sled = { ...pred, moduli: [...(pred.moduli ?? []), z] }, prikacheni = [...new Set([...faylovete(z.d), ...faylovete(z.dok)])];
-    for (const id of prikacheni) if (!this.sql.exec('SELECT 1 FROM faylove WHERE id = ? AND koy = ? AND prikachen = 0', id, p.id).toArray().length) throw new Greshka('Файлът не е качен докрай. Изберете го пак.');
-    const zapishi = () => {
+    const otbelezhi = this.#prikachi(prikacheni, p), zapishi = () => {
       if (taen) this.sql.exec('INSERT INTO tayni VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET broy = broy + 1', taen.anketa, taen.otgovor);
-      for (const id of prikacheni) this.sql.exec('UPDATE faylove SET prikachen = 1 WHERE id = ?', id);
+      otbelezhi();
     };
     return { sled, zapishi, rezultat: { n: z.n }, izvestiya: vednaga(sastoyanieModuli(sled.moduli), z, pred.portal, dnes) };
   }
@@ -253,7 +257,7 @@ export class Vhod extends DurableObject {
   }
   /** Имейлите по номер на човек, за известията. */
   async horata() { return (await this.sklad.zaredi())?.portal.hora ?? []; }
-  async imeyli() { return (await this.sklad.zaredi())?.portal.hora.map((x) => x.imeyl) ?? []; }
+  async imeyli() { return (await this.sklad.zaredi())?.portal.hora.map((x) => x.imeyl).filter(Boolean) ?? []; }
 
   /** Имейлите на тези, които управляват сега: за заявките и абонамента. */
   async upraviteli() {
@@ -267,7 +271,7 @@ export class Vhod extends DurableObject {
     return this.#cheti(imeyl, ({ portal: s }, p, dnes) => {
       if (!moga(s, p.id, 'hora.kani', { dnes })) return NYAMA;
       const x = s.vrazki.find((y) => y.id === vrazka && y.obekt !== null && (y.do == null || y.do >= dnes)), c = x && s.hora.find((y) => y.id === x.potrebitel);
-      return c ? { imeyl: c.imeyl, ime: c.ime, es: s.es.ime, adres: s.es.adres, obekt: s.obekti.find((o) => o.id === x.obekt).ime, rolya: x.rolya } : { status: 404, greshka: 'Няма такъв достъп.' };
+      return c && !c.imeyl ? { status: 422, greshka: 'Човекът е без имейл. Добавете го от „Хора и достъп“.' } : c ? { imeyl: c.imeyl, ime: c.ime, es: s.es.ime, adres: s.es.adres, obekt: s.obekti.find((o) => o.id === x.obekt).ime, rolya: x.rolya } : { status: 404, greshka: 'Няма такъв достъп.' };
     });
   }
 
@@ -276,7 +280,7 @@ export class Vhod extends DurableObject {
     return this.#cheti(imeyl, ({ portal: s }, p, dnes) => {
       if (!moga(s, p.id, 'hora.kani', { dnes })) return NYAMA;
       const sega = s.vrazki.filter((x) => x.obekt !== null && (x.do == null || x.do >= dnes));
-      return { hora: s.hora.map((x) => { const v = sega.find((y) => y.potrebitel === x.id); return { id: x.id, imeyl: x.imeyl, vrazka: v?.id ?? null }; }) };
+      return { hora: s.hora.filter((x) => x.imeyl).map((x) => { const v = sega.find((y) => y.potrebitel === x.id); return { id: x.id, imeyl: x.imeyl, vrazka: v?.id ?? null }; }) };
     });
   }
 
@@ -324,17 +328,19 @@ export class Vhod extends DurableObject {
   /** Декларацията и отчетът влизат и в деловодството, в същия запис. */
   #sDokument(sled, k, p, dnes) {
     const d = dokumentOt(sled.portal, k);
-    return d ? { ...sled, moduli: [...(sled.moduli ?? []), vModulite(sled, d, p, dnes, new Date(), { sistema: true }).zapis] } : sled;
+    if (!d) return { sled };
+    const { zapis } = vModulite(sled, d, p, dnes, new Date(), { sistema: true });
+    return { sled: { ...sled, moduli: [...(sled.moduli ?? []), zapis] }, zapishi: this.#prikachi(faylovete(zapis.dok), p) };
   }
   zapishiPortal(imeyl, k, klyuch) {
-    return this.#vednazh(imeyl, klyuch, (pred, p, dnes) => ({ sled: this.#sDokument({ ...pred, ...vPortala(pred, k, p, dnes) }, k, p, dnes), rezultat: { ok: true } }));
+    return this.#vednazh(imeyl, klyuch, (pred, p, dnes) => ({ ...this.#sDokument({ ...pred, ...vPortala(pred, k, p, dnes) }, k, p, dnes), rezultat: { ok: true } }));
   }
   async zapishiKasa(imeyl, k, klyuch, ot) {
     let izvestiya = [];
     const r = await this.#vednazh(imeyl, klyuch, (pred, p, dnes) => {
       const z = vKasata(pred, k, p, dnes);
       izvestiya = otKasata(z, pred.portal, dnes);
-      return { sled: this.#sDokument({ ...pred, kasa: [...pred.kasa, z] }, k, p, dnes), rezultat: { n: z.n } }; // само номер: личните данни са в склада
+      return { ...this.#sDokument({ ...pred, kasa: [...pred.kasa, z] }, k, p, dnes), rezultat: { n: z.n } }; // само номер: личните данни са в склада
     });
     if (r.greshka) return r;
     return this.#cheti(imeyl, ({ kasa, portal }) => ({ zapis: kasa[r.n - 1], novi: kasa.slice(ot), chakat: this.sklad.chakat(), es: portal.es.ime, izvestiya }));

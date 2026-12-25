@@ -3,7 +3,7 @@
 import { Greshka, iska, tekst, imeyl } from './greshka.js';
 import { chlenstva, deystva, moga, pomaga, ROLI, POMOSHTNIK } from './prava.js';
 import { ORGANI, posledenIzbor, noviyatIzbor, novaStapka, dlazhnost, imeOrgan, mandat, vpisvane } from './organi.js';
-import { proveri, sastoyanieNa, broy } from './deklaratsii.js';
+import { proveri, sastoyanieNa, broy, poluchena } from './deklaratsii.js';
 import { idSgrada, idObekt } from './kais.js';
 import { validnaData } from '../../kasa/src/dati.js';
 export { Greshka };
@@ -11,7 +11,7 @@ export { Greshka };
 const DEYSTVIE = {
   izbor: 'organi.zapishi', kontakt: 'organi.zapishi', obshtina: 'organi.zapishi',
   sgrada: 'obekti.promeni', obekt: 'obekti.promeni', dostap: 'hora.kani', kraydostap: 'hora.kani', pomoshtnik: 'organi.zapishi',
-  deklaratsiya: 'deklaratsiya.podai', vpishi: 'deklaratsiya.vpishi', varni: 'deklaratsiya.vpishi',
+  deklaratsiya: 'deklaratsiya.podai', deklaratsiya_za: 'deklaratsiya.vpishi', vpishi: 'deklaratsiya.vpishi', varni: 'deklaratsiya.vpishi',
 };
 const smeni = (spisak, id, promeni) => spisak.map((x) => (x.id === id ? { ...x, ...promeni } : x));
 
@@ -51,6 +51,9 @@ export function napravi(s, k, { koy, dnes, vnoska = 0 }) {
       iska(['sobstvenik', 'polzvatel'].includes(k.rolya), 'Изберете собственик или ползвател.');
       iska(validnaData(k.ot), 'Въведете от коя дата.');
       const m = imeyl(k.imeyl, true);
+      // Който е вписан от хартия, няма имейл. С имейла му същият запис получава достъп, без нов човек.
+      const bez = s.hora.find((x) => !x.imeyl && x.ime.toLowerCase() === String(k.ime ?? '').trim().toLowerCase() && s.vrazki.some((v) => v.potrebitel === x.id && v.obekt === k.obekt && !v.spryan));
+      if (bez && !s.hora.some((x) => x.imeyl === m)) return { ...n, hora: smeni(s.hora, bez.id, { imeyl: m }) };
       let p = s.hora.find((x) => x.imeyl === m);
       const hora = p ? s.hora : [...s.hora, (p = { id: `u${s.hora.length + 1}`, ime: tekst(k.ime, 'Въведете името.'), imeyl: m })];
       iska(!s.vrazki.some((x) => x.potrebitel === p.id && x.obekt === k.obekt && (x.do == null || x.do >= k.ot)), 'Този човек вече има достъп до обекта.');
@@ -82,6 +85,23 @@ export function napravi(s, k, { koy, dnes, vnoska = 0 }) {
       iska(!s.deklaratsii.some((d) => d.vrazka === vrazka.id && d.st === 'podadena'), 'Вече сте подали декларация, която чака вписване.');
       const nomer = Math.max(0, ...s.deklaratsii.map((d) => d.id)) + 1;
       return { ...n, deklaratsii: [...s.deklaratsii, { id: nomer, vrazka: vrazka.id, obekt: k.obekt, podal: koy, data: dnes, st: 'podadena', danni: proveri(k.danni, vrazka.rolya) }] };
+    }
+    case 'deklaratsiya_za': {
+      const o = obekt();
+      let vrazka = s.vrazki.find((x) => x.id === k.vrazka && x.obekt === o.id && !x.spryan), hora = s.hora, vrazki = s.vrazki;
+      iska(vrazka || !k.vrazka, 'Няма такъв човек в обекта.');
+      const danni = proveri({ ...k.danni, verno: true }, vrazka?.rolya ?? (k.rolya === 'polzvatel' ? 'polzvatel' : 'sobstvenik'));
+      if (!vrazka) {
+        // Човек без имейл влиза в книгата, но не може да влиза в платформата, докато не получи покана.
+        iska(!hora.some((x) => x.ime.toLowerCase() === danni.podatel.ime.toLowerCase() && vrazki.some((v) => v.potrebitel === x.id && v.obekt === o.id && !v.spryan && (!v.do || v.do >= dnes))), 'Този човек вече е към обекта. Изберете го от списъка.');
+        const p = { id: `u${hora.length + 1}`, ime: danni.podatel.ime, imeyl: '' };
+        hora = [...hora, p];
+        vrazki = [...vrazki, (vrazka = { id: `v${vrazki.length + 1}`, potrebitel: p.id, rolya: danni.rolya, obekt: o.id, ot: danni.ot > dnes ? dnes : danni.ot, do: null })];
+      }
+      iska(!s.deklaratsii.some((d) => d.vrazka === vrazka.id && d.st === 'podadena'), 'За този човек вече има декларация, която чака вписване.');
+      const vKnigata = [hora.find((x) => x.id === vrazka.potrebitel)?.imeyl, ...s.deklaratsii.filter((d) => d.vrazka === vrazka.id && d.st === 'vpisana').map((d) => d.danni.imeyl)].filter(Boolean);
+      const nomer = Math.max(0, ...s.deklaratsii.map((d) => d.id)) + 1;
+      return { ...n, hora, vrazki, deklaratsii: [...s.deklaratsii, { id: nomer, vrazka: vrazka.id, obekt: o.id, podal: vrazka.potrebitel, data: k.poluchena, st: 'podadena', vavel: koy, ...poluchena(k, vKnigata, dnes), danni }] };
     }
     case 'vpishi': case 'varni': {
       const d = s.deklaratsii.find((x) => x.id === k.id);

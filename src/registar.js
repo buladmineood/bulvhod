@@ -265,7 +265,8 @@ export class Registar extends DurableObject {
     });
     return { poshta, telefoni };
   }
-  izvestiya(imeyl) { return { novi: this.sql.exec('SELECT count(*) AS n FROM izvestiya WHERE imeyl = ? AND vidyano = 0', imeyl).one().n, spisak: this.sql.exec('SELECT n, vhod, vid, zaglavie, tekst, kam, koga, vidyano FROM izvestiya WHERE imeyl = ? ORDER BY n DESC LIMIT 40', imeyl).toArray() }; }
+  novi(imeyl) { return this.sql.exec('SELECT count(*) AS n FROM izvestiya WHERE imeyl = ? AND vidyano = 0', imeyl).one().n; }
+  izvestiya(imeyl) { return { novi: this.novi(imeyl), spisak: this.sql.exec('SELECT n, vhod, vid, zaglavie, tekst, kam, koga, vidyano FROM izvestiya WHERE imeyl = ? ORDER BY n DESC LIMIT 40', imeyl).toArray() }; }
   vidyani(imeyl) { this.sql.exec('UPDATE izvestiya SET vidyano = 1 WHERE imeyl = ?', imeyl); }
 
   // ---- телефоните
