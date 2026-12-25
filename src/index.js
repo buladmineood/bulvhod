@@ -168,7 +168,7 @@ export default {
         }
         if (!svarzan && !c.dokazan) {
           const chaka = await registar.zapomni({ svarzhi: c.klyuch, imeyl: c.imeyl }, DEN);
-          await izpratiVrazka(c.imeyl);
+          await izpratiVrazka(c.imeyl, false, vPrilozhenie ?? null);
           return kam(`/vhod/?potvardi=${encodeURIComponent(c.imeyl)}`, iztriy, biskvitka(url, chaka, DEN / 1000, 'svarzhi'));
         }
         const m = svarzan ?? c.imeyl;
@@ -233,6 +233,24 @@ export default {
           const x = await registar.vzemi(String(t.k ?? ''));
           if (!x?.prilozhenie || !(await ednakvi(x.prilozhenie, await otpechatakUrl(String(t.klyuch ?? '').slice(0, 200))))) return otkaz(410, 'Влизането не завърши. Опитайте пак от приложението.');
           return vlyazal(await registar.sesiya(x.imeyl, 'prilozhenie', '', { ...otkade(true), sKod: !x.iskaKod }), x.imeyl, true);
+        }
+        // Профилите от самия телефон: приложението взима еднократен номер, а после носи подписания жетон.
+        case 'telefonnachalo': {
+          if (!(await registar.dopuska(`telefon|${ip}`, 60, 3_600_000))) return otkaz(429, 'Твърде много опити. Опитайте след час.');
+          return otgovor({ nonce: await registar.zapomni({ otTelefon: true }), ...oauth.klienti(env) });
+        }
+        case 'telefonvlez': {
+          const nonce = String(t.nonce ?? ''), zheton = String(t.zheton ?? ''), n = await registar.vzemi(nonce);
+          const c = n?.otTelefon && (await oauth.otTelefona(env, t.dostavchik, zheton, nonce));
+          if (!c || !(await registar.dopuska(`zheton|${await otpechatakUrl(zheton)}`, 1, DEN))) return otkaz(401, 'Влизането не завърши. Опитайте пак.');
+          const svarzan = await registar.svarzaniyat(c.klyuch), m = svarzan ?? c.imeyl;
+          if (!svarzan && !c.dokazan) return otgovor({ brauzar: true }); // имейлът се потвърждава с писмо, а това върви през браузъра
+          if (!(await registar.imaProfil(m))) {
+            const v = await registar.novaVrazka(m, { ip, bezGranitsa: true, nachin: t.dostavchik, ime: c.ime });
+            return v ? otgovor({ nov: v.t }) : otkaz(429, 'Поискахте твърде много връзки. Опитайте след час.');
+          }
+          if (!svarzan) await registar.svarzhi(c.klyuch, m);
+          return vlyazal(await registar.sesiya(m, 'prilozhenie', c.ime, otkade(true)), m, true);
         }
         case 'izlez': {
           const token = otBiskvitka(req, 'sesiya');

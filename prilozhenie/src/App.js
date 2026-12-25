@@ -17,6 +17,7 @@ import { useVid, SH } from './vid';
 import { Vest } from './chasti';
 import Ikona from './ikona';
 import { priNatiskane } from './izvestiya';
+import { otchetiEkran } from './nativno';
 import { Vlizane, Kod, Usloviya, Zaklyucheno, BezVhod, NyamaVrazka, Znakat } from './ekrani/vlizane';
 import { Nachalo } from './ekrani/nachalo';
 import { Signali, Signal, NovSignal, Skaner, Gost } from './ekrani/signali';
@@ -47,7 +48,7 @@ function Pred() {
   useEffect(() => { if (!gotovo || !chaka.current) return; if (chaka.current.vhod !== d.v?.id && d.az.vhodove.some((v) => v.id === chaka.current.vhod)) d.smeniVhod(chaka.current.vhod); else setTimeout(otvori, 50); }, [Boolean(gotovo), d.v?.id]);
   if (E) return <E />;
   if (!gotovo) return <View style={{ flex: 1, backgroundColor: c.fon, alignItems: 'center', justifyContent: 'center', gap: 28 }}><Znakat n={72} /><ActivityIndicator color={c.tekst} accessibilityLabel="Зарежда се" /></View>;
-  return <NavigationContainer ref={nav} onReady={otvori} theme={{ ...DefaultTheme, dark: c.tamno, colors: { ...DefaultTheme.colors, background: c.fon, card: c.fon, text: c.tekst, border: c.liniya, primary: c.vrazka } }}>
+  return <NavigationContainer ref={nav} onReady={otvori} onStateChange={() => { if (d.nastroyki.statistika === true && !d.ePrimer) otchetiEkran(nav.current?.getCurrentRoute()?.name ?? ''); }} theme={{ ...DefaultTheme, dark: c.tamno, colors: { ...DefaultTheme.colors, background: c.fon, card: c.fon, text: c.tekst, border: c.liniya, primary: c.vrazka } }}>
     <Stek.Navigator key={d.v?.id + d.rolyaKasa} screenOptions={{ title: '', headerShadowVisible: false, headerTintColor: c.tekst, headerStyle: { backgroundColor: c.fon }, contentStyle: { backgroundColor: c.fon }, headerBackButtonDisplayMode: 'minimal' }}>
       <Stek.Screen name="Tabove" component={Osnovno} options={{ headerShown: false }} />
       {Object.entries(EKRANI).map(([ime, Komp]) => <Stek.Screen key={ime} name={ime} component={Komp} />)}

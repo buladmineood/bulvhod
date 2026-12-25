@@ -7,7 +7,7 @@ import { Ekran, Karta, T, Kopche, Vrazka, Pole, Otmetka, Greshka, List, Red, use
 import { useDanni } from '../danni';
 import { useVid } from '../vid';
 import { SAYT, prati } from '../vrazka';
-import { prezBrauzara, poImeyl } from '../vlez';
+import { sTelefona, poImeyl } from '../vlez';
 import { NameriVhod } from './registratsiya';
 import { ROLI } from '../../../public/obshto/demo.js';
 
@@ -26,7 +26,7 @@ function PoImeyl({ nachalen, otvoren, zatvori }) {
 
 export function Vlizane() {
   const d = useDanni(), c = useVid(), x = useDeystvie(), [imeyl, setImeyl] = useState(''), [parola, setParola] = useState(''), [primer, setPrimer] = useState(false), pole = useRef(null);
-  const [koy, setKoy] = useState(null), [nov, setNov] = useState(false), sas = (d2) => { setKoy(d2); x.pravi(async () => { if (await prezBrauzara(d2)) await d.vlyazah(); }); };
+  const [koy, setKoy] = useState(null), [nov, setNov] = useState(false), sas = (d2) => { setKoy(d2); x.pravi(async () => { if (await sTelefona(d2)) await d.vlyazah(); }); };
   const vlez = () => { setKoy('parola'); x.pravi(async () => {
     if (!imeyl.trim() || !parola) throw new Error('Въведете имейла и паролата си.');
     await prati('parola', { imeyl: imeyl.trim(), parola, zapomni: true });

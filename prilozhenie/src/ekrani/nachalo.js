@@ -15,6 +15,7 @@ import { moiteObekti } from '../../../public/portal/src/portal.js';
 import { plyusDni } from '../../../public/portal/src/srokove.js';
 import { sabitiyaMezhdu } from '../../../public/portal/src/moduli/kalendar.js';
 import { otvorenaZaMen } from './ankety';
+import { imaStatistika } from '../nativno';
 
 const mes = (p) => pokazhiPeriod(p).split(' ')[0];
 /** Каквото чака човека, най-важното първо: [икона, текст, пояснение, екран, параметри]. */
@@ -66,9 +67,15 @@ export function Nachalo() {
     <Karta style={{ paddingBottom: 4 }}><T v="h2">Чака Вас</T>{chaka.length ? <View>{chaka.map(([ik, t, pod, ekran, x], i) => <Red key={i} ik={ik} t={t} pod={pod} posleden={i === chaka.length - 1} onPress={ekran ? () => nav.navigate(ekran === 'Signali' ? 'Signalite' : ekran, x) : undefined} />)}</View> : <T tih style={{ paddingBottom: 12 }}>Нищо не чака. Всичко е наред.</T>}</Karta>
     <View style={{ flexDirection: 'row', gap: 12 }}><Barzo ik="wrench" t="Подайте сигнал" onPress={() => nav.navigate('NovSignal')} /><Barzo ik="qr-code" t="Сканирайте стикер" onPress={() => nav.navigate('Skaner')} /></View>
     {sab.length > 0 && <Karta style={{ paddingBottom: 4 }}><T v="h2">Предстои</T><View>{sab.map((x, i) => <Red key={i} ik={{ sabranie: 'gavel', pari: 'wallet', pomeshtenie: 'party-popper', praznik: 'calendar-days' }[x.grupa] ?? 'megaphone'} t={x.tekst} pod={`${pokazhiData(x.data)}${x.ot ? `, ${x.ot} ч.` : ''}`} posleden={i === sab.length - 1} />)}</View><Vrazka t="Целият календар" style={{ marginBottom: 12 }} onPress={() => nav.navigate('Kalendarat')} /></Karta>}
+    {d.nastroyki.statistika === undefined && !d.ePrimer && imaStatistika() && <Saglasie d={d} />}
     <List otvoren={kak} zatvori={() => setKak(false)} zaglavie="Как се плаща"><Kontakti /></List>
     <List otvoren={vhodove} zatvori={() => setVhodove(false)} zaglavie="Изберете вход"><View>{d.az?.vhodove.map((v, i) => <Red key={v.id} ik="building" t={v.vhod} pod={v.roli.join(', ')} posleden={i === d.az.vhodove.length - 1} dyasno={v.id === d.v?.id ? <Ikona ime="check" tsvyat={c.ok} /> : undefined} onPress={() => { setVhodove(false); if (v.id !== d.v?.id) d.smeniVhod(v.id); }} />)}</View></List>
   </Ekran>;
+}
+/** Пита се веднъж. Двата отговора са еднакво лесни, а изборът се сменя от „Настройки на телефона“. */
+export function Saglasie({ d }) {
+  return <Karta><T v="h2">Разрешавате ли статистика?</T><T>С Google Analytics виждаме кои екрани се ползват и на какви телефони. Имена, имейли, суми и сигнали не се пращат. Приложението работи и без нея.</T>
+    <View style={{ flexDirection: 'row', gap: 10 }}><Kopche t="Не" malko vid="vtoro" style={{ flex: 1 }} onPress={() => d.nastroy({ statistika: false })} /><Kopche t="Разрешавам" malko vid="vtoro" style={{ flex: 1 }} onPress={() => d.nastroy({ statistika: true })} /></View></Karta>;
 }
 function Barzo({ ik, t, onPress }) {
   return <Karta vid="nebe" style={{ flex: 1, minHeight: 92, justifyContent: 'space-between' }} etiket={t} onPress={onPress}><BarzoIk ik={ik} /><T b>{t}</T></Karta>;

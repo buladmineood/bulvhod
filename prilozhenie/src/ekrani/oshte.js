@@ -8,6 +8,7 @@ import { cheti, prati, SAYT, VERSIYA } from '../vrazka';
 import { razreshi, sledi, neSledi } from '../izvestiya';
 import { otpechatak, imaZaklyuchvane } from './vlizane';
 import { otvorenaZaMen } from './ankety';
+import { imaStatistika } from '../nativno';
 import { moiteObekti } from '../../../public/portal/src/portal.js';
 import { VIDOVE } from '../../../public/portal/src/moduli/izvestiya.js';
 import { pokazhiChas, pokazhiData } from '../../../public/kasa/src/dati.js';
@@ -57,6 +58,7 @@ export function Nastroyki() {
   if (d.ePrimer) return <Ekran><T v="h1">Настройки на телефона</T><Prazno ik="smartphone" t="Включват се с истински профил" /></Ekran>;
   return <Ekran><T v="h1">Настройки на телефона</T><Greshka t={a.greshka} /><Karta><Otmetka t="Заключвайте БулВход" pod="Отваря се с отпечатък, лице или кода на телефона, след като не е ползван две минути." vkl={Boolean(n.otpechatak)} onSmyana={zaklyuchvane} /></Karta>
     <Karta><Otmetka t="Известия на този телефон" pod="Телефонът проверява на около 15 минути. При пестене на батерията може да закъснеят." vkl={Boolean(n.izvestiya)} onSmyana={izv} />{n.izvestiya && bez && <><T v="h3">За какво</T>{Object.entries(VIDOVE).filter(([k]) => k !== 'upravlenie' || d.v?.kasa).map(([k, t]) => <Otmetka key={k} t={t} vkl={bez.telefon?.[k] !== false} onSmyana={(da) => vid(k, da)} />)}</>}</Karta>
+    {imaStatistika() && <Karta><Otmetka t="Статистика за ползването" pod="Google Analytics показва кои екрани се ползват и на какви телефони. Имена, имейли, суми и сигнали не се пращат." vkl={n.statistika === true} onSmyana={(da) => d.nastroy({ statistika: da })} /></Karta>}
     <T v="s">Паролата, кодът за вход и писмата по имейл се настройват от профила на сайта.</T><Vrazka t="Отворете профила" onPress={() => Linking.openURL(`${SAYT}/profil/`)} /></Ekran>;
 }
 
