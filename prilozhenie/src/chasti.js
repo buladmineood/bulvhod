@@ -18,7 +18,7 @@ const VIDOVE = {
   sredno: { fontFamily: SH.b, fontSize: 22, lineHeight: 29, letterSpacing: -0.3 },
 };
 /** „2026 г.“ и „20:00 ч.“ не се късат на два реда. */
-const tsyalo = (x) => (typeof x === 'string' ? x.replace(/(\d) (г|ч)\./g, '$1\u00a0$2.').replace(/^ (г|ч)\./, '\u00a0$1.') : Array.isArray(x) ? x.map(tsyalo) : x);
+const tsyalo = (x) => (typeof x === 'string' ? x.replace(/(\d) (г|ч)\./g, '$1\u00a0$2.').replace(/№ (?=\d)/g, '№\u00a0').replace(/^ (г|ч)\./, '\u00a0$1.') : Array.isArray(x) ? x.map(tsyalo) : x);
 /** Цветът на текста в цветна карта се наследява, за да се чете и при тъмен режим. */
 const Varhu = createContext(null);
 export function T({ v = 'tekst', b, tih, tsvyat, style, children, ...p }) {
@@ -111,7 +111,7 @@ export function Vest() {
   useEffect(() => { if (!vest) return undefined; const t = setTimeout(() => setVest(null), vest.vid === 'zle' ? 7000 : 4000); return () => clearTimeout(t); }, [vest]);
   if (!vest) return null;
   const zle = vest.vid === 'zle';
-  return <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => setVest(null)} style={[s.vest, { top: r.top + 10, backgroundColor: zle ? c.zleFon : c.glaven }]}><Ikona ime={zle ? 'triangle-alert' : 'check'} n={20} tsvyat={zle ? c.zle : c.varhu} /><T style={{ flex: 1 }} tsvyat={zle ? c.zle : c.varhu}>{vest.tekst}</T></Pressable>;
+  return <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => setVest(null)} style={[s.vest, { top: r.top + 58, backgroundColor: zle ? c.zleFon : c.glaven }]}><Ikona ime={zle ? 'triangle-alert' : 'check'} n={20} tsvyat={zle ? c.zle : c.varhu} /><T style={{ flex: 1 }} tsvyat={zle ? c.zle : c.varhu}>{vest.tekst}</T></Pressable>;
 }
 /** Лист отдолу за кратък въпрос. */
 export function List({ otvoren, zatvori, zaglavie, children }) {
