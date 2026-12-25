@@ -328,3 +328,28 @@ test('помощниците са до границата на плана', asyn
   expect(await pravi(pomoshtnik(p1), 'osnoven')).toEqual({ ok: true }); // същият човек, сменени права
   expect(await pravi(pomoshtnik(p2), 'razshiren')).toEqual({ ok: true });
 });
+
+const otpechatak = (klyuch) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(klyuch)).then((b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+test('Приложението влиза с еднократен код от браузъра', async () => {
+  const m = chovek(), b = await vlez(m), klyuch = 'a1'.repeat(32), proba = await otpechatak(klyuch);
+  expect((await api('prilozhenie', { telo: { proba } })).status).toBe(401); // без влязъл човек няма код
+  expect((await api('prilozhenie', { sesiya: b, telo: { proba: 'къс' } })).status).toBe(422);
+  const kod = async () => (await api('prilozhenie', { sesiya: b, telo: { proba } })).x.k;
+  const k = await kod();
+  expect((await api('vlezprilozhenie', { telo: { k, klyuch: 'b2'.repeat(32) } })).status).toBe(410); // прихванат код без ключа
+  expect((await api('vlezprilozhenie', { telo: { k, klyuch } })).status).toBe(410); // и вече е изразходван
+  const nov = await kod(), r = await api('vlezprilozhenie', { telo: { k: nov, klyuch } });
+  expect(r.status).toBe(200);
+  expect((await api('az', { sesiya: r.sesiya })).x.imeyl).toBe(m);
+  expect((await api('vlezprilozhenie', { telo: { k: nov, klyuch } })).status).toBe(410);
+});
+
+test('Сесията от приложението не отваря операторския панел', async () => {
+  await runInDurableObject(obekt(exports, 'Registar', 'registar'), (r) => r.sql.exec('DELETE FROM granitsi'));
+  const b = await vlezOperator(OPERATOR), klyuch = 'c3'.repeat(32);
+  const { k } = (await api('prilozhenie', { sesiya: b, telo: { proba: await otpechatak(klyuch) } })).x;
+  const { sesiya } = await api('vlezprilozhenie', { telo: { k, klyuch } });
+  expect((await api('az', { sesiya })).status).toBe(200); // вторият код вече е въведен в браузъра
+  expect((await api('op/pregled', { sesiya: b })).status).toBe(200);
+  expect((await api('op/pregled', { sesiya })).status).toBe(403);
+});

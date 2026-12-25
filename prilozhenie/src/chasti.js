@@ -17,11 +17,13 @@ const VIDOVE = {
   chislo: { fontFamily: SH.b, fontSize: 36, lineHeight: 44, letterSpacing: -0.8 },
   sredno: { fontFamily: SH.b, fontSize: 22, lineHeight: 29, letterSpacing: -0.3 },
 };
+/** „2026 г.“ и „20:00 ч.“ не се късат на два реда. */
+const tsyalo = (x) => (typeof x === 'string' ? x.replace(/(\d) (г|ч)\./g, '$1\u00a0$2.').replace(/^ (г|ч)\./, '\u00a0$1.') : Array.isArray(x) ? x.map(tsyalo) : x);
 /** Цветът на текста в цветна карта се наследява, за да се чете и при тъмен режим. */
 const Varhu = createContext(null);
 export function T({ v = 'tekst', b, tih, tsvyat, style, children, ...p }) {
   const c = useVid(), varhu = useContext(Varhu);
-  return <Text {...(['h1', 'h2'].includes(v) && { accessibilityRole: 'header' })} style={[VIDOVE[v], b && { fontFamily: SH.p }, { color: tsvyat ?? (varhu ? (tih || v === 's' ? varhu.tih : varhu.t) : tih || v === 's' ? c.tih : c.tekst) }, style]} {...p}>{children}</Text>;
+  return <Text {...(['h1', 'h2'].includes(v) && { accessibilityRole: 'header' })} style={[VIDOVE[v], b && { fontFamily: SH.p }, { color: tsvyat ?? (varhu ? (tih || v === 's' ? varhu.tih : varhu.t) : tih || v === 's' ? c.tih : c.tekst) }, style]} {...p}>{tsyalo(children)}</Text>;
 }
 export function Karta({ vid, style, children, onPress, etiket }) {
   const c = useVid();
@@ -109,7 +111,7 @@ export function Vest() {
   useEffect(() => { if (!vest) return undefined; const t = setTimeout(() => setVest(null), vest.vid === 'zle' ? 7000 : 4000); return () => clearTimeout(t); }, [vest]);
   if (!vest) return null;
   const zle = vest.vid === 'zle';
-  return <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => setVest(null)} style={[s.vest, { bottom: r.bottom + 76, backgroundColor: zle ? c.zleFon : c.glaven }]}><Ikona ime={zle ? 'triangle-alert' : 'check'} n={20} tsvyat={zle ? c.zle : c.varhu} /><T style={{ flex: 1 }} tsvyat={zle ? c.zle : c.varhu}>{vest.tekst}</T></Pressable>;
+  return <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => setVest(null)} style={[s.vest, { top: r.top + 10, backgroundColor: zle ? c.zleFon : c.glaven }]}><Ikona ime={zle ? 'triangle-alert' : 'check'} n={20} tsvyat={zle ? c.zle : c.varhu} /><T style={{ flex: 1 }} tsvyat={zle ? c.zle : c.varhu}>{vest.tekst}</T></Pressable>;
 }
 /** Лист отдолу за кратък въпрос. */
 export function List({ otvoren, zatvori, zaglavie, children }) {
@@ -168,7 +170,7 @@ export const s = StyleSheet.create({
   suma: { fontVariant: ['tabular-nums'] },
   lineyka: { height: 8, overflow: 'hidden', borderTopRightRadius: 4, borderBottomRightRadius: 4 },
   chipove: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1.5, borderRadius: 22 },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, paddingVertical: 9, borderWidth: 1.5, borderRadius: 22, maxWidth: '100%' },
   pole: { minHeight: 50, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, fontFamily: SH.r, fontSize: 16 },
   poleData: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   otmetka: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44, paddingVertical: 8 },
