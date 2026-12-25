@@ -12,7 +12,7 @@ form:has(> .kol), form:has(> .karta) { gap: 0; } form.dalga > * + * { margin-top
 .dyal2 .karta { margin: 0; } .dyal2 .goliyamo { margin: 6px 0 12px; }
 .lineyka { display: block; height: 8px; border-radius: 4px; background: rgb(255 255 255 / .28); overflow: hidden; margin-bottom: 10px; } .lineyka i { display: block; height: 100%; border-radius: 4px; background: #f0cd84; } .pyasak .lineyka { background: rgb(16 41 76 / .2); } .pyasak .lineyka i { background: #10294c; }
 .etazhi { display: grid; gap: 7px; }
-.etazhi > div { display: grid; grid-template-columns: minmax(0, var(--l)) 12px minmax(0, var(--d)); gap: 8px; } .etazhi > div > i { background: #b5862a; margin: -4px 0; } .etazhi > div.sam { grid-template-columns: minmax(0, 1fr); }
+.etazhi > div { display: grid; grid-template-columns: minmax(0, var(--l)) 12px minmax(92px, var(--d)); gap: 8px; } .etazhi > div > i { background: #b5862a; margin: -4px 0; } .etazhi > div.sam { grid-template-columns: minmax(0, 1fr); }
 .etazhi .strana { display: flex; flex-wrap: wrap; gap: 5px; }
 .etazhi .strana > div { flex: 1 1 84px; padding: 7px 12px; background: var(--surface-300); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; border-radius: 4px; }
 .etazhi .strana:first-child > div:first-child { border-radius: 24px 4px 4px 24px; padding-left: 20px; } .etazhi .strana:last-child > div:last-child { border-radius: 4px 24px 24px 4px; padding-right: 20px; } .etazhi .sam .strana > div:only-child { border-radius: 24px; text-align: center; }

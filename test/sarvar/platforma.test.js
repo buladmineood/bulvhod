@@ -298,3 +298,33 @@ test('кодът от телефона се иска при всяко влиз�
   expect((await api('vtorispri', { sesiya: b, telo: { kod: kodove[1] } })).status).toBe(200);
   expect((await api('az', { sesiya: await vlez(imeyl) })).status).toBe(200);
 });
+
+test('новите резервни кодове спират старите и искат верен код', async () => {
+  const imeyl = chovek(), a = await vlez(imeyl), sega = () => Math.floor(Date.now() / 30_000), { x } = await api('vtorinachalo', { sesiya: a, telo: {} });
+  const { kodove } = (await api('vtoripotvardi', { sesiya: a, telo: { kod: await kod(x.tayna, sega()) } })).x;
+  expect((await api('vtorirezervni', { sesiya: a, telo: { kod: '000000' } })).status).toBe(422);
+  const novi = (await api('vtorirezervni', { sesiya: a, telo: { kod: kodove[0] } })).x.kodove;
+  expect(novi).toHaveLength(8);
+  const b = await vlez(imeyl);
+  expect((await api('vtorikod', { sesiya: b, telo: { kod: kodove[1] } })).status).toBe(422);
+  expect((await api('vtorikod', { sesiya: b, telo: { kod: novi[0] } })).status).toBe(200);
+});
+
+test('общото табло събира само входовете, които човекът управлява', async () => {
+  const imeyl = chovek(), a = await registrirai(imeyl), b = await registrirai(imeyl);
+  const { vhodove } = (await api('obshto', { sesiya: b.sesiya })).x;
+  expect(vhodove.map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
+  expect(vhodove[0]).toMatchObject({ obekti: 3, suma: 0, signali: 0, chakat: 0, sledvashto: null });
+  expect((await api('obshto', { sesiya: await vlez(chovek()) })).x.vhodove).toEqual([]);
+});
+
+test('помощниците са до границата на плана', async () => {
+  const d = await registrirai(), vh = obekt(exports, 'Vhod', d.id), pravi = (k, nivo) => vh.zapishiPortal(d.imeyl, k, crypto.randomUUID(), nivo);
+  for (const [i, o] of obrazets.obekti.slice(0, 2).entries()) expect(await pravi({ tip: 'dostap', obekt: o.id, ime: `Човек ${i}`, imeyl: chovek(), rolya: 'sobstvenik', ot: '2026-01-01' })).toEqual({ ok: true });
+  const { s } = (await api(`v/${d.id}/portal`, { sesiya: d.sesiya })).x, [p1, p2] = s.vrazki.filter((x) => x.rolya === 'sobstvenik').map((x) => x.potrebitel);
+  const pomoshtnik = (potrebitel) => ({ tip: 'pomoshtnik', potrebitel, prava: ['deklaratsii'], do: '2099-01-01' });
+  expect(await pravi(pomoshtnik(p1), 'osnoven')).toEqual({ ok: true });
+  expect((await pravi(pomoshtnik(p2), 'osnoven')).greshka).toContain('Разширен');
+  expect(await pravi(pomoshtnik(p1), 'osnoven')).toEqual({ ok: true }); // същият човек, сменени права
+  expect(await pravi(pomoshtnik(p2), 'razshiren')).toEqual({ ok: true });
+});

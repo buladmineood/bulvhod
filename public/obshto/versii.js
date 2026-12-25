@@ -1,6 +1,6 @@
 // Действащите версии на правните текстове. Нов номер тук значи, че всеки приема отново при следващото си влизане.
 export const VERSII = {
-  usloviya: { nomer: 1, ot: '2026-12-24' },
-  poveritelnost: { nomer: 1, ot: '2026-12-24' },
-  dogovor: { nomer: 1, ot: '2026-12-24' },
+  usloviya: { nomer: 2, ot: '2026-12-25' },
+  poveritelnost: { nomer: 2, ot: '2026-12-25' },
+  dogovor: { nomer: 2, ot: '2026-12-25' },
 };

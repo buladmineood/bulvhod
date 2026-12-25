@@ -8,16 +8,18 @@ import { qr } from '../obshto/qr.js';
 import { VIDOVE, VINAGI_PO_POSHTA } from '../portal/src/moduli/izvestiya.js';
 import { K } from '../portal/ekrani/k.js';
 import * as pomosht from '../portal/ekrani/pomosht.js';
+import { format } from '../kasa/src/pari.js';
 import * as tel from './telefon.js';
 
 const EKRANI = { vhodove: ['Моите входове', 'building'], izvestiya: ['Известия', 'bell'], ustroystva: ['Вход и устройства', 'shield-check'], kod: ['Код от телефона', 'smartphone'], danni: ['Моите данни', 'user'], pomosht: ['Помощ от екипа', 'life-buoy'] };
 const DOKUMENTI = { usloviya: ['Условия за ползване', '/usloviya/'], poveritelnost: ['Лични данни', '/poveritelnost/'], dogovor: ['Договор за данните на входа', '/dogovor/'] };
 const NACHIN = { parola: 'с парола', vrazka: 'с връзка по имейл', google: 'с Google', microsoft: 'с Microsoft' };
-let az = null, pr, vlizane = {}, ekran = 'vhodove', namereni = null, tarseno = '', izv = null, noviKod = null, kodove = null, tozi = null;
+let az = null, pr, vlizane = {}, ekran = 'vhodove', namereni = null, tarseno = '', izv = null, noviKod = null, kodove = null, tozi = null, tablo = null;
 async function zaredi() {
   pr = await koySam('profil');
   // Който още не е приел новите условия, вижда само своите данни.
   az = pr.usloviya === false ? null : await cheti('az');
+  tablo = az?.vhodove.length > 1 ? await cheti('obshto').then((x) => (x.vhodove.length > 1 ? x.vhodove : null), () => null) : null;
   liceto();
 }
 function liceto() { koyE(az ?? pr); izhod($('#izlez')); }
@@ -28,9 +30,15 @@ const link = (a, id, t, oshte = '') => h`<button type="button" class="link" data
 const ST = { chaka: (z) => znak('chaka', `Чака от ${pokazhiData(z.data)}`), otkazana: (z) => znak('zle', `Не е приета: ${z.prichina}`) };
 
 
+/** Общото табло: за управител с няколко входа, план „Професионален“. */
+function obshto() {
+  const kam = (x, e, t) => h`<a href="/portal/?v=${x.id}#${e}">${t}</a>`, nula = h`<span class="s">няма</span>`;
+  return h`<section class="karta" style="margin-bottom:20px"><h2>Какво чака във всеки вход</h2><table class="karti"><thead><tr><th>Вход</th><th>Просрочени такси</th><th>Сигнали</th><th>Декларации</th><th>Следва</th></tr></thead><tbody>${tablo.map((x) => h`<tr><td><b>${x.vhod}</b><br><span class="s">${x.obekti} обекта</span></td><td data-l="Просрочени такси">${x.suma ? h`<span><a href="/kasa/?v=${x.id}">${format(x.suma)}</a><br><span class="s">${x.dalzhat === 1 ? '1 обект' : `${x.dalzhat} обекта`}</span></span>` : nula}</td><td data-l="Сигнали">${x.signali ? kam(x, 'signali', x.signali === 1 ? '1 отворен' : `${x.signali} отворени`) : nula}</td><td data-l="Декларации">${x.chakat || x.lipsvat ? kam(x, 'kniga', [x.chakat && `${x.chakat} за вписване`, x.lipsvat && (x.lipsvat === 1 ? '1 липсва' : `${x.lipsvat} липсват`)].filter(Boolean).join(', ')) : nula}</td><td data-l="Следва">${x.sledvashto ? kam(x, 'kalendar', `${x.sledvashto.kakvo}, ${pokazhiData(x.sledvashto.data)}`) : nula}</td></tr>`)}</tbody></table></section>`;
+}
 const R = {
   vhodove: () => h`<h1>${az.vhodove.length ? (az.vhodove.length === 1 ? 'Вашият вход' : 'Вашите входове') : 'Още нямате вход в БулВход'}</h1>
   ${!az.vhodove.length && h`<p class="s">Ако управлявате етажна собственост, регистрирайте я. Ако сте собственик или ползвател, намерете входа си и поискайте достъп.</p>`}
+  ${tablo && obshto()}
   <div class="apartamenti">${az.vhodove.map((x) => h`<section class="karta"><div><h2>${x.vhod}</h2><p class="s">${x.roli.join(', ')}</p></div><div class="butoni"><a class="kopche" href="/portal/?v=${x.id}">Отворете</a>${x.kasa && h`<a class="kopche vtori" href="/kasa/?v=${x.id}">Каса</a>`}</div></section>`)}</div>
   <div class="dve" style="margin-top:20px">
     <section class="karta"><h2>Намерете входа си</h2><form data-f="tarsi"><label for="q">Улица, номер, вход<input id="q" name="q" value="${tarseno}" minlength="3" required></label><p class="greshka" role="alert"></p><div><button class="vtori">Търсете</button></div></form>

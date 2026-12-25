@@ -7,7 +7,8 @@ import { primer as primerKasa } from '../public/kasa/src/primer.js';
 import { roliNa, Greshka } from '../public/portal/src/portal.js';
 import { primer as primerPortal } from '../public/portal/src/primer.js';
 import { posledenIzbor } from '../public/portal/src/organi.js';
-import { moga } from '../public/portal/src/prava.js';
+import { deystva, moga } from '../public/portal/src/prava.js';
+import { obobshteno } from '../public/portal/src/moduli/obobshteno.js';
 import { imaDostap, izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from '../public/portal/src/izgled.js';
 import { vPortala, vKasata, vModulite, dokumentOt } from '../public/portal/src/zapis.js';
 import { sastoyanie as sastoyanieModuli } from '../public/portal/src/moduli/dnevnik.js';
@@ -15,7 +16,7 @@ import { primer as primerModuli } from '../public/portal/src/moduli/primer.js';
 import { izgledModuli, vizhdaFayl } from '../public/portal/src/moduli/izgled.js';
 import { tochno, mig } from '../public/portal/src/moduli/obshto.js';
 import { vednaga, otKasata, poChas, razpredeli, zaZatvaryane, krayNaAnketa } from '../public/portal/src/moduli/izvestiya.js';
-import { MYASTO, granitsa } from '../public/abonament/src/niva.js';
+import { MYASTO, granitsa, otkazZa } from '../public/abonament/src/niva.js';
 import { razprati } from './izvestiya.js';
 import { obekt } from './obekti.js';
 import { broyPoshta, pismaZaDalg, pismoKvitantsiya } from '../public/portal/src/poshta.js';
@@ -255,6 +256,10 @@ export class Vhod extends DurableObject {
   async koy(imeyl) {
     return this.#cheti(imeyl, ({ portal: s }, p, dnes) => ({ ime: p.ime, vhod: s.es.ime, roli: roliNa(s, p.id, dnes), kasa: rolyaVKasata(s, p.id, dnes), kani: moga(s, p.id, 'hora.kani', { dnes }) }));
   }
+  /** Редът на входа в общото табло; само за този, който го управлява. */
+  async obobshteno(imeyl) {
+    return this.#cheti(imeyl, (x, p, dnes) => (moga(x.portal, p.id, 'organi.zapishi', { dnes }) ? { vhod: x.portal.es.ime, ...obobshteno({ portal: x.portal, kasa: sastoyanie(x.kasa), m: sastoyanieModuli(x.moduli ?? []), p, dnes }) } : NYAMA));
+  }
   /** Имейлите по номер на човек, за известията. */
   async horata() { return (await this.sklad.zaredi())?.portal.hora ?? []; }
   async imeyli() { return (await this.sklad.zaredi())?.portal.hora.map((x) => x.imeyl).filter(Boolean) ?? []; }
@@ -332,8 +337,14 @@ export class Vhod extends DurableObject {
     const { zapis } = vModulite(sled, d, p, dnes, new Date(), { sistema: true });
     return { sled: { ...sled, moduli: [...(sled.moduli ?? []), zapis] }, zapishi: this.#prikachi(faylovete(zapis.dok), p) };
   }
-  zapishiPortal(imeyl, k, klyuch) {
-    return this.#vednazh(imeyl, klyuch, (pred, p, dnes) => ({ ...this.#sDokument({ ...pred, ...vPortala(pred, k, p, dnes) }, k, p, dnes), rezultat: { ok: true } }));
+  zapishiPortal(imeyl, k, klyuch, nivo = 'profesionalen') {
+    return this.#vednazh(imeyl, klyuch, (pred, p, dnes) => {
+      if (k?.tip === 'pomoshtnik') {
+        const drugi = new Set(pred.portal.vrazki.filter((x) => x.rolya === 'pomoshtnik' && deystva(x, dnes) && x.potrebitel !== k.potrebitel).map((x) => x.potrebitel)).size;
+        if (drugi >= granitsa(nivo, 'pomoshtnitsi')) throw new Greshka(otkazZa('pomoshtnitsi', drugi + 1));
+      }
+      return { ...this.#sDokument({ ...pred, ...vPortala(pred, k, p, dnes) }, k, p, dnes), rezultat: { ok: true } };
+    });
   }
   async zapishiKasa(imeyl, k, klyuch, ot) {
     let izvestiya = [];

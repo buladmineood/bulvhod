@@ -268,6 +268,10 @@ export class Platforma extends DurableObject {
 
   /** Веднъж на ден: писмата за абонамента и за забавени сайтове. */
   async dnevno() {
+    // Решените запитвания се пазят 3 години, както пише в „Лични данни“.
+    const stari = Date.now() - 3 * 365.25 * 86_400_000;
+    this.sql.exec("DELETE FROM otgovori WHERE zapitvane IN (SELECT n FROM zapitvaniya WHERE st = 'resheno' AND resheno < ?)", stari);
+    this.sql.exec("DELETE FROM zapitvaniya WHERE st = 'resheno' AND resheno < ?", stari);
     const dnes = dnesVSofia(), s = sastoyanie(this.#dnevnik());
     const TEKST = {
       napomnyane: (u) => ['Абонаментът за БулВход се плаща до 3 дни', [`Сумата е ${format(u.suma)}. Срокът е ${pokazhiData(u.padezh)}`]],

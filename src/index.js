@@ -12,6 +12,7 @@ import { razprati } from './izvestiya.js';
 import { verenKraj } from './telefon.js';
 import { VIDOVE as VIDOVE_ZAPITVANE, nomer as nomerZapitvane } from '../public/obshto/zapitvaniya.js';
 import { mozhe, ZA_KOMANDA, ROLI as ROLI_OPERATOR } from '../public/operator/src/prava.js';
+import { granitsa } from '../public/abonament/src/niva.js';
 export { Registar, Vhod, Platforma, Parolnik, Kadastar };
 
 const PRIMEREN = 'primer', DEN = 86_400_000;
@@ -310,6 +311,11 @@ export default {
           return kato(r);
         }
         // ---- известия
+        // ---- общото табло: входовете, които човекът управлява и чийто план го има
+        case 'GET obshto': {
+          const r = await Promise.all(vhodove.map(async (id) => (granitsa(await platforma.nivoNa(id), 'mnogo') ? { id, ...(await vhod(id).obobshteno(imeyl)) } : null)));
+          return otgovor({ vhodove: r.filter((x) => x && !x.greshka) });
+        }
         case 'GET izvestiya': return otgovor(await registar.izvestiya(imeyl));
         case 'POST izvestiya': await registar.vidyani(imeyl); return otgovor({ ok: true });
         case 'POST predpochitaniya': await registar.smeniIzvestiya(imeyl, t); return otgovor(await registar.profil(imeyl));
@@ -509,7 +515,7 @@ async function vavVhoda({ id, kakvo, pishe, t, req, url, koy, imeyl, env, ctx, r
   }
   if (kakvo === 'portal') {
     if (!pishe) return kato(await v.portal(koy));
-    const z = await v.zapishiPortal(koy, t.komanda, t.klyuch);
+    const z = await v.zapishiPortal(koy, t.komanda, t.klyuch, await platforma.nivoNa(id));
     if (z.greshka) return kato(z);
     await registar.obnovi(id, await v.imeyli());
     const r = await v.portal(koy);

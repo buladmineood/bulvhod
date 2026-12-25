@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { runInDurableObject } from 'cloudflare:test';
 import { obekt } from '../../src/obekti.js';
 import { sastoyanie } from '../../public/kasa/src/dnevnik.js';
+import { VERSII } from '../../public/obshto/versii.js';
 
 const URL_ = 'https://bulvhod.test';
 const MARIA = 'maria@example.com', IVAN = 'ivan@example.com', ELENA = 'elena@example.com', PETAR = 'petar@example.com', ANNA = 'anna@example.com', GEORGI = 'georgi@example.com';
@@ -165,7 +166,7 @@ test('без приети условия няма профил, а новата 
   expect((await api('priemi', { sesiya, telo: {} })).status).toBe(422);
   await api('priemi', { sesiya, telo: { usloviya: true } });
   expect((await api('az', { sesiya })).status).toBe(200);
-  expect((await api('profil', { sesiya })).x.prieti.filter((p) => p.vid === 'usloviya').map((p) => p.versiya)).toEqual([1, 0]);
+  expect((await api('profil', { sesiya })).x.prieti.filter((p) => p.vid === 'usloviya').map((p) => p.versiya)).toEqual([VERSII.usloviya.nomer, 0]);
 });
 
 test('устройства: списък, изход от едно и от всички други, запомняне, изтриване на профила', async () => {
