@@ -3,6 +3,7 @@ import { dnesVSofia, pokazhiData } from '../kasa/src/dati.js';
 import { NACHINI, VID_RAZHOD } from '../kasa/src/zues.js';
 import { VIDOVE, nayKasenKray } from '../portal/src/organi.js';
 import { PLANOVE, smetka } from '../abonament/src/abonament.js';
+import { NIVA } from '../abonament/src/niva.js';
 import { format } from '../kasa/src/pari.js';
 import { cheti, prati, koySam, izhod, neTragna } from '../obshto/api.js';
 import { koyE, svarzhi, pitay } from '../obshto/ekran.js';
@@ -18,7 +19,10 @@ let az, usloviya, savet = 0, redove = [{}, {}, {}, {}], sled = 0;
 const pole = (ime, etiket, oshte = {}) => h`<label for="r-${ime}">${etiket}<input id="r-${ime}" name="${ime}" type="${oshte.tip ?? 'text'}" value="${oshte.st ?? ''}" placeholder="${oshte.primer ?? ''}" ${oshte.po === true ? '' : 'required'} ${oshte.pari ? 'inputmode="decimal"' : ''} autocomplete="${oshte.ac ?? 'off'}">${oshte.belezhka && h`<small>${oshte.belezhka}</small>`}</label>`;
 const chlen = (i) => h`<fieldset class="chast"><legend>${i === 0 ? (savet ? 'Вие, председател' : 'Вие') : `Член ${i + 1}`}</legend><div class="poleta">${pole(`c-ime-${i}`, i === 0 ? 'Три имена или фирма' : 'Три имена', { ac: i ? 'off' : 'name', st: i ? '' : az.ime })}${pole(`c-tel-${i}`, 'Телефон', { tip: 'tel', ac: i ? 'off' : 'tel' })}${i === 0 ? h`<label>Имейл<input value="${az.imeyl}" disabled></label>` : pole(`c-imeyl-${i}`, 'Имейл', { tip: 'email' })}</div></fieldset>`;
 const tablitsa = () => h`<table><thead><tr>${KOLONI.map(([, t]) => h`<th>${t}</th>`)}<th></th></tr></thead><tbody>${redove.map((r, i) => h`<tr>${KOLONI.map(([k, t, p], j) => h`<td data-l="${t}"><input data-o="${i}|${j}" aria-label="${t}, ред ${i + 1}" value="${r[k] ?? ''}" placeholder="${p}" ${j > 0 ? 'inputmode="decimal"' : ''} autocomplete="off"></td>`)}<td><button type="button" class="vtori maha" data-a="maha" data-id="${i}" aria-label="Махнете ред ${i + 1}">×</button></td></tr>`)}</tbody></table>`;
-const tsena = (p) => { const c = smetka(usloviya, p, Math.max(1, popalneni().length)); return c ? `${format(c.obshto)} ${PLANOVE[p].na}` : 'цената ще се обяви преди първото плащане'; };
+const tsena = (v) => {
+  const p = $('.stapki')?.elements.plan?.value ?? 'mesechen', bezDds = usloviya.dds === null, c = smetka({ ...usloviya, dds: usloviya.dds ?? 0 }, v, p, Math.max(1, popalneni().length));
+  return c ? `${format(c.obshto)} ${PLANOVE[p].na}${bezDds ? ', без ДДС' : ''}` : 'цената ще се обяви преди първото плащане';
+};
 
 function risuvay() {
   $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><p><a href="/profil/" style="color:#fff">Към профила</a></p><h1>Регистрирайте етажна собственост</h1></div>
@@ -40,8 +44,9 @@ function risuvay() {
     <label for="r-mnozhitel">Дейност с посетители плаща<select id="r-mnozhitel" name="mnozhitel">${opts([['3', '3 пъти'], ['4', '4 пъти'], ['5', '5 пъти']], '3')}</select><small>чл. 51, ал. 5</small></label></div>
     <h3 style="margin:8px 0 0">Месечен бюджет за поддържане, €</h3><div class="poleta">${BYUDZHET.map((k) => pole(`b-${k}`, VID_RAZHOD[k].replace(/^Разходи за /, '').replace(/^./, (c) => c.toUpperCase()), { pari: true, po: true, primer: '0,00' }))}</div></section>
   <section class="karta"><h2>5. Парите днес</h2><p class="s">Колко има в деня на регистрацията. Празно поле е нула.</p><div class="poleta">${pole('s-poddrazhka-kasa', 'В брой, за поддържане, €', { pari: true, po: true })}${pole('s-remont-kasa', 'В брой, за ремонт, €', { pari: true, po: true })}${pole('s-poddrazhka-smetka_poddrazhka', 'По сметката за поддържане, €', { pari: true, po: true })}${pole('s-remont-smetka_remont', 'По сметката за ремонт, €', { pari: true, po: true })}</div></section>
-  <section class="karta"><h2>6. Абонамент</h2><fieldset>${Object.entries(PLANOVE).map(([k, p]) => h`<label class="izbor"><input type="radio" name="plan" value="${k}" ${k === 'mesechen' ? 'checked' : ''}><span>${p.ime}, <span data-tsena="${k}">${tsena(k)}</span></span></label>`)}</fieldset>
-    <p class="s">През пробния период не се плаща. Ако след него няма плащане, още ${usloviya.gratisniDni} дни всичко работи, после касата остава само за четене.</p></section>
+  <section class="karta"><h2>6. Абонамент</h2><label for="r-plan">Плащане<select id="r-plan" name="plan" data-c="plan">${opts(Object.entries(PLANOVE).filter(([k]) => k === 'mesechen' || usloviya.godishni).map(([k, p]) => [k, p.ime]), 'mesechen')}</select></label>
+    <fieldset>${Object.entries(NIVA).map(([k, p]) => h`<label class="izbor"><input type="radio" name="nivo" value="${k}" ${k === 'osnoven' ? 'checked' : ''}><span><b>${p.ime}</b>, <span data-tsena="${k}"></span><br><span class="s">${p.za}</span></span></label>`)}</fieldset>
+    <p class="s">През пробния период не се плаща и са отключени всички функции. Планът се сменя по всяко време. Ако след него няма плащане, още ${usloviya.gratisniDni} дни всичко работи, после касата остава само за четене.</p></section>
   <section class="karta"><h2>7. Потвърдете от името на входа</h2>
     <label class="izbor potvardi"><input type="checkbox" name="saglasen" required><span>Общото събрание ме избра да управлявам този вход и данните са верни.</span></label>
     <label class="izbor potvardi"><input type="checkbox" name="usloviya" required><span>Приемам <a href="/usloviya/" target="_blank" rel="noopener">условията за ползване</a> от името на етажната собственост.</span></label>
@@ -113,7 +118,7 @@ svarzhi({
   },
   formi: {
     registratsiya: async (f) => {
-      const r = await prati('registratsiya', { danni: danni(f), plan: f.plan, eik: f.eik, saglasen: f.saglasen === 'on', usloviya: f.usloviya === 'on', dogovor: f.dogovor === 'on' });
+      const r = await prati('registratsiya', { danni: danni(f), plan: f.plan, nivo: f.nivo, eik: f.eik, saglasen: f.saglasen === 'on', usloviya: f.usloviya === 'on', dogovor: f.dogovor === 'on' });
       clearTimeout(sled);
       sessionStorage.removeItem(CHERNOVA);
       $('#main').innerHTML = parche(h`<div class="marka-karta zaglavna"><h1>Входът е регистриран</h1></div><p style="margin-top:20px">${r.ime} работи в пробен период до ${pokazhiData(r.probenDo)} Всичко, което запишете оттук нататък, остава.</p>
@@ -133,6 +138,7 @@ document.addEventListener('change', (e) => {
   const c = e.target.dataset.c;
   if (c === 'vid') smeniVid(e.target.value);
   if (c === 'broy') risuvayChlenove(Number(e.target.value));
+  if (c === 'plan') sboruvay();
   if (c === 'nachin') $('#osnovanie').textContent = NACHINI[e.target.value].osnovanie;
 });
 document.addEventListener('paste', (e) => {

@@ -17,6 +17,7 @@ const SAST = {
   predstoi: (d) => znak('chaka', `Достъп от ${pokazhiData(d.data)}`),
   spryan: (d) => h`<span class="s">${d.data ? `Спрян на ${pokazhiData(d.data)}` : 'Спрян'}</span>`,
   nyama: () => '',
+  bezimeyl: () => h`<span class="s">Само в книгата, без имейл</span>`,
 };
 const b = (a, id, t, kl = 'link') => h`<button type="button" class="${kl}" data-a="${a}" data-id="${id}">${t}</button>`;
 const DEYSTVIE = { pokanen: 'Нова връзка', iztekla: 'Нова връзка', nepokanen: 'Поканете' };
@@ -25,7 +26,7 @@ export function hora({ s, sastoyaniya, zayavki, dnes, filtar }) {
   const vsichki = spisak(s, sastoyaniya, dnes, sega()), p = pokritie(s, sastoyaniya, dnes);
   const broy = Object.fromEntries(Object.keys(GRUPI).map((g) => [g, vsichki.filter((x) => x.grupi.includes(g)).length])), g = broy[filtar] ? filtar : 'vsichki';
   const bez = vsichki.filter((x) => x.vrazka && ['iztekla', 'nepokanen'].includes(x.dostap.st)).length;
-  return h`<div class="gl"><h1>${sastoyaniya ? `${p.s} от ${p.ot} обекта имат достъп` : 'Хора и достъп'}</h1><div class="butoni">${bez > 0 && b('pokaniVsichki', '', `Поканете всички без достъп (${bez})`, 'vtori')}${b('spisak', '', 'Добавете от списък', 'vtori')}<button type="button" data-a="dostap">Добавете човек</button></div></div>
+  return h`<h1>${sastoyaniya ? `${p.s} от ${p.ot} обекта имат достъп` : 'Хора и достъп'}</h1><div class="butoni lb"><button type="button" data-a="dostap">Добавете човек</button>${b('spisak', '', 'Добавете от списък', 'vtori')}${bez > 0 && b('pokaniVsichki', '', `Поканете всички без достъп (${bez})`, 'vtori')}</div>
   ${zayavki.length > 0 && h`<section class="karta"><h2>${zayavki.length === 1 ? '1 заявка за достъп' : `${zayavki.length} заявки за достъп`}</h2><p class="s">Сверете с документа за собственост или договора за наем. Имената и обекта ги е написал човекът.</p>
   ${zayavki.map((z) => h`<div class="chovek"><p><b>${z.ime}</b> иска достъп като ${z.rolya === 'polzvatel' ? 'ползвател' : 'собственик'} на ${z.obekt}<br><span class="s">${z.imeyl}, ${pokazhiData(z.data)}</span></p><p>${z.belezhka && h`<span class="s">${z.belezhka}</span>`}</p><div class="butoni">${b('priemi', z.id, 'Приемете', '')}${b('otkazhi', z.id, 'Откажете', 'vtori')}</div></div>`)}</section>`}
   <div class="chipove" role="group" aria-label="Кого да покаже">${Object.entries(GRUPI).filter(([k]) => k === 'vsichki' || broy[k]).map(([k, t]) => h`<button type="button" class="chip" data-a="grupa" data-id="${k}" aria-pressed="${k === g}">${t} <span>${broy[k]}</span></button>`)}</div>
@@ -41,13 +42,13 @@ export function chovek({ s, sastoyaniya, dnes, id, dom }) {
   const izbran = roli.some((x) => !x.id && x.rolya !== 'pomoshtnik'), pomoshtnik = roli.find((x) => x.rolya === 'pomoshtnik');
   const mozhePomoshtnik = dom && !roli.some((x) => ['domoupravitel', 'kontrolyor'].includes(x.rolya));
   const red = (t, o, dyasno) => h`<div class="red"><p><b>${t}</b>${o && h`<br><span class="s">${o}</span>`}</p>${dyasno}</div>`;
-  return h`<p class="s" style="margin:0"><a href="#hora">Хора и достъп</a></p><div class="gl"><h1>${c.ime}</h1><div class="butoni">${roli.length > 0 && b('pokaniChovek', id, prof?.profil ? 'Изпратете връзка за вход' : 'Изпратете покана', 'vtori')}${roli.some((x) => x.id && x.do == null) && b('spriVsichko', id, 'Спрете достъпа', 'vtori')}</div></div>
+  return h`<p class="nad"><a href="#hora">Хора и достъп</a></p><h1>${c.ime}</h1><div class="butoni lb">${roli.length > 0 && c.imeyl && b('pokaniChovek', id, prof?.profil ? 'Изпратете връзка за вход' : 'Изпратете покана', 'vtori')}${roli.some((x) => x.id && x.do == null) && b('spriVsichko', id, 'Спрете достъпа', 'vtori')}</div>
   <div class="dve"><div><section class="karta redove-v"><h2>Роли</h2>
     ${roli.map((x) => red(ime(x), `${deystva(x, dnes) ? 'от' : 'започва на'} ${pokazhiData(x.ot)}${x.do ? ` до ${pokazhiData(x.do)}` : ''}`, x.id ? (x.do == null || x.rolya === 'pomoshtnik') && (x.rolya !== 'pomoshtnik' || dom) && b('spri', x.id, 'Прекратете') : dom && h`<a href="#organi">Избор и мандат</a>`))}
     ${minali.map((x) => red(ime(x), `от ${pokazhiData(x.ot)} до ${pokazhiData(x.do)}, прекратен`))}
     ${!roli.length && !minali.length && h`<p class="s">Няма роля във входа.</p>`}
     <div style="margin-top:12px">${b('dostapNa', id, 'Добавете обект')}</div></section>
-  <section class="karta"><h2>Профил</h2><dl class="danni-red"><dt>Имейл</dt><dd>${c.imeyl}</dd><dt>Достъп</dt><dd>${SAST[d.st](d)}</dd><dt>Активиран</dt><dd>${prof?.aktiviran ? pokazhiData(den(prof.aktiviran)) : 'още не е'}</dd><dt>Последен вход</dt><dd>${prof?.posledno ? `${koga(prof.posledno)}${prof.nachin ? `, ${NACHIN[prof.nachin] ?? prof.nachin}` : ''}` : 'още няма'}</dd></dl></section></div>
+  <section class="karta"><h2>Профил</h2><dl class="danni-red"><dt>Имейл</dt><dd>${c.imeyl || 'Няма. Добавете го с „Добавете човек“ и същото име.'}</dd><dt>Достъп</dt><dd>${SAST[d.st](d)}</dd><dt>Активиран</dt><dd>${prof?.aktiviran ? pokazhiData(den(prof.aktiviran)) : 'още не е'}</dd><dt>Последен вход</dt><dd>${prof?.posledno ? `${koga(prof.posledno)}${prof.nachin ? `, ${NACHIN[prof.nachin] ?? prof.nachin}` : ''}` : 'още няма'}</dd></dl></section></div>
   <section class="karta"><h2>Права като помощник</h2>${mozhePomoshtnik ? h`<p class="s">Дава ги домоуправителят. Всяко действие се записва с името на човека.</p><form data-f="pomoshtnik" class="redove-v" data-id="${id}">
     <div>${Object.entries(POMOSHTNIK).map(([k, [t, o]]) => h`<label class="red klyuch"><span><b>${t}</b><br><span class="s">${o}</span></span><input type="checkbox" role="switch" name="${k}" ${pomoshtnik?.prava.includes(k) ? 'checked' : ''}></label>`)}
     ${red('Одобрява разходи', '', h`<span class="s">Само домоуправителят</span>`)}${red('Отбелязва платено', '', h`<span class="s">Само касиерът</span>`)}</div>

@@ -17,3 +17,10 @@
 main a, .vnimanie a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 td .butoni button.link { min-height: 32px; }
 @media (max-width: 600px) { .planove { grid-template-columns: minmax(0, 1fr); } main table.karti, .karti tbody { display: block; } .karti td .znak, .istoriya .n, .istoriya .znak { white-space: normal; } .karti td .butoni { justify-content: flex-end; } }
+.tri-plana { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.funktsii th[scope=row] { font-weight: 400; text-align: left; }
+.funktsii td, .funktsii thead th + th { text-align: center; }
+.funktsii .da { color: var(--success, #17663f); }
+details > summary { cursor: pointer; font-weight: 600; }
+details[open] > summary { margin-bottom: 12px; }
+@media (max-width: 900px) { .tri-plana { grid-template-columns: minmax(0, 1fr); } }

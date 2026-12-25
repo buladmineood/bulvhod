@@ -3,6 +3,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { VERSII } from '../public/obshto/versii.js';
 import { ROLI as ROLI_OPERATOR } from '../public/operator/src/prava.js';
+import { VIDOVE as VIDOVE_IZVESTIYA, VINAGI_PO_POSHTA } from '../public/portal/src/moduli/izvestiya.js';
+import * as vtori from './vtori.js';
+import { klyuchove, podpis } from './telefon.js';
 
 const MIN = 60_000, CHAS = 60 * MIN, DEN = 24 * CHAS;
 export const SESIYA_MS = 12 * CHAS, ZAPOMNENA_MS = 30 * DEN; // обикновено и със „Запомнете това устройство“
@@ -30,11 +33,17 @@ export class Registar extends DurableObject {
       CREATE TABLE IF NOT EXISTS operatori (imeyl TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS soglasiya (imeyl TEXT NOT NULL, vid TEXT NOT NULL, versiya INTEGER NOT NULL, koga INTEGER NOT NULL, es TEXT NOT NULL DEFAULT '', PRIMARY KEY (imeyl, vid, versiya, es));
       CREATE TABLE IF NOT EXISTS ustroystva (hash TEXT NOT NULL, imeyl TEXT NOT NULL, posledno INTEGER NOT NULL, PRIMARY KEY (hash, imeyl));
+      CREATE TABLE IF NOT EXISTS vtori (imeyl TEXT PRIMARY KEY, tayna TEXT NOT NULL, ot INTEGER, broyach INTEGER NOT NULL DEFAULT 0, rezervni TEXT NOT NULL DEFAULT '[]');
+      CREATE TABLE IF NOT EXISTS doverni (hash TEXT NOT NULL, imeyl TEXT NOT NULL, do INTEGER NOT NULL, PRIMARY KEY (hash, imeyl));
+      CREATE TABLE IF NOT EXISTS izvestiya (n INTEGER PRIMARY KEY AUTOINCREMENT, imeyl TEXT NOT NULL, vhod TEXT NOT NULL, vid TEXT NOT NULL, zaglavie TEXT NOT NULL, tekst TEXT NOT NULL, kam TEXT NOT NULL, koga INTEGER NOT NULL, vidyano INTEGER NOT NULL DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS izvestiya_imeyl ON izvestiya (imeyl, n);
+      CREATE TABLE IF NOT EXISTS telefoni (kraj TEXT PRIMARY KEY, imeyl TEXT NOT NULL, ustroystvo TEXT NOT NULL, koga INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS nastroyki (ime TEXT PRIMARY KEY, stoynost TEXT NOT NULL);
       DROP TABLE IF EXISTS sesii;
       DROP TABLE IF EXISTS kodove;
     `);
-    this.#koloni('vlizaniya', { id: 'TEXT', ustroystvo: "TEXT NOT NULL DEFAULT ''", posledno: 'INTEGER NOT NULL DEFAULT 0' });
-    this.#koloni('profili', { aktiviran: 'INTEGER', posledno: 'INTEGER', posledenNachin: 'TEXT', parolaOt: 'INTEGER', pismoNovo: 'INTEGER NOT NULL DEFAULT 1' });
+    this.#koloni('vlizaniya', { id: 'TEXT', ustroystvo: "TEXT NOT NULL DEFAULT ''", posledno: 'INTEGER NOT NULL DEFAULT 0', chakaKod: 'INTEGER NOT NULL DEFAULT 0' });
+    this.#koloni('profili', { aktiviran: 'INTEGER', posledno: 'INTEGER', posledenNachin: 'TEXT', parolaOt: 'INTEGER', pismoNovo: 'INTEGER NOT NULL DEFAULT 1', bez: "TEXT NOT NULL DEFAULT '{}'" });
     this.#koloni('vrazki', { nachin: "TEXT NOT NULL DEFAULT 'vrazka'", ime: "TEXT NOT NULL DEFAULT ''" });
     this.#koloni('operatori', { rolya: "TEXT NOT NULL DEFAULT 'admin'" }); // добавените преди ролите запазват правата си
     this.sql.exec("UPDATE vlizaniya SET id = lower(hex(randomblob(8))), posledno = ot WHERE id IS NULL");
@@ -91,9 +100,9 @@ export class Registar extends DurableObject {
     const h = await hash(t), [r] = this.sql.exec('DELETE FROM vrazki WHERE hash = ? AND do > ? RETURNING imeyl, nachin, ime', h, Date.now()).toArray();
     if (!r) return null;
     this.sql.exec('DELETE FROM vrazki WHERE imeyl = ?', r.imeyl); // и по-старите писма спират да важат
-    const { token, novo } = await this.sesiya(r.imeyl, r.nachin, r.ime, otkade);
+    const { token, novo, chakaKod } = await this.sesiya(r.imeyl, r.nachin, r.ime, otkade);
     if (otpechatak) await this.smeniParola(r.imeyl, otpechatak, token);
-    return { token, novo, imeyl: r.imeyl };
+    return { token, novo, chakaKod, imeyl: r.imeyl };
   }
 
   // ---- парола
@@ -138,34 +147,36 @@ export class Registar extends DurableObject {
   /** { token, novo }: `novo` е true, когато профилът се отваря от устройство, от което досега не е влизано. */
   async sesiya(imeyl, nachin, ime = '', { ustroystvo = '', klyuchUstroystvo = null, zapomni = false } = {}) {
     const token = slucheen(), ht = await hash(token), hu = klyuchUstroystvo && (await hash(klyuchUstroystvo)), sega = Date.now();
+    const chakaKod = this.imaVtori(imeyl) && !(hu && this.sql.exec('SELECT 1 FROM doverni WHERE hash = ? AND imeyl = ? AND do > ?', hu, imeyl, sega).toArray().length) ? 1 : 0;
     const poznati = this.sql.exec('SELECT hash FROM ustroystva WHERE imeyl = ?', imeyl).toArray().map((r) => r.hash);
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("INSERT INTO profili (imeyl, ime, aktiviran, posledno, posledenNachin) VALUES (?, ?, ?, ?, ?) ON CONFLICT (imeyl) DO UPDATE SET ime = CASE WHEN ime = '' THEN excluded.ime ELSE ime END, aktiviran = coalesce(aktiviran, excluded.aktiviran), posledno = excluded.posledno, posledenNachin = excluded.posledenNachin", imeyl, ime, sega, sega, nachin);
       this.sql.exec('DELETE FROM vlizaniya WHERE do < ?', sega);
-      this.sql.exec('INSERT INTO vlizaniya (hash, imeyl, nachin, ot, do, id, ustroystvo, posledno) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', ht, imeyl, nachin, sega, sega + (zapomni ? ZAPOMNENA_MS : SESIYA_MS), slucheen().slice(0, 16), String(ustroystvo).slice(0, 80), sega);
+      this.sql.exec('INSERT INTO vlizaniya (hash, imeyl, nachin, ot, do, id, ustroystvo, posledno, chakaKod) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', ht, imeyl, nachin, sega, sega + (zapomni ? ZAPOMNENA_MS : SESIYA_MS), slucheen().slice(0, 16), String(ustroystvo).slice(0, 80), sega, chakaKod);
       if (hu) this.sql.exec('INSERT OR REPLACE INTO ustroystva VALUES (?, ?, ?)', hu, imeyl, sega);
       this.sql.exec('DELETE FROM ustroystva WHERE posledno < ?', sega - 400 * DEN);
     });
     const pismo = this.sql.exec('SELECT pismoNovo FROM profili WHERE imeyl = ?', imeyl).toArray()[0].pismoNovo;
-    return { token, novo: Boolean(pismo && hu && poznati.length && !poznati.includes(hu)) };
+    return { token, chakaKod: Boolean(chakaKod), novo: Boolean(pismo && hu && poznati.length && !poznati.includes(hu)) };
   }
   async koy(token) {
     const h = await hash(token), sega = Date.now();
-    const [r] = this.sql.exec('SELECT v.id, v.imeyl, v.nachin, v.ot, v.posledno, p.ime, p.parola FROM vlizaniya v JOIN profili p ON p.imeyl = v.imeyl WHERE v.hash = ? AND v.do > ?', h, sega).toArray();
+    const [r] = this.sql.exec('SELECT v.id, v.imeyl, v.nachin, v.ot, v.posledno, v.chakaKod, p.ime, p.parola FROM vlizaniya v JOIN profili p ON p.imeyl = v.imeyl WHERE v.hash = ? AND v.do > ?', h, sega).toArray();
     if (!r) return null;
     if (sega - r.posledno > OTBELYAZVA_MS) this.ctx.storage.transactionSync(() => {
       this.sql.exec('UPDATE vlizaniya SET posledno = ? WHERE hash = ?', sega, h);
       this.sql.exec('UPDATE profili SET posledno = ? WHERE imeyl = ?', sega, r.imeyl);
     });
+    if (r.chakaKod) return { chakaKod: true, imeyl: r.imeyl, sesiya: r.id };
     // Паролата сама не стига за операторския панел.
-    return { sesiya: r.id, usloviya: this.priel(r.imeyl), imeyl: r.imeyl, ime: r.ime, nachin: r.nachin, imaParola: Boolean(r.parola), skoro: r.nachin !== 'parola' && sega - r.ot < SKORO_MS, operator: this.rolyaOperator(r.imeyl), silno: r.nachin !== 'parola' };
+    return { sesiya: r.id, usloviya: this.priel(r.imeyl), imeyl: r.imeyl, ime: r.ime, nachin: r.nachin, imaParola: Boolean(r.parola), skoro: r.nachin !== 'parola' && sega - r.ot < SKORO_MS, operator: this.rolyaOperator(r.imeyl), silno: r.nachin !== 'parola', vtori: this.imaVtori(r.imeyl) };
   }
   sesii(imeyl) { return this.sql.exec('SELECT id, ustroystvo, nachin, ot, posledno, do FROM vlizaniya WHERE imeyl = ? AND do > ? ORDER BY posledno DESC', imeyl, Date.now()).toArray(); }
   /** Излиза от едно устройство или от всички без текущото. */
   krayNaSesiya(imeyl, id, tekushta) { this.sql.exec(`DELETE FROM vlizaniya WHERE imeyl = ? AND ${id ? 'id = ?' : 'id <> ?'}`, imeyl, id ?? tekushta); }
   profil(imeyl) {
     const [p] = this.sql.exec('SELECT imeyl, ime, aktiviran, posledno, posledenNachin, parolaOt, pismoNovo FROM profili WHERE imeyl = ?', imeyl).toArray();
-    return { ...p, pismoNovo: Boolean(p.pismoNovo), sesii: this.sesii(imeyl), svarzani: this.svarzani(imeyl), prieti: this.prieti(imeyl) };
+    return { ...p, pismoNovo: Boolean(p.pismoNovo), vtori: this.imaVtori(imeyl), rezervni: this.#rezervni(imeyl).length, izvestiya: this.predpochitaniya(imeyl), telefoni: this.sql.exec('SELECT ustroystvo, koga FROM telefoni WHERE imeyl = ? ORDER BY koga DESC', imeyl).toArray(), sesii: this.sesii(imeyl), svarzani: this.svarzani(imeyl), prieti: this.prieti(imeyl) };
   }
   promeniProfil(imeyl, { ime, pismoNovo }) {
     if (ime !== undefined) this.sql.exec('UPDATE profili SET ime = ? WHERE imeyl = ?', ime, imeyl);
@@ -173,7 +184,7 @@ export class Registar extends DurableObject {
   }
   /** Профилът изчезва. Остава само записът кои условия са приети, а достъпът до входа е данни на етажната собственост. */
   iztriyProfil(imeyl) {
-    this.ctx.storage.transactionSync(() => { for (const t of ['vlizaniya', 'vrazki', 'identichnosti', 'ustroystva', 'operatori', 'profili']) this.sql.exec(`DELETE FROM ${t} WHERE imeyl = ?`, imeyl); });
+    this.ctx.storage.transactionSync(() => { for (const t of ['vlizaniya', 'vrazki', 'identichnosti', 'ustroystva', 'operatori', 'vtori', 'doverni', 'izvestiya', 'telefoni', 'profili']) this.sql.exec(`DELETE FROM ${t} WHERE imeyl = ?`, imeyl); });
   }
   /** Докъде е стигнал всеки имейл: активен профил, чакаща или изтекла покана. */
   sastoyaniya(imeyli) {
@@ -183,6 +194,106 @@ export class Registar extends DurableObject {
     }));
   }
   async izlez(token) { const h = await hash(token); this.sql.exec('DELETE FROM vlizaniya WHERE hash = ?', h); }
+
+  // ---- код от телефона
+  imaVtori(imeyl) { return this.sql.exec('SELECT 1 FROM vtori WHERE imeyl = ? AND ot IS NOT NULL', imeyl).toArray().length > 0; }
+  #rezervni(imeyl) { return JSON.parse(this.sql.exec('SELECT rezervni FROM vtori WHERE imeyl = ?', imeyl).toArray()[0]?.rezervni ?? '[]'); }
+  /** Новият ключ не работи, докато не бъде потвърден с код от него. */
+  vtoriNachalo(imeyl) {
+    if (this.imaVtori(imeyl)) return { status: 422, greshka: 'Кодът от телефона вече е включен.' };
+    const tayna = vtori.novaTayna();
+    this.sql.exec('INSERT OR REPLACE INTO vtori (imeyl, tayna) VALUES (?, ?)', imeyl, tayna);
+    return { tayna, adres: vtori.adres(imeyl, tayna) };
+  }
+  /** Верен ли е кодът. Всеки код се приема веднъж, а резервният се изразходва. */
+  async #veren(imeyl, kod) {
+    const [r] = this.sql.exec('SELECT tayna, broyach, rezervni FROM vtori WHERE imeyl = ?', imeyl).toArray(), k = String(kod ?? '').toUpperCase().replace(/[\s-]/g, '');
+    if (!r) return false;
+    if (/^\d{6}$/.test(k)) {
+      const b = await vtori.proveri(r.tayna, k, Date.now());
+      return b !== null && this.sql.exec('UPDATE vtori SET broyach = ? WHERE imeyl = ? AND broyach < ? RETURNING 1 AS x', b, imeyl, b).toArray().length > 0;
+    }
+    const h = await hash(k), ostavat = JSON.parse(r.rezervni).filter((x) => x !== h);
+    return ostavat.length < JSON.parse(r.rezervni).length && this.sql.exec('UPDATE vtori SET rezervni = ? WHERE imeyl = ? AND rezervni = ? RETURNING 1 AS x', JSON.stringify(ostavat), imeyl, r.rezervni).toArray().length > 0;
+  }
+  async #kod(imeyl, kod) {
+    if (!this.dopuska(`kod|${imeyl}`, 8, 15 * MIN)) return { status: 429, greshka: 'Твърде много опити. Изчакайте 15 минути.' };
+    if (!(await this.#veren(imeyl, kod))) return { status: 422, greshka: 'Кодът не е верен. Проверете дали часът на телефона е точен и въведете новия код.' };
+    this.sql.exec('DELETE FROM granitsi WHERE klyuch = ?', `kod|${imeyl}`);
+    return null;
+  }
+  async vtoriPotvardi(imeyl, kod) {
+    if (this.imaVtori(imeyl)) return { status: 422, greshka: 'Кодът от телефона вече е включен.' };
+    const g = await this.#kod(imeyl, /^\d{6}$/.test(String(kod ?? '').replace(/\s/g, '')) ? kod : '');
+    if (g) return g;
+    const kodove = await this.#noviRezervni(imeyl);
+    this.sql.exec('UPDATE vtori SET ot = ? WHERE imeyl = ?', Date.now(), imeyl);
+    return { kodove };
+  }
+  /** Нови осем резервни кода; старите спират. */
+  async vtoriRezervni(imeyl, kod) {
+    if (!this.imaVtori(imeyl)) return { status: 422, greshka: 'Първо включете кода от телефона.' };
+    return (await this.#kod(imeyl, kod)) ?? { kodove: await this.#noviRezervni(imeyl) };
+  }
+  async #noviRezervni(imeyl) {
+    const kodove = vtori.rezervni(), otpechatatsi = await Promise.all(kodove.map((x) => hash(x.replace('-', ''))));
+    this.sql.exec('UPDATE vtori SET rezervni = ? WHERE imeyl = ?', JSON.stringify(otpechatatsi), imeyl);
+    return kodove;
+  }
+  async vtoriSpri(imeyl, kod) { const g = await this.#kod(imeyl, kod); if (g) return g; this.#bezVtori(imeyl); return { ok: true }; }
+  #bezVtori(imeyl) { this.sql.exec('DELETE FROM vtori WHERE imeyl = ?', imeyl); this.sql.exec('DELETE FROM doverni WHERE imeyl = ?', imeyl); }
+  /** От екипа, когато телефонът и кодовете са загубени: спират и всички отворени сесии. */
+  vtoriNulirane(imeyl) { const ima = this.imaVtori(imeyl); this.#bezVtori(imeyl); this.sql.exec('DELETE FROM vlizaniya WHERE imeyl = ?', imeyl); return ima; }
+  /** Втората стъпка на влизането. */
+  async vtoriKod(token, imeyl, kod, { zapomni = false, klyuchUstroystvo = null } = {}) {
+    const g = await this.#kod(imeyl, kod);
+    if (g) return g;
+    this.sql.exec('UPDATE vlizaniya SET chakaKod = 0 WHERE hash = ?', await hash(token));
+    if (zapomni && klyuchUstroystvo) this.sql.exec('INSERT OR REPLACE INTO doverni VALUES (?, ?, ?)', await hash(klyuchUstroystvo), imeyl, Date.now() + ZAPOMNENA_MS);
+    this.sql.exec('DELETE FROM doverni WHERE do < ?', Date.now());
+    return { ok: true };
+  }
+
+  // ---- известия: в профила, на телефона и кой иска писма
+  /** { poshta: { vid: false }, telefon: { vid: false } }: пази се само изключеното. */
+  predpochitaniya(imeyl) { const x = JSON.parse(this.sql.exec('SELECT bez FROM profili WHERE imeyl = ?', imeyl).toArray()[0]?.bez ?? '{}'); return { poshta: x.poshta ?? {}, telefon: x.telefon ?? {} }; }
+  smeniIzvestiya(imeyl, x) {
+    const chisto = (y) => Object.fromEntries(Object.keys(VIDOVE_IZVESTIYA).filter((k) => y?.[k] === false).map((k) => [k, false]));
+    this.sql.exec('UPDATE profili SET bez = ? WHERE imeyl = ?', JSON.stringify({ poshta: chisto(x?.poshta), telefon: chisto(x?.telefon) }), imeyl);
+  }
+  /** Записва известието за всеки и връща до кого да тръгне писмо и до кои телефони да се почука. */
+  izvesti({ vhod, vid, imeyli, zaglavie, tekst, kam }) {
+    const sega = Date.now(), poshta = [], telefoni = [];
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM izvestiya WHERE koga < ?', sega - 60 * DEN);
+      for (const m of imeyli) {
+        const p = this.predpochitaniya(m);
+        this.sql.exec('INSERT INTO izvestiya (imeyl, vhod, vid, zaglavie, tekst, kam, koga) VALUES (?, ?, ?, ?, ?, ?, ?)', m, vhod, vid, zaglavie, tekst.slice(0, 300), kam, sega);
+        if (VINAGI_PO_POSHTA.includes(vid) || p.poshta[vid] !== false) poshta.push(m);
+        if (p.telefon[vid] !== false) telefoni.push(...this.sql.exec('SELECT kraj FROM telefoni WHERE imeyl = ?', m).toArray().map((r) => r.kraj));
+      }
+    });
+    return { poshta, telefoni };
+  }
+  novi(imeyl) { return this.sql.exec('SELECT count(*) AS n FROM izvestiya WHERE imeyl = ? AND vidyano = 0', imeyl).one().n; }
+  izvestiya(imeyl) { return { novi: this.novi(imeyl), spisak: this.sql.exec('SELECT n, vhod, vid, zaglavie, tekst, kam, koga, vidyano FROM izvestiya WHERE imeyl = ? ORDER BY n DESC LIMIT 40', imeyl).toArray() }; }
+  vidyani(imeyl) { this.sql.exec('UPDATE izvestiya SET vidyano = 1 WHERE imeyl = ?', imeyl); }
+
+  // ---- телефоните
+  async #vapid() {
+    const [r] = this.sql.exec("SELECT stoynost FROM nastroyki WHERE ime = 'vapid'").toArray();
+    if (r) return JSON.parse(r.stoynost);
+    const novi = await klyuchove();
+    this.sql.exec("INSERT OR IGNORE INTO nastroyki VALUES ('vapid', ?)", JSON.stringify(novi));
+    return JSON.parse(this.sql.exec("SELECT stoynost FROM nastroyki WHERE ime = 'vapid'").one().stoynost);
+  }
+  async klyuchZaTelefon() { return (await this.#vapid()).yaven; }
+  async podpisZaTelefon(kade) { return podpis(await this.#vapid(), kade); }
+  telefon(imeyl, kraj, ustroystvo) {
+    this.sql.exec('INSERT OR REPLACE INTO telefoni VALUES (?, ?, ?, ?)', kraj, imeyl, ustroystvo, Date.now());
+    this.sql.exec('DELETE FROM telefoni WHERE imeyl = ? AND kraj NOT IN (SELECT kraj FROM telefoni WHERE imeyl = ? ORDER BY koga DESC LIMIT 5)', imeyl, imeyl);
+  }
+  bezTelefon(kraj, imeyl = null) { this.sql.exec('DELETE FROM telefoni WHERE kraj = ? AND (? IS NULL OR imeyl = ?)', kraj, imeyl, imeyl); }
 
   // ---- оператори на БУЛАДМИН: първите са в тайната OPERATORI, останалите се добавят от панела
   #postoyanni() { return String(this.env.OPERATORI ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean); }

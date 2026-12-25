@@ -38,13 +38,13 @@ export class Graph {
     return this.#token.t;
   }
 
-  async zayavka(metod, pat, telo) {
+  async zayavka(metod, pat, telo, { vid = 'application/json', surovo = false } = {}) {
     const kade = `${metod} ${pat.replace(/\?.*/, '').replace(/^https:\/\/[^/]+/, '')}`;
     for (let opit = 1; ; opit++) {
       let r;
       try {
         r = await fetch(pat.startsWith('https://') ? pat : ADRES + pat, {
-          method: metod, headers: { Authorization: `Bearer ${await this.#vzemiToken()}`, ...(telo && { 'Content-Type': 'application/json' }) }, body: telo && JSON.stringify(telo),
+          method: metod, headers: { Authorization: `Bearer ${await this.#vzemiToken()}`, ...(telo && { 'Content-Type': vid }) }, body: telo && (vid === 'application/json' ? JSON.stringify(telo) : telo), ...(surovo && { redirect: 'manual' }),
         });
       } catch (g) {
         if (g instanceof GreshkaGraph) throw g;
@@ -52,6 +52,7 @@ export class Graph {
         await chakay(opit * 300);
         continue;
       }
+      if (surovo && [200, 301, 302, 307].includes(r.status)) return r;
       if (r.status === 202) return r.headers.get('Location'); // приета работа и къде се следи тя
       if (r.ok) return r.status === 204 ? null : r.json();
       if (r.status === 401) this.#token = null;
@@ -60,6 +61,14 @@ export class Graph {
       if (opit === OPITI || !(VREMENNI.includes(r.status) || r.status === 401) || pak > NAY_DALGO_CHAKANE) throw new GreshkaGraph(r.status, x?.error?.code ?? '', kade);
       await chakay(pak);
     }
+  }
+
+  kachi(pat, danni, vid) { return this.zayavka('PUT', pat, danni, { vid }); }
+  /** Файлът идва от друг адрес с временна връзка; жетонът на приложението не отива там. */
+  async svali(pat) {
+    const r = await this.zayavka('GET', pat, undefined, { surovo: true }), d = r.status === 200 ? r : await fetch(r.headers.get('Location'));
+    if (!d.ok) throw new GreshkaGraph(d.status, 'файлът не се отваря', 'файл');
+    return d.arrayBuffer();
   }
 
   /** До 20 заявки наведнъж. Връща отговорите по реда на заявките, и неуспешните. */

@@ -14,8 +14,22 @@ export const POVODI = {
 
 const tseloChislo = (x, kakvo) => { const n = Number(x || 0); iska(Number.isInteger(n) && n >= 0 && n <= 99, kakvo); return n; };
 const data = (x, kakvo) => { iska(validnaData(x), kakvo); return x; };
-const popalneni = (redove) => (redove ?? []).filter((r) => Object.values(r).some((x) => String(x ?? '').trim() !== ''));
+const popalneni = (redove) => (redove ?? []).filter((r) => r && Object.entries(r).some(([k, x]) => k !== 'bezBashtino' && String(x ?? '').trim() !== ''));
 const imena = (x, kakvo) => { const t = tekst(x, kakvo); iska(t.includes(' '), `Напишете трите имена, а не само „${t}“.`); return t; };
+/** Собствено, бащино и фамилно име поотделно, както ги иска чл. 7. Старите записи са с едно поле `ime`. */
+export function triImena(r, kakvo) {
+  if (r.sobstveno === undefined && r.familno === undefined) return { ime: imena(r.ime, kakvo) };
+  const sobstveno = tekst(r.sobstveno, `${kakvo} Липсва собствено име.`), familno = tekst(r.familno, `${kakvo} Липсва фамилно име на ${r.sobstveno}.`), bashtino = String(r.bashtino ?? '').trim().replace(/\s+/g, ' ');
+  iska(bashtino || r.bezBashtino, `Въведете бащиното име на ${sobstveno} ${familno} или отбележете, че няма такова по документ.`);
+  return { ime: [sobstveno, bashtino, familno].filter(Boolean).join(' '), sobstveno, bashtino, familno };
+}
+/** „Иван Петров Иванов“ → трите полета; за старите записи и за имената от профила. */
+export function razdeliIme(r) {
+  if (r?.sobstveno !== undefined) return { sobstveno: r.sobstveno, bashtino: r.bashtino, familno: r.familno, bezBashtino: !r.bashtino };
+  const x = String(r?.ime ?? '').trim().split(/\s+/).filter(Boolean);
+  return x.length > 2 ? { sobstveno: x[0], bashtino: x[1], familno: x.slice(2).join(' ') } : { sobstveno: x[0] ?? '', bashtino: '', familno: x[1] ?? '' };
+}
+const chovekIliFirma = (r, kakvo) => (String(r.firma ?? '').trim() ? { ime: tekst(r.firma, kakvo), firma: true } : triImena(r, kakvo));
 /** Имена, разделени със запетая. */
 const imenata = (x) => String(x ?? '').split(',').map((t) => t.trim()).filter(Boolean);
 /** „4,215“ → 4215 хилядни от процента, както в касата. */
@@ -26,7 +40,7 @@ export function idealni(x) {
   return n;
 }
 function litse(vid, x, kakvo) {
-  if (vid !== 'firma') return { vid: 'chovek', ime: imena(x.ime, kakvo), eik: '' };
+  if (vid !== 'firma') return { vid: 'chovek', ...triImena(x, kakvo), eik: '' };
   const eik = String(x.eik ?? '').replace(/\s/g, '');
   iska(/^(\d{9}|\d{13})$/.test(eik), 'ЕИК или БУЛСТАТ е от 9 или 13 цифри.');
   return { vid: 'firma', ime: tekst(x.ime, 'Въведете наименованието на фирмата.'), eik };
@@ -44,8 +58,8 @@ export function proveri(f, rolya) {
     ot: data(f.ot, 'Въведете от коя дата ползвате обекта.'),
     imeyl: imeyl(f.imeyl, false),
     zhivee: f.vid !== 'firma' && Boolean(f.zhivee),
-    sasobstvenitsi: popalneni(f.sasobstvenitsi).map((r) => ({ ime: tekst(r.ime, 'Въведете името на съсобственика.') })),
-    domakinstvo: popalneni(f.domakinstvo).map((r) => ({ ime: imena(r.ime, 'Въведете трите имена на всеки член на домакинството.') })),
+    sasobstvenitsi: popalneni(f.sasobstvenitsi).map((r) => chovekIliFirma(r, 'Въведете трите имена на съсобственика.')),
+    domakinstvo: popalneni(f.domakinstvo).map((r) => triImena(r, 'Въведете трите имена на всеки член на домакинството.')),
     otsastvie: popalneni(f.otsastvie).map((r) => {
       const x = { koy: tekst(r.koy, 'Напишете кой отсъства.'), ot: data(r.ot, 'Въведете начало на отсъствието.'), do: data(r.do, 'Въведете край на отсъствието.') };
       iska(x.do >= x.ot, 'Краят на отсъствието е преди началото.');
@@ -53,7 +67,7 @@ export function proveri(f, rolya) {
     }),
     prava: rolya === 'polzvatel' ? String(f.prava ?? '').trim() : '',
     obitateli: popalneni(f.obitateli).map((r) => {
-      const x = { ime: tekst(r.ime, 'Въведете трите имена на всеки обитател.'), domakinstvo: imenata(r.domakinstvo).map((t) => imena(t, '')).join(', '), ot: data(r.ot, 'Въведете от коя дата живее обитателят.'), do: r.do ? data(r.do, 'Проверете крайната дата на обитателя.') : null };
+      const x = { ...chovekIliFirma(r, 'Въведете трите имена на всеки обитател.'), domakinstvo: imenata(r.domakinstvo).map((t) => imena(t, '')).join(', '), ot: data(r.ot, 'Въведете от коя дата живее обитателят.'), do: r.do ? data(r.do, 'Проверете крайната дата на обитателя.') : null };
       iska(!x.do || x.do >= x.ot, 'Обитателят не може да се отпише преди да е вписан.');
       return x;
     }),
@@ -78,6 +92,21 @@ export function broy(d, dnes) {
     deca: d.deca,
     zhivotni: d.zhivotni.reduce((s, x) => s + x.broy, 0),
   };
+}
+
+/** Как е стигнала декларацията до домоуправителя, когато не е подадена през платформата. */
+export const NACHINI = { hartiya: 'На хартия, с подпис', imeyl: 'По имейл от адрес в книгата', drug: 'По имейл от друг адрес, с електронен подпис' };
+/** Въведената от управлението декларация пази как и кога е получена. */
+export function poluchena(k, imeylVKnigata, dnes) {
+  const nachin = k.nachin;
+  iska(NACHINI[nachin], 'Изберете как е получена декларацията.');
+  const x = { nachin, poluchena: data(k.poluchena, 'Въведете кога е получена.') };
+  iska(x.poluchena <= dnes, 'Датата на получаване е в бъдещето.');
+  if (nachin === 'hartiya') return x;
+  x.otImeyl = imeyl(k.otImeyl, true, 'Въведете имейла, от който е дошла.');
+  // Подписът отпада само когато адресът вече е вписан в книгата.
+  iska(nachin !== 'imeyl' || imeylVKnigata.includes(x.otImeyl), 'Този адрес не е в книгата. Изберете „от друг адрес“, за което трябва електронен подпис.');
+  return x;
 }
 
 /** Докъде е декларацията на един човек за един обект. */

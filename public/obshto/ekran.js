@@ -1,6 +1,7 @@
 // Общото за малките екрани: прозорец, съобщение, форми и бутони.
 import { h, parche, $ } from '../kasa/src/html.js';
 import { kamVlizane } from './api.js';
+import { av } from './relsa.js';
 
 let sled = null, t;
 export function kazhi(x) { clearTimeout(t); $('#saobshtenie').textContent = x; t = setTimeout(() => { $('#saobshtenie').textContent = ''; }, 6000); }
@@ -32,7 +33,11 @@ export function svarzhi({ deystviya, formi = {}, risuvay }) {
     finally { b.disabled = false; }
   });
 }
-/** Лентата за страниците, които не са за един вход. */
-export function koyE(az, oshte = '') {
+/** Кой е влязъл, на страниците, които не са за един вход. */
+export function koyE(az, oshte = '', rolya = '') {
+  if ($('#stranichno')) {
+    $('#koy').innerHTML = parche(h`<div class="koy-red">${av(az.ime || az.imeyl, 34)}<span><b>${az.ime || az.imeyl}</b><br>${rolya || (az.ime ? az.imeyl : '')}</span></div><div class="koy-dolu">${oshte}<button type="button" class="link" id="izlez">Излезте</button></div>`);
+    return;
+  }
   $('#koy').innerHTML = parche(h`<span>${az.ime && h`<b>${az.ime}</b><br>`}${az.imeyl}</span>${oshte}<button type="button" id="izlez">Излезте</button>`);
 }

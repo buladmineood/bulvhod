@@ -7,7 +7,7 @@ export const MOZHE = {
   poddrazhka: ['Удължава пробен период, праща нови връзки и съобщения', [A, P]],
   fakturi: ['Издава фактури, отбелязва плащания', [A, S]],
   otstapki: ['Дава безплатни месеци и отстъпки, сменя план', [A]],
-  vliza: ['Влиза във вход като поддръжка', [A, P]],
+  vliza: ['Влиза във вход като поддръжка, с разрешение от домоуправителя', [A, P]],
   spira: ['Спира и пуска достъпа на вход', [A]],
   firma: ['Сменя фирма, банка, цени и оператори', [A]],
 };
@@ -16,5 +16,5 @@ export const mozhe = (rolya, kakvo) => MOZHE[kakvo][1].includes(rolya);
 /** Кое право иска всяка промяна в абонамента. */
 export const ZA_KOMANDA = {
   proben: 'poddrazhka', kupuvach: 'fakturi', obekti: 'fakturi', iskane: 'fakturi', plateno: 'fakturi', storno: 'fakturi', kreditno: 'fakturi',
-  podarak: 'otstapki', uslovie: 'otstapki', plan: 'otstapki', prekrati: 'otstapki', vazobnovi: 'otstapki', nastroyki: 'firma', firma: 'firma',
+  podarak: 'otstapki', uslovie: 'otstapki', plan: 'otstapki', nivo: 'otstapki', prekrati: 'otstapki', vazobnovi: 'otstapki', nastroyki: 'firma', firma: 'firma',
 };

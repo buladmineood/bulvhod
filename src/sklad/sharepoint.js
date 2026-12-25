@@ -3,6 +3,7 @@
 // Така приетото плащане не се губи, ако SharePoint не отговаря.
 import opis from '../../sharepoint/spisatsi.json';
 import { Graph, GreshkaGraph } from './graph.js';
+import { spisatsi } from './nov-sayt.js';
 import { IZTOCHNITSI, otRedove, razlika } from '../redove.js';
 
 const PAKET = 20;
@@ -19,8 +20,10 @@ export class SharePoint {
 
   async #adres(spisak) {
     if (!this.#spisatsi) {
-      const ima = await this.graph.vsichki(`/sites/${this.sayt}/lists?$select=id,displayName`);
-      const poIme = new Map(ima.map((x) => [x.displayName, x.id]));
+      const vzemi = async () => new Map((await this.graph.vsichki(`/sites/${this.sayt}/lists?$select=id,displayName`)).map((x) => [x.displayName, x.id]));
+      let poIme = await vzemi();
+      // Сайт отпреди последните списъци: прави ги само ако входът вече е там, а не при объркан сайт.
+      if (poIme.has(opis.spisatsi[0].ime) && opis.spisatsi.some((x) => !poIme.has(x.ime))) { await spisatsi(this.graph, this.sayt); poIme = await vzemi(); }
       const lipsvat = opis.spisatsi.filter((x) => !poIme.has(x.ime)).map((x) => x.ime);
       if (lipsvat.length) throw new GreshkaGraph(404, `липсват списъци: ${lipsvat.join(', ')}`, 'сайт');
       this.#spisatsi = new Map(opis.spisatsi.map((x) => [x.id, poIme.get(x.ime)]));
@@ -48,6 +51,11 @@ export class SharePoint {
     this.#zaredeno = Date.now();
     return this.#sega;
   }
+
+  // ---- прикачените файлове: в библиотеката на сайта
+  #pat(f) { return `/sites/${this.sayt}/drive/root:/${encodeURIComponent('БулВход, файлове')}/${encodeURIComponent(`${f.id}-${f.ime.replace(/["*:<>?/\\|#%]/g, '_')}`)}:/content`; }
+  kachiFayl(f, danni) { return this.graph.kachi(this.#pat(f), danni, f.vid); }
+  svaliFayl(f) { return this.graph.svali(this.#pat(f)); }
 
   /** Вика се вътре в транзакция. */
   zapishi(pred, sled) { for (const r of razlika(pred, sled)) this.sql.exec('INSERT INTO opashka (red) VALUES (?)', JSON.stringify(r)); }

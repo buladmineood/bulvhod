@@ -1,5 +1,5 @@
 // Сметките зад операторския панел: без екран и без сървър.
-import { sastoyanieNa, sledvasht, otvoreno, zaIzdavane, prechki, lipsva } from '../../abonament/src/abonament.js';
+import { sastoyanieNa, sledvasht, otvoreno, zaIzdavane, prechki, lipsva, planNa } from '../../abonament/src/abonament.js';
 import { dobaviDni, dniMezhdu } from '../../abonament/src/srokove.js';
 import { pokazhiData as data, sledvasht as sledvashtMesets } from '../../kasa/src/dati.js';
 import { format, sbor } from '../../kasa/src/pari.js';
@@ -38,8 +38,9 @@ export const zaFakturi = (s, es, dnes) => {
 /** Какво чака екипа, по важност: [{ znak, tekst, deystviya: [[действие, номер, надпис, право]] }]. */
 export function chaka(p, s, dnes) {
   const x = [], ime = (id) => s.vhodove.get(id).ime, dobavi = (znak, tekst, ...deystviya) => x.push({ znak, tekst, deystviya });
-  const l = [...new Set([...lipsva(s, 'mesechen'), ...lipsva(s, 'godishen')])];
-  if (l.length) dobavi('zle', `Фактури не се издават, докато липсва: ${l.join(', ')}`, ...(s.firma ? [] : [['kam', 'firma', 'Въведете', 'firma']]), ...(s.nastroyki.tseni.mesechen === null || s.nastroyki.tseni.godishen === null ? [['kam', 'tseni', 'Цени', 'firma']] : []));
+  const plateni = p.es.map((e) => s.vhodove.get(e.id)).filter((v) => v && !v.prekraten);
+  const l = [...new Set([...(s.firma ? [] : ['данните на фирмата и банковата сметка']), ...plateni.flatMap((v) => lipsva(s, v.nivo, planNa(s, v), v.uslovie))])];
+  if (l.length) dobavi('zle', `Фактури не се издават, докато липсва: ${l.join(', ')}`, ...(s.firma ? [] : [['kam', 'firma', 'Въведете', 'firma']]), ...(l.some((t) => t.startsWith('цена')) ? [['kam', 'tseni', 'Цени', 'firma']] : []));
   for (const i of s.iskaniya.values()) {
     if (i.st !== 'chaka') continue;
     if (s.vhodove.get(i.vhod).prekraten) dobavi('chaka', `${ime(i.vhod)} прекрати абонамента, а фактура ${i.faktura.nomer} не е платена`, ['kreditno', i.nomer, 'Сторнирайте', 'fakturi']);

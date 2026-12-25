@@ -6,22 +6,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/brand/logos/bulvhod-app-icon.svg">
+<link rel="manifest" href="/bulvhod.webmanifest">
+<link rel="apple-touch-icon" href="/brand/logos/bulvhod-app-icon-180.png">
 <link rel="stylesheet" href="/brand/tokens.css">
 <link rel="stylesheet" href="/kasa/list.css">
 <link rel="stylesheet" href="/kasa/app.css">
 <link rel="stylesheet" href="/obshto/lenta.css">
 <link rel="stylesheet" href="/obshto/grafiki.css">
+<link rel="stylesheet" href="/obshto/relsa.css">
+<link rel="stylesheet" href="/portal/moduli.css">
 </head>
-<body>
-<header class="gore">
+<body class="panel">
+<aside id="stranichno">
   <a href="/"><img src="/brand/logos/bulvhod-logo-on-dark.svg" alt="БулВход, начална страница" width="150"></a>
-  <p id="vhod"></p>
+  <p class="kade-sam" id="vhod"></p>
+  <nav id="nav" aria-label="Екрани"></nav>
   <div id="koy"></div>
-</header>
-<nav id="nav" aria-label="Екрани"></nav>
-<p id="saobshtenie" role="status" aria-live="polite"></p>
-<main id="main"><p>Касата се зарежда.</p></main>
-<footer class="dolu" hidden><span>Това е примерен вход с измислени хора и суми. Не въвеждайте истински лични данни.</span> <button type="button" class="link" data-a="otnachalo">Върнете примера в начало</button></footer>
+</aside>
+<div class="telo">
+  <p id="saobshtenie" role="status" aria-live="polite"></p>
+  <main id="main"><div class="telo-vatre"><p>Касата се зарежда.</p></div></main>
+  <footer class="dolu" hidden><span>Това е примерен вход с измислени хора и суми. Не въвеждайте истински лични данни.</span> <button type="button" class="link" data-a="otnachalo">Върнете примера в начало</button></footer>
+</div>
 <dialog id="prozorets" aria-labelledby="dz"></dialog>
 <script type="module" src="app.js"></script>
 </body>

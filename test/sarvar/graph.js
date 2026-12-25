@@ -15,7 +15,7 @@ async function verenPodpis(telo, kade) {
 }
 
 export function graph() {
-  const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null, pisma: [], otkazhiPisma: false, noviSaytove: [], bavenSayt: 0, bezSazdavane: false };
+  const g = { saytove: new Map(), zayavki: 0, spryan: false, izgubiOtgovor: 0, ogranichi: 0, otkazhiRed: null, pisma: [], faylove: new Map(), telefoni: [], otkazhiPisma: false, noviSaytove: [], bavenSayt: 0, bezSazdavane: false };
   g.nov = (sayt) => g.saytove.set(sayt, new Map(opis.spisatsi.map((x) => [x.ime, []])));
   g.redove = (sayt, ime) => g.saytove.get(sayt).get(ime);
   const otg = (status, body, headers) => ({ status, body, headers });
@@ -58,11 +58,18 @@ export function graph() {
   g.fetch = async (vhod, init = {}) => {
     const url = String(vhod?.url ?? vhod);
     if (url.startsWith('https://login.microsoftonline.com/test-tenant/')) return await verenPodpis(init.body, url) ? Response.json({ access_token: 'token', expires_in: 3600 }) : Response.json({ error: 'invalid_client' }, { status: 401 });
+    if (url.startsWith('https://svalyane.test/')) return init.headers ? Response.json({}, { status: 400 }) : new Response(g.faylove.get(decodeURIComponent(url.slice(22))));
+    if (/^https:\/\/(fcm\.googleapis\.com)\//.test(url)) { g.telefoni.push({ url, ...init }); return new Response(null, { status: url.endsWith('mahnat') ? 410 : 201 }); }
     if (!url.startsWith('https://graph.microsoft.com/')) throw new Error(`Неочаквана заявка към ${url}`);
     if (init.headers?.Authorization !== 'Bearer token') return Response.json({}, { status: 401 });
     g.zayavki++;
     if (g.spryan) return Response.json({ error: { code: 'serviceNotAvailable' } }, { status: 503, headers: { 'Retry-After': '60' } });
     if (g.ogranichi > 0) { g.ogranichi--; return Response.json({ error: { code: 'activityLimitReached' } }, { status: 429, headers: { 'Retry-After': '0.01' } }); }
+    const fayl = /\/drive\/root:\/(.+):\/content$/.exec(decodeURIComponent(url));
+    if (fayl) {
+      if (init.method === 'PUT') { g.faylove.set(fayl[1], init.body); return Response.json({}, { status: 201 }); }
+      return new Response(null, { status: 302, headers: { Location: `https://svalyane.test/${encodeURIComponent(fayl[1])}` } });
+    }
     const telo = init.body ? JSON.parse(init.body) : undefined;
     if (url.endsWith('/$batch')) {
       if (telo.requests.length > 20) return Response.json({ error: { code: 'badRequest' } }, { status: 400 });

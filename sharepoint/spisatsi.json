@@ -18,6 +18,7 @@
     { "id": "nachisleniya", "ime": "Начисления", "koloni": [["Obekt", "Обект", "text", "indeks"], ["Period", "Период", "text", "indeks"], ["Fond", "Фонд", "text", "indeks"], ["Suma", "Сума, €", "number"], ["Plateno", "Платено, €", "number"], ["Padezh", "Падеж", "text"], ["Osnovanie", "Основание", "text"]] },
     { "id": "plashtaniya", "ime": "Плащания", "koloni": [["Obekt", "Обект", "text", "indeks"], ["Data", "Дата", "text", "indeks"], ["Suma", "Сума, €", "number"], ["Poddrazhka", "За поддържане, €", "number"], ["Remont", "За ремонт, €", "number"], ["Nachin", "Къде са парите", "text"], ["Zapisal", "Касиер", "text"], ["Storno", "Сторно", "text"]] },
     { "id": "razhodi", "ime": "Разходи", "koloni": [["Fond", "Фонд", "text", "indeks"], ["Vid", "Вид", "text"], ["Dokument", "Документ", "text"], ["Suma", "Сума, €", "number"], ["Data", "Дата", "text", "indeks"], ["Sastoyanie", "Състояние", "text"], ["Reshil", "Решил", "text"], ["Reshenie", "Решение", "text"]] },
+    { "id": "moduli", "ime": "Дневник на модулите", "koloni": [["Data", "Дата", "text", "indeks"], ["Vid", "Действие", "text", "indeks"], ["Nomer", "Номер на документа", "text", "indeks"], ["Otnosno", "Относно", "text"], ["Zapisal", "Записал", "text"]] },
     { "id": "dnevnik", "ime": "Дневник", "koloni": [["Data", "Дата", "text", "indeks"], ["Koy", "Кой", "text"], ["Obekt", "Обект", "text"]] }
   ]
 }

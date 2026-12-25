@@ -14,6 +14,7 @@ export const POMOSHTNIK = {
   hora: ['Кани хора и приема заявки', 'Само собственици и ползватели'],
   deklaratsii: ['Преглежда декларации', 'Приема ги или ги връща за поправка'],
   otcheti: ['Публикува отчети', 'Виждат ги всички във входа'],
+  moduli: ['Води сигнали, документи и календар', 'Отговаря, възлага и завежда; договорите остават за домоуправителя'],
 };
 const S_OBEKT = ['sobstvenik', 'polzvatel'];
 
@@ -25,8 +26,12 @@ export const PRAVA = {
   'kniga.vizh': ['domoupravitel', 'chlen_us', 'kontrolyor'], // чл. 7, ал. 4; касиерът не е сред изброените
   'deklaratsiya.podai': S_OBEKT,
   'deklaratsiya.vpishi': ['domoupravitel'], // чл. 7, ал. 8
+  'moduli.upravlyava': ['domoupravitel'], // събрания, анкети, договори, наеми
+  'moduli.vodi': ['domoupravitel'], // сигнали, деловодство, календар, поддръжка
+  'moduli.vizhda': ['domoupravitel', 'chlen_us', 'kontrolyor', 'kasier'], // договорите и контрагентите, без да ги променя
+  'moduli.potvarzhdava': ['domoupravitel', 'chlen_us', 'kontrolyor', 'kasier'],
 };
-const CHREZ = { 'hora.kani': 'hora', 'kniga.vizh': 'deklaratsii', 'deklaratsiya.vpishi': 'deklaratsii' }; // кое право на помощника стига
+const CHREZ = { 'hora.kani': 'hora', 'kniga.vizh': 'deklaratsii', 'deklaratsiya.vpishi': 'deklaratsii', 'moduli.vodi': 'moduli' }; // кое право на помощника стига
 
 /**
  * Ролите в управлението идват от последния записан избор. Те не спират с края на мандата:

@@ -1,19 +1,4 @@
-/* Операторският панел: синя страница вляво със златната вертикала и етажите като меню. */
-body.panel { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100dvh; }
-#stranichno { background: #10294c; color: #fff; border-right: 14px solid #e3b04b; padding: 28px 0 24px 24px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; box-sizing: border-box; }
-#stranichno :focus-visible { outline-color: #e3b04b; }
-.kade-sam { color: #c4d0e4; font-size: 14px; margin: 0 0 18px; }
-.panel #nav { display: grid; gap: 6px; align-content: start; padding: 0 16px 0 0; background: none; border: 0; position: static; overflow: visible; }
-.panel #nav a { background: #25426d; color: #fff; min-height: 44px; border: 0; border-radius: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; margin: 0; font-weight: 600; font-size: 15px; text-decoration: none; box-sizing: border-box; }
-.panel #nav a:hover { background: #31517f; }
-.panel #nav a[aria-current=page] { background: #fff; color: #10294c; border-radius: 4px 22px 22px 4px; }
-.panel #nav em { font-style: normal; background: #e3b04b; color: #10294c; border-radius: 8px; padding: 0 8px; font-size: 13px; line-height: 20px; }
-.panel #koy { display: grid; gap: 8px; justify-items: start; padding: 18px 16px 0 0; color: #c4d0e4; overflow-wrap: anywhere; }
-.panel #koy b { color: #fff; }
-.panel main { padding: 30px clamp(16px, 3vw, 40px) 60px; max-width: 1280px; margin: 0; box-sizing: border-box; }
-.panel main h1 { margin: 0; }
-.telo { min-width: 0; }
-.panel #saobshtenie { position: sticky; top: 0; z-index: 5; }
+/* Само това, което е за операторския панел. Обвивката е в obshto/relsa.css. */
 .gl { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
 .gl h2, .gl p { margin: 0; }
 .panel .karta { margin: 0 0 20px; min-width: 0; }
@@ -57,18 +42,23 @@ button.chip[aria-pressed=true] span { color: inherit; }
 .rolya { display: inline-block; border: 1px solid var(--line-strong); border-radius: 6px 14px 14px 6px; padding: 2px 12px 2px 9px; font-size: 14px; line-height: 20px; font-weight: 600; margin: 2px 6px 2px 0; }
 .sreda, .panel main th.sreda { text-align: center; }
 .panel main th input, .panel main td input[type=checkbox] { display: inline-block; }
-@media (max-width: 1000px) {
-  body.panel { display: block; }
-  #stranichno { position: static; height: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 16px; border-right: 0; border-bottom: 8px solid #e3b04b; }
-  .kade-sam { margin: 0; }
-  .panel #nav { order: 5; width: 100%; padding: 0; display: flex; overflow-x: auto; }
-  .panel #nav a { flex: none; }
-  .panel #koy { display: flex; padding: 0; }
-  .dve-kol { grid-template-columns: minmax(0, 1fr); gap: 0; }
-}
+@media (max-width: 1000px) { .dve-kol { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 @media (max-width: 600px) {
   .glava-vhod { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .red-chaka li { grid-template-columns: 20px minmax(0, 1fr); } .red-chaka .butoni { grid-column: 2; }
   .panel table.karti, .panel .karti tbody { display: block; } .panel .karti td .znak { white-space: normal; }
 }
 @media (max-width: 600px) { .panel .karti td:has([data-c=vhod]) + td { display: block; text-align: left; font-size: 17px; } .panel .karti td:has([data-c=vhod]) + td::before { display: none; } }
+.tseni-red th[scope=row] { text-align: left; }
+.tseni-red input { width: 110px; }
+.tseni-red input[readonly] { opacity: .5; }
+.funktsii th[scope=row] { font-weight: 400; text-align: left; }
+.funktsii td, .funktsii thead th + th { text-align: center; }
+details > summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 600px) {
+  .tseni-red, .tseni-red tbody { display: block; } .tseni-red thead { display: none; }
+  .tseni-red tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .tseni-red th[scope=row] { grid-column: 1 / -1; border: 0; padding: 0; font-size: 16px; color: var(--ink); }
+  .tseni-red td { display: block; border: 0; padding: 8px 0 0; } .tseni-red td::before { content: attr(data-l); display: block; font-size: 13px; color: var(--ink-muted); }
+  .tseni-red input { width: 100%; }
+}

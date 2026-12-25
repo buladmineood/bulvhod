@@ -164,3 +164,14 @@ footer a:hover { text-decoration: underline; }
   footer .in { grid-template-columns: 1fr; gap: 28px; }
 }
 @media print { .nachalo, footer, .pravna aside { display: none; } .pravna { display: block; } }
+.tsenorazpis .in:not(:empty) { padding-top: 48px; padding-bottom: 8px; }
+.tsenorazpis .planove { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.tsenorazpis .plan { background: #fff; border: 1px solid #d9d5cb; border-radius: 6px; padding: 24px; }
+.tsenorazpis .plan:last-child { border-radius: 6px 64px 64px 6px; }
+.tsenorazpis .suma { font-size: 38px; line-height: 1.2; font-weight: 650; margin: 16px 0 4px; }
+.tsenorazpis summary { cursor: pointer; font-weight: 600; margin-top: 16px; }
+.tsenorazpis .scroll { overflow-x: auto; }
+.tsenorazpis table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.tsenorazpis th, .tsenorazpis td { padding: 10px 12px; border-top: 1px solid #d9d5cb; text-align: center; }
+.tsenorazpis th[scope=row], .tsenorazpis th:first-child { text-align: left; font-weight: 400; }
+@media (max-width: 800px) { .tsenorazpis .planove { grid-template-columns: minmax(0, 1fr); } }

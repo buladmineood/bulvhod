@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dobaviDni, dobaviMesetsi, krayNaPeriod } from '../../public/abonament/src/srokove.js';
-import { sazday, sastoyanie, sastoyanieNa, smetka, zaIzdavane, uvedomleniya, pozvoleno, otvoreno, razhodZaKasata, prechki, sledvasht, sledvashtNomer, pokritDo, NACHALNI, Greshka } from '../../public/abonament/src/abonament.js';
+import { sazday, sastoyanie, sastoyanieNa, nivoNa, smetka, zaIzdavane, uvedomleniya, pozvoleno, otvoreno, razhodZaKasata, prechki, sledvasht, sledvashtNomer, pokritDo, NACHALNI, Greshka } from '../../public/abonament/src/abonament.js';
+import { NIVA, granitsa, nayMalak } from '../../public/abonament/src/niva.js';
 import { iban, eik } from '../../public/abonament/src/firma.js';
 import { sazday as sazdayKasa, sastoyanie as sastoyanieKasa } from '../../public/kasa/src/dnevnik.js';
 import { primer as primerKasa } from '../../public/kasa/src/primer.js';
 
 // Цените тук са само за проверка на сметките.
-const N = { ...NACHALNI, tseni: { mesechen: 150, godishen: 1500 }, dds: 20 };
+const naVsichki = (x) => Object.fromEntries(Object.keys(NIVA).map((k) => [k, x]));
+const N = { ...NACHALNI, tseni: naVsichki({ mesechen: 150, godishen: 1500 }), minimum: naVsichki({ mesechen: 0, godishen: 0 }), dds: 20 };
 const FIRMA = { ime: 'Проба ЕООД', eik: '000000000', mol: 'Проба', adres: 'гр. Проба', imeyl: 'f@example.com', telefon: '', dds: 20, ddsNomer: 'BG000000000', osnovanie: '', smetki: [{ banka: 'Банка', iban: 'BG80 BNBG 9661 1020 3456 78', bic: 'BNBGBGSD', titulyar: 'Проба ЕООД' }], glavna: 0, parviNomer: '0000000124', sastavitel: 'Проба' };
 const EIK = '209083825';
 const otkazva = (f, re) => assert.throws(f, (e) => e instanceof Greshka && re.test(e.message));
@@ -17,7 +19,7 @@ function svyat(nastroyki = N, start = '2027-01-01') {
   w.plati = (dnes, iskane, oshte = {}) => w.pravi(dnes, { tip: 'plateno', iskane, suma: w.s.iskaniya.get(iskane).smetka.obshto, dataPlashtane: dnes, referentsiya: 'ПН 1', ...oshte });
   w.st = (den) => sastoyanieNa(w.s, 'a', den).st;
   if (nastroyki) { w.pravi(start, { tip: 'nastroyki', nastroyki }); w.pravi(start, { tip: 'firma', firma: { ...FIRMA, dds: nastroyki.dds } }); }
-  w.pravi(start, { tip: 'vhod', vhod: 'a', ime: 'Вход А', eik: EIK, adres: 'гр. Проба', mol: 'Проба', obekti: 13, plan: 'mesechen' });
+  w.pravi(start, { tip: 'vhod', vhod: 'a', ime: 'Вход А', eik: EIK, adres: 'гр. Проба', mol: 'Проба', obekti: 13, plan: 'mesechen', nivo: 'razshiren' });
   return w;
 }
 
@@ -45,14 +47,14 @@ test('поредните месечни периоди нямат дупки и 
 });
 
 test('сметка: на обект, на вход, с ДДС и без', () => {
-  assert.deepEqual(smetka(N, 'mesechen', 13), { tsena: 150, edinitsa: 'obekt', obekti: 13, osnova: 1950, stavka: 20, danak: 390, obshto: 2340 });
-  assert.equal(smetka({ ...N, edinitsa: 'vhod', dds: 0 }, 'godishen', 13).obshto, 1500);
-  assert.equal(smetka({ ...N, dds: null }, 'mesechen', 13), null);
+  assert.deepEqual(smetka(N, 'razshiren', 'mesechen', 13), { tsena: 150, edinitsa: 'obekt', obekti: 13, osnova: 1950, stavka: 20, danak: 390, obshto: 2340 });
+  assert.equal(smetka({ ...N, edinitsa: 'vhod', dds: 0 }, 'razshiren', 'godishen', 13).obshto, 1500);
+  assert.equal(smetka({ ...N, dds: null }, 'razshiren', 'mesechen', 13), null);
 });
 
 test('без цена, ДДС и сметка не излиза искане', () => {
   const w = svyat(null);
-  otkazva(() => w.pravi('2027-01-20', { tip: 'iskane', vhod: 'a' }), /данните на фирмата и банковата сметка, цена за месечен абонамент/);
+  otkazva(() => w.pravi('2027-01-20', { tip: 'iskane', vhod: 'a' }), /данните на фирмата и банковата сметка\./);
   otkazva(() => w.pravi('2027-01-20', { tip: 'firma', firma: { ...FIRMA, smetki: [{ ...FIRMA.smetki[0], iban: 'BG81BNBG96611020345678' }] } }), /IBAN/);
 });
 
@@ -110,7 +112,7 @@ test('смяна на план: неплатената фактура я спи�
 test('новата цена не променя вече издадено искане', () => {
   const w = svyat();
   w.pravi('2027-01-20', { tip: 'iskane', vhod: 'a' });
-  w.pravi('2027-01-21', { tip: 'nastroyki', nastroyki: { ...N, tseni: { mesechen: 900, godishen: 9000 } } });
+  w.pravi('2027-01-21', { tip: 'nastroyki', nastroyki: { ...N, tseni: naVsichki({ mesechen: 900, godishen: 9000 }) } });
   assert.equal(w.s.iskaniya.get(1).smetka.obshto, 2340);
 });
 
@@ -165,13 +167,13 @@ test('фактурата влиза в касата като разход за �
 test('чужди имена на полета не минават за план, действие или единица', () => {
   const w = svyat();
   otkazva(() => w.pravi('2027-01-02', { tip: 'constructor' }), /Непознато/);
-  otkazva(() => w.pravi('2027-01-02', { tip: 'plan', vhod: 'a', plan: 'constructor' }), /план/);
+  otkazva(() => w.pravi('2027-01-02', { tip: 'plan', vhod: 'a', plan: 'constructor' }), /месечно или годишно/);
   otkazva(() => w.pravi('2027-01-02', { tip: 'nastroyki', nastroyki: { ...N, edinitsa: 'toString' } }), /цената/);
 });
 
 test('фактури: поредни номера без пропуски, общи с кредитните известия', () => {
   const w = svyat();
-  for (const vhod of ['b', 'c']) w.pravi('2027-01-01', { tip: 'vhod', vhod, ime: vhod, eik: EIK, adres: 'x', mol: 'x', obekti: 2, plan: 'mesechen' });
+  for (const vhod of ['b', 'c']) w.pravi('2027-01-01', { tip: 'vhod', vhod, ime: vhod, eik: EIK, adres: 'x', mol: 'x', obekti: 2, plan: 'mesechen', nivo: 'razshiren' });
   const f = w.pravi('2027-01-20', { tip: 'iskane', vhod: 'a' });
   assert.deepEqual([f.faktura.nomer, f.faktura.prodavach.eik, f.faktura.smetka.iban, f.faktura.kupuvach.eik], ['0000000124', '000000000', 'BG80BNBG96611020345678', EIK]);
   assert.equal(w.pravi('2027-01-20', { tip: 'iskane', vhod: 'b' }).faktura.nomer, '0000000125');
@@ -186,7 +188,7 @@ test('фактури: поредни номера без пропуски, об�
 
 test('без данни на получателя фактура не излиза, а без ЕИК трябва изрично', () => {
   const w = svyat();
-  w.pravi('2027-01-01', { tip: 'vhod', vhod: 'b', ime: 'Вход Б', eik: '123456789', obekti: 2, plan: 'mesechen' });
+  w.pravi('2027-01-01', { tip: 'vhod', vhod: 'b', ime: 'Вход Б', eik: '123456789', obekti: 2, plan: 'mesechen', nivo: 'razshiren' });
   assert.deepEqual(prechki(w.s, 'b'), ['ЕИК на етажната собственост', 'адрес на получателя', 'МОЛ на получателя']);
   otkazva(() => w.pravi('2027-01-20', { tip: 'iskane', vhod: 'b' }), /ЕИК на етажната собственост/);
   otkazva(() => w.pravi('2027-01-20', { tip: 'kupuvach', vhod: 'b', kupuvach: { ime: 'Б', eik: '123456789', adres: 'x', mol: 'x' } }), /ЕИК/);
@@ -241,4 +243,36 @@ test('отстъпка и своя цена важат до крайната с�
   u(null);
   assert.equal(sledvasht(w.s, 'a', '2027-01-02').smetka.osnova, 1950);
   otkazva(() => u({ vid: 'otstapka', protsent: 100 }), /от 1 до 90/);
+});
+
+test('плановете: най-малка сума, пробният отключва всичко, смяната важи от следващия период', () => {
+  const m = { ...N, tseni: NACHALNI.tseni, minimum: NACHALNI.minimum };
+  assert.deepEqual([smetka(m, 'osnoven', 'mesechen', 5).osnova, smetka(m, 'osnoven', 'mesechen', 5).minimum], [500, 500]);
+  assert.deepEqual([smetka(m, 'razshiren', 'mesechen', 24).osnova, smetka(m, 'profesionalen', 'godishen', 24).osnova], [1800, 25200]);
+  const w = svyat(m), nivo = (den) => nivoNa(w.s, 'a', den);
+  assert.equal(nivo('2027-01-30'), 'profesionalen');
+  assert.equal(nivo('2027-01-31'), 'razshiren');
+  w.pravi('2027-01-20', { tip: 'iskane', vhod: 'a' }); w.plati('2027-01-25', 1);
+  w.pravi('2027-02-01', { tip: 'nivo', vhod: 'a', nivo: 'osnoven' }, 'domoupravitel');
+  assert.deepEqual([nivo('2027-02-01'), nivo('2027-02-28')], ['razshiren', 'osnoven']);
+  w.pravi('2027-02-02', { tip: 'nivo', vhod: 'a', nivo: 'profesionalen', vednaga: true }, 'domoupravitel'); // „веднага“ го може само операторът
+  assert.equal(nivo('2027-02-02'), 'razshiren');
+  w.pravi('2027-02-02', { tip: 'nivo', vhod: 'a', nivo: 'profesionalen', vednaga: true });
+  assert.equal(nivo('2027-02-02'), 'profesionalen');
+  assert.deepEqual([granitsa('osnoven', 'prenaem'), granitsa('razshiren', 'kontragenti'), nayMalak('mnogo'), nayMalak('kontragenti', 6)], [0, 20, 'profesionalen', 'razshiren']);
+});
+
+test('годишните абонаменти се изключват: нов не може, платеният остава, следващият е месечен', () => {
+  const w = svyat();
+  w.pravi('2027-01-10', { tip: 'plan', vhod: 'a', plan: 'godishen' }, 'domoupravitel');
+  w.pravi('2027-01-20', { tip: 'iskane', vhod: 'a' }); w.plati('2027-01-20', 1);
+  w.pravi('2027-01-21', { tip: 'nastroyki', nastroyki: { ...N, godishni: false } });
+  assert.equal(w.st('2028-01-30'), 'aktiven');
+  assert.equal(w.pravi('2028-01-20', { tip: 'iskane', vhod: 'a' }).plan, 'mesechen');
+  otkazva(() => w.pravi('2028-01-20', { tip: 'vhod', vhod: 'b', ime: 'Б', eik: EIK, obekti: 2, plan: 'godishen', nivo: 'osnoven' }), /Годишните абонаменти/);
+});
+
+test('цените отпреди плановете се четат като една цена за всички', () => {
+  const s = sastoyanie([{ n: 1, data: '2027-01-01', tip: 'nastroyki', nastroyki: { tseni: { mesechen: 100, godishen: null }, dds: 0 } }]);
+  assert.equal(smetka(s.nastroyki, 'osnoven', 'mesechen', 2).osnova, 200);
 });

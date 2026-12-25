@@ -6,10 +6,11 @@ import { kazhi, pitay, svarzhi } from '../obshto/ekran.js';
 import { zapaziFayl } from '../kasa/src/svali.js';
 import { listFaktura, pdfNaFaktura } from '../obshto/faktura.js';
 import { pokazhiIban, lipsvaZaFaktura } from './src/firma.js';
-import { PLANOVE, sastoyanie, sastoyanieNa, smetka, otvoreno, razhodZaKasata } from './src/abonament.js';
-import { stIskane, kakESmetnato } from './izgled.js';
+import { PLANOVE, sastoyanie, sastoyanieNa, nivoNa, planNa, smetka, otvoreno, razhodZaKasata } from './src/abonament.js';
+import { NIVA } from './src/niva.js';
+import { stIskane, kakESmetnato, tablitsaFunktsii } from './izgled.js';
 
-let s, pat, id;
+let s, pat, id, plashtane = null;
 const priemi = (dnevnik) => { s = sastoyanie(dnevnik); };
 const promeni = async (komanda) => priemi((await prati(`${pat}/abonament`, { komanda })).dnevnik);
 
@@ -19,11 +20,19 @@ function risuvay() {
   $('#vhod').textContent = x.ime;
   const st = sastoyanieNa(s, id, dnes), o = otvoreno(s, id), n = s.nastroyki;
   const zaglavie = { proben: `Пробният период е до ${data(st.kray)}`, aktiven: `Абонаментът е платен до ${data(st.kray)}`, gratisen: `Платете до ${data(st.gratisDo)}, за да не спрат записите`, ogranichen: 'Входът е само за четене', prekraten: 'Абонаментът е прекратен' }[st.st];
-  const plan = (p) => { const c = smetka(n, p, x.obekti, x.uslovie && (!x.uslovie.do || x.uslovie.do >= dnes) ? x.uslovie : null), izb = p === x.plan; return h`<div class="plan ${izb ? 'izbran' : ''}"><h2>${PLANOVE[p].ime}</h2>${c ? h`<p class="suma">${format(c.obshto)}</p><p>${PLANOVE[p].na}<br><span class="s">${kakESmetnato(c)}</span></p>` : h`<p>Цената още не е обявена. Ще я видите тук преди първата фактура.</p>`}<div class="dolen">${izb ? znak('ok', 'Вашият план') : h`<button type="button" class="vtori" data-a="plan" data-id="${p}">Изберете ${PLANOVE[p].ime.toLowerCase()}</button>`}</div></div>`; };
+  const usl = x.uslovie && (!x.uslovie.do || x.uslovie.do >= dnes) ? x.uslovie : null, nachin = plashtane ?? planNa(s, x), sega = nivoNa(s, id, dnes);
+  const godishno = n.godishni && Object.values(n.tseni).some((c) => c.godishen !== null);
+  const plan = (v) => {
+    const c = smetka({ ...n, dds: n.dds ?? 0 }, v, nachin, x.obekti, usl), izb = v === x.nivo && nachin === planNa(s, x);
+    return h`<div class="plan ${izb ? 'izbran' : ''}"><h2>${NIVA[v].ime}</h2><p class="s">${NIVA[v].za}</p>${c ? h`<p class="suma">${format(n.dds === null ? c.osnova : c.obshto)}</p><p>${PLANOVE[nachin].na}<br><span class="s">${n.dds === null ? kakESmetnato(c).replace(', без ДДС', '') : kakESmetnato(c)}</span></p>` : h`<p>Цената още не е обявена. Ще я видите тук преди първата фактура.</p>`}<div class="dolen">${izb ? znak('ok', st.st === 'proben' ? 'Избран за след пробния период' : 'Вашият план') : h`<button type="button" class="vtori" data-a="izberi" data-id="${v}">Изберете ${NIVA[v].ime}</button>`}</div></div>`;
+  };
   const k = x.kupuvach, lipsva = lipsvaZaFaktura(k), sm = o?.faktura?.smetka;
   const istoriya = [...s.iskaniya.values()].filter((i) => i !== o).reverse();
   $('#main').innerHTML = parche(h`<h1>${zaglavie}</h1><p>${['ogranichen', 'prekraten'].includes(st.st) ? 'Справките, документите и декларациите работят. Новите такси, плащания и разходи са спрени.' : st.prekraten ? 'Няма да се подновява. До тази дата всичко работи.' : 'Абонаментът е един за целия вход. Собствениците не плащат отделно.'}</p>
-  <div class="planove">${Object.keys(PLANOVE).map(plan)}</div>
+  ${st.st === 'proben' ? h`<p>През пробния период са отключени всички функции. След него работят тези от избрания план.</p>` : sega !== x.nivo && h`<p>Сега работи план „${NIVA[sega].ime}“. От следващия период: „${NIVA[x.nivo].ime}“.</p>`}
+  ${godishno && h`<div class="chipove" role="group" aria-label="Как се плаща">${Object.entries(PLANOVE).map(([p, y]) => h`<button type="button" class="chip" data-a="nachin" data-id="${p}" aria-pressed="${p === nachin}">${y.ime}</button>`)}</div>`}
+  <div class="planove tri-plana">${Object.keys(NIVA).map(plan)}</div>
+  <details class="karta"><summary>Какво влиза във всеки план</summary>${tablitsaFunktsii()}</details>
   <div class="dve"><section class="karta"><h2>${o ? `Платете ${format(o.smetka.obshto)}${o.padezh < dnes ? `, срокът беше ${data(o.padezh)}` : ` до ${data(o.padezh)}`}` : 'Няма нищо за плащане'}</h2>${o ? h`
     <dl class="danni"><div><dt>Фактура</dt><dd>${o.faktura ? `${o.faktura.nomer} от ${data(o.faktura.data)}` : `Искане ${o.nomer}`}</dd></div>${sm && h`<div><dt>Получател</dt><dd>${sm.titulyar}</dd></div><div><dt>Банка</dt><dd>${sm.banka}, ${sm.bic}</dd></div>`}<div><dt>IBAN</dt><dd>${pokazhiIban(sm?.iban ?? n.iban)}</dd></div><div><dt>Основание</dt><dd>${o.faktura ? `Фактура ${o.faktura.nomer}` : `БулВход, искане ${o.nomer}`}</dd></div><div><dt>Период</dt><dd>${data(o.ot)} до ${data(o.do)}</dd></div><div><dt>Как е сметнато</dt><dd>${kakESmetnato(o.smetka)}</dd></div></dl>
     ${o.faktura && h`<p class="s">Добавете я като разход на входа. Одобрявате я в касата, а касиерът плаща.</p>`}<div class="butoni">${o.faktura?.prodavach && h`<button type="button" data-a="faktura" data-id="${o.faktura.nomer}">Вижте фактурата</button>`}${o.faktura && h`<button type="button" class="vtori" data-a="vKasata" data-id="${o.nomer}">Добавете в касата</button>`}</div>` : h`<p>${st.prekraten ? 'Подновете абонамента, за да получите фактура.' : `Следващата фактура идва по имейл ${n.dniPredi} дни преди ${data(st.kray)}`}</p>`}
@@ -34,7 +43,15 @@ function risuvay() {
 svarzhi({
   risuvay,
   deystviya: {
-    plan: (p) => pitay(`Изберете ${PLANOVE[p].ime.toLowerCase()} план`, h`<p>Важи от следващия период. Ако има неплатена фактура, първо я платете.</p>`, `Изберете ${PLANOVE[p].ime.toLowerCase()}`, async () => { await promeni({ tip: 'plan', plan: p }); return 'Планът е сменен.'; }),
+    nachin: (p) => { plashtane = p; risuvay(); },
+    izberi: (v) => {
+      const x = s.vhodove.get(id), nachin = plashtane ?? planNa(s, x), proben = sastoyanieNa(s, id, dnesVSofia()).st === 'proben';
+      pitay(`План „${NIVA[v].ime}“, ${PLANOVE[nachin].ime.toLowerCase()}`, h`<p>Важи от следващия период${proben ? ', след края на пробния' : ''}. Ако има неплатена фактура, първо я платете. За смяна веднага пишете от „Помощ“.</p><p class="s">Ако новият план е с по-малко функции, въведеното остава и се вижда, но над границата не може да се добавя.</p>`, 'Изберете плана', async () => {
+        if (v !== x.nivo) await promeni({ tip: 'nivo', nivo: v });
+        if (nachin !== x.plan) await promeni({ tip: 'plan', plan: nachin });
+        return 'Планът е избран.';
+      });
+    },
     prekrati: () => pitay('Прекратете абонамента', h`<p>Всичко работи до ${data(sastoyanieNa(s, id, dnesVSofia()).kray)} След това входът остава само за четене.</p>`, 'Прекратете', async () => { await promeni({ tip: 'prekrati' }); return 'Абонаментът няма да се подновява.'; }),
     vazobnovi: async () => { await promeni({ tip: 'vazobnovi' }); risuvay(); kazhi('Абонаментът ще се подновява.'); },
     faktura: (nomer) => {

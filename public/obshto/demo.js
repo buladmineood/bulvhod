@@ -10,20 +10,24 @@ import { primer as primerPortal } from '../portal/src/primer.js';
 import { moga } from '../portal/src/prava.js';
 import { izgledPortal, rolyaVKasata, publikuvanOtchet, zapisiNaPomoshtnika } from '../portal/src/izgled.js';
 import { broyPoshta, pismaZaDalg, pismoKvitantsiya } from '../portal/src/poshta.js';
-import { vPortala, vKasata } from '../portal/src/zapis.js';
+import { vPortala, vKasata, vModulite, dokumentOt } from '../portal/src/zapis.js';
+import { primer as primerModuli } from '../portal/src/moduli/primer.js';
+import { sastoyanie as sastoyanieModuli } from '../portal/src/moduli/dnevnik.js';
+import { izgledModuli } from '../portal/src/moduli/izgled.js';
+import { srok } from './rabotno.js';
 
 const DNES = '2027-01-04', SEGA = Date.parse(`${DNES}T10:00:00Z`), DEN = 86_400_000;
 spriChasovnika(SEGA); // измислените суми и дати са верни само в този ден
 export const ROLI = { domoupravitel: ['u2', 'Домоуправител'], kasier: ['u6', 'Касиер'], sobstvenik: ['u1', 'Собственик'], kontrolyor: ['u3', 'Контрольор'] };
-const PAMET = 'bulvhod-demo', OBEKT = '3'; // апартаментът на Мария, по който вървят стъпките
+const NIVO = 'razshiren', PAMET = 'bulvhod-demo-2', OBEKT = '3'; // апартаментът на Мария, по който вървят стъпките
 const q = new URLSearchParams(location.search), rolya = Object.hasOwn(ROLI, q.get('demo')) ? q.get('demo') : 'domoupravitel';
 
 const profil = (dni, nachin) => ({ profil: true, aktiviran: SEGA - 300 * DEN, posledno: SEGA - dni * DEN, nachin, pokana: null });
-const nachalo = () => ({
-  portal: primerPortal(), kasa: primerKasa(), stapki: null,
+const nachalo = () => { const portal = primerPortal(), kasa = primerKasa(); return {
+  portal, kasa, ...primerModuli(portal, kasa), zapitvaniya: [], stapki: null,
   zayavki: [{ id: 1, ime: 'Никола Заявков', imeyl: 'nikola@example.com', obekt: 'Ап. 11', rolya: 'sobstvenik', belezhka: 'Купих апартамента през декември.', data: '2027-01-03' }],
   sastoyaniya: { u1: profil(2, 'google'), u2: profil(0, 'parola'), u3: profil(9, 'vrazka'), u4: { profil: false, pokana: SEGA - DEN }, u5: { profil: false, pokana: null }, u6: profil(1, 'microsoft') },
-});
+}; };
 let d;
 try { d = JSON.parse(sessionStorage.getItem(PAMET)); } catch { /* без памет примерът започва отначало при всяко отваряне */ }
 d ??= nachalo();
@@ -31,10 +35,19 @@ const zapazi = () => { try { sessionStorage.setItem(PAMET, JSON.stringify(d)); }
 
 const chovekat = (r) => d.portal.hora.find((x) => x.id === ROLI[r][0]);
 const grehka = (t, status = 422) => Object.assign(new Error(t), { status });
+/** Документът от запис в портала или касата влиза и в деловодството, както на сървъра. */
+function vDeloto(r, k) { const x = dokumentOt(d.portal, k); if (x) d.moduli = [...d.moduli, vModulite(d, x, chovekat(r), DNES, new Date(SEGA), { nivo: NIVO, sistema: true }).zapis]; }
 function pravi(r, vid, k) {
-  if (vid === 'portal') { Object.assign(d, vPortala(d, k, chovekat(r), DNES, new Date(SEGA))); return null; }
+  if (vid === 'moduli') {
+    const { zapis, taen } = vModulite(d, k, chovekat(r), DNES, new Date(SEGA), { nivo: NIVO, tayni: d.tayni });
+    d.moduli = [...d.moduli, zapis];
+    if (taen) (d.tayni[taen.anketa] ??= {})[taen.otgovor] = (d.tayni[taen.anketa][taen.otgovor] ?? 0) + 1;
+    return zapis;
+  }
+  if (vid === 'portal') { Object.assign(d, vPortala(d, k, chovekat(r), DNES, new Date(SEGA))); vDeloto(r, k); return null; }
   const z = vKasata(d, k, chovekat(r), DNES, new Date(SEGA));
   d.kasa = [...d.kasa, z];
+  vDeloto(r, k);
   return z;
 }
 
@@ -42,6 +55,7 @@ function pravi(r, vid, k) {
 export async function otgovori(pat, t) {
   const [put, zapitvane] = pat.split('?'), kakvo = put.replace(/^v\/primer\//, ''), p = chovekat(rolya), s = d.portal;
   const izgled = () => ({ ...izgledPortal(d.portal, p.id, DNES, sastoyanie(d.kasa)), chakat: 0 });
+  const moduli = () => ({ ...izgledModuli(sastoyanieModuli(d.moduli), { portal: d.portal, kasa: sastoyanie(d.kasa), p, dnes: DNES, sega: new Date(SEGA), nivo: NIVO, tayni: d.tayni }), chakat: 0 });
   const kani = () => { if (!moga(d.portal, p.id, 'hora.kani', { dnes: DNES })) throw grehka('Това е само за домоуправителя.', 403); };
   const pokani = (id) => { d.sastoyaniya[id] = { profil: false, pokana: SEGA + DEN }; };
   const otgovor = () => {
@@ -56,6 +70,14 @@ export async function otgovori(pat, t) {
           if (t.zayavka) d.zayavki = d.zayavki.filter((z) => z.id !== t.zayavka);
         }
         return izgled();
+      }
+      case 'GET moduli': return moduli();
+      case 'POST moduli': pravi(rolya, 'moduli', t.komanda); return moduli();
+      case 'GET zapitvaniya': return { zapitvaniya: d.zapitvaniya };
+      case 'POST zapitvane': {
+        const x = t.n && d.zapitvaniya.find((y) => y.n === t.n), otg = { koga: SEGA, koy: p.ime, ekip: 0, tekst: t.tekst };
+        if (x) { if (t.deystvie === 'resheno') Object.assign(x, { st: 'resheno', resheno: SEGA }); if (t.tekst) x.otgovori.push(otg); } else d.zapitvaniya.unshift({ n: d.zapitvaniya.length + 1, ime: p.ime, vid: t.vid, zaglavie: t.zaglavie, kade: t.kade, st: 'novo', koga: SEGA, srok: srok(SEGA), dostapDo: null, parvi: null, resheno: null, vhod: s.es.ime, otgovori: [otg] });
+        return { zapitvaniya: d.zapitvaniya };
       }
       case 'GET kasa': {
         const r = rolyaVKasata(s, p.id, DNES);
