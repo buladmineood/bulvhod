@@ -1,4 +1,5 @@
 // Входната точка: проверява сесията и препраща. Правилата са в Vhod, Platforma и Registar.
+import { WorkerEntrypoint } from 'cloudflare:workers';
 import { Registar, SESIYA_MS, ZAPOMNENA_MS, slucheen } from './registar.js';
 import { Vhod } from './vhod.js';
 import { Platforma } from './platforma.js';
@@ -13,7 +14,13 @@ import { verenKraj } from './telefon.js';
 import { VIDOVE as VIDOVE_ZAPITVANE, nomer as nomerZapitvane } from '../public/obshto/zapitvaniya.js';
 import { mozhe, ZA_KOMANDA, ROLI as ROLI_OPERATOR } from '../public/operator/src/prava.js';
 import { granitsa } from '../public/abonament/src/niva.js';
+import { obrabotvane } from './obrabotvane.js';
 export { Registar, Vhod, Platforma, Parolnik, Kadastar };
+
+/** Само за id.buladmin.eu, през вътрешна връзка между двата Worker-а. По интернет няма адрес, който да води тук. */
+export class LichniDanni extends WorkerEntrypoint {
+  obrabotvane(chovek) { return obrabotvane(this.ctx.exports, chovek); }
+}
 
 const PRIMEREN = 'primer', DEN = 86_400_000;
 const MAKS_TYALO = 256 * 1024; // колкото регистрация с няколкостотин обекта

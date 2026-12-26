@@ -36,6 +36,7 @@ npm run build   # версията за публикуване
 | `src/pisma.js` | писмата, през Exchange |
 | `src/vhod.js` | един вход, един Durable Object: проверява правата и записва |
 | `src/sklad` | къде стоят данните: SharePoint за истинските входове, Durable Object за примера и докато сайтът се създава |
+| `src/obrabotvane.js` | справка за един човек по искане за лични данни: чете я само длъжностното лице в id.buladmin.eu, през вътрешна връзка |
 | `src/redove.js`, `sharepoint/spisatsi.json` | списъците и колоните в SharePoint |
 | `sharepoint/*.ps1` | настройка на Microsoft 365 и нов вход |
 | `public/portal/src/izgled.js`, `public/portal/src/zapis.js` | общи за сървъра и демонстрацията: кои данни вижда всеки човек и как се проверява записът му |

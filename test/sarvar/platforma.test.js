@@ -406,3 +406,23 @@ test('Сесията от приложението не отваря опера�
   expect((await api('op/pregled', { sesiya: b })).status).toBe(200);
   expect((await api('op/pregled', { sesiya })).status).toBe(403);
 });
+
+test('справката за лични данни показва профила, входа и какво е правил екипът, само за този човек', async () => {
+  const d = await registrirai(), imeyl = chovek(), sesiya = await vlez(imeyl), drug = chovek(), op = await vlezOperator(OPERATOR);
+  const dostap = (m, i) => api(`v/${d.id}/portal`, { sesiya: d.sesiya, telo: { komanda: { tip: 'dostap', obekt: obrazets.obekti[i].id, ime: 'Мария Иванова', imeyl: m, rolya: 'sobstvenik', ot: '2026-12-24' }, klyuch: crypto.randomUUID() } });
+  expect((await dostap(imeyl, 1)).x.greshka).toBeUndefined();
+  expect((await dostap(drug, 2)).x.greshka).toBeUndefined();
+  expect((await api('zapitvane', { sesiya, telo: { vid: 'vapros', zaglavie: 'Въпрос', tekst: 'Как да сменя името си?' } })).status).toBe(200);
+  expect((await api(`op/v/${d.id}/az`, { sesiya: op })).status).toBe(200);
+
+  const r = await exports.LichniDanni.obrabotvane({ profil: 'x', imeyl: imeyl.toUpperCase() });
+  expect([r.nameren, r.nepalno]).toEqual([true, []]);
+  expect(r.zapisi).toContainEqual(expect.objectContaining({ kakvo: 'Съобщение до екипа', ekip: false, kade: expect.stringMatching(/^Запитване БА-/) }));
+  expect(r.danni.map((x) => x.ime)).toEqual(expect.arrayContaining(['Профил в БулВход', `Вход ЕС Проба ${d.n}`]));
+  expect(r.danni.find((x) => x.ime.startsWith('Вход')).redove).toContainEqual(['Ап. 2', 'Собственик, от 2026-12-24']);
+  expect(r.zapisi).toContainEqual(expect.objectContaining({ kade: `ЕС Проба ${d.n}`, koy: OPERATOR, kakvo: 'Отвори входа без разрешение от домоуправителя', ekip: true }));
+  expect(r.zapisi).toContainEqual(expect.objectContaining({ kakvo: 'Даден достъп до обект, Ап. 2', ekip: false }));
+  expect(JSON.stringify(r)).not.toMatch(new RegExp(`${drug}|Ап\\. 3|parola":|tayna`));
+  expect((await exports.LichniDanni.obrabotvane({ imeyl: 'nyama@example.com' })).nameren).toBe(false);
+  expect((await api('lichnidanni', { sesiya: op })).status).toBe(404);
+});
