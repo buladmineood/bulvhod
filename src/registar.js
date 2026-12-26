@@ -180,6 +180,8 @@ export class Registar extends DurableObject {
     const [p] = this.sql.exec('SELECT imeyl, ime, aktiviran, posledno, posledenNachin, parolaOt, pismoNovo FROM profili WHERE imeyl = ?', imeyl).toArray();
     return { ...p, pismoNovo: Boolean(p.pismoNovo), vtori: this.imaVtori(imeyl), rezervni: this.#rezervni(imeyl).length, izvestiya: this.predpochitaniya(imeyl), telefoni: this.sql.exec('SELECT ustroystvo, koga FROM telefoni WHERE imeyl = ? ORDER BY koga DESC', imeyl).toArray(), sesii: this.sesii(imeyl), svarzani: this.svarzani(imeyl), prieti: this.prieti(imeyl) };
   }
+  /** За справката по искане за лични данни. */
+  lichniDanni(imeyl) { return this.imaProfil(imeyl) ? { ...this.profil(imeyl), rolya: this.rolyaOperator(imeyl) } : null; }
   promeniProfil(imeyl, { ime, pismoNovo }) {
     if (ime !== undefined) this.sql.exec('UPDATE profili SET ime = ? WHERE imeyl = ?', ime, imeyl);
     if (pismoNovo !== undefined) this.sql.exec('UPDATE profili SET pismoNovo = ? WHERE imeyl = ?', pismoNovo ? 1 : 0, imeyl);

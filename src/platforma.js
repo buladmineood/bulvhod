@@ -242,6 +242,18 @@ export class Platforma extends DurableObject {
   razreshen(es) { return this.#vsichki("SELECT 1 FROM zapitvaniya WHERE es = ? AND dostapDo >= ? AND st <> 'resheno' LIMIT 1", es, dnesVSofia()).length > 0; }
   otnemiDostap(es, imeyl) { this.sql.exec('UPDATE zapitvaniya SET dostapDo = NULL WHERE es = ?', es); this.zhurnal(imeyl, 'Спря достъпа на екипа', es); return { ok: true }; }
 
+  // ---- справка по искане за лични данни
+  /** `vhodove` е { вход: от коя дата е човекът там }. Журналът на входа отпреди него не го засяга. */
+  lichniDanni(imeyl, vhodove) {
+    const ime = (es) => (es ? this.ima(es)?.ime ?? es : null), zapitvaniya = this.#vsichki('SELECT n, vid, koga FROM zapitvaniya WHERE imeyl = ? ORDER BY n DESC', imeyl);
+    return {
+      zayavki: this.#vsichki('SELECT es, ime, obekt, st, data FROM zayavki WHERE imeyl = ? ORDER BY id DESC', imeyl).map(({ es, ...z }) => ({ ...z, vhod: ime(es) })),
+      zapitvaniya, otgovori: zapitvaniya.flatMap((z) => this.#vsichki('SELECT zapitvane, koga, koy, ekip FROM otgovori WHERE zapitvane = ?', z.n)),
+      zhurnal: this.#vsichki('SELECT koga, koy, kakvo, es FROM zhurnal ORDER BY n').filter((z) => z.koy === imeyl || z.kakvo.split(/[\s:]+/).includes(imeyl) || (z.es && Object.hasOwn(vhodove, z.es) && z.koga.slice(0, 10) >= (vhodove[z.es] ?? '')))
+        .map(({ es, ...z }) => ({ ...z, vhod: ime(es) })),
+    };
+  }
+
   // ---- панелът на операторите
   ima(id) { return this.#vsichki('SELECT id, ime, adres, upravitel, podal FROM es WHERE id = ?', id)[0] ?? null; }
   belezhka(es, koy, t) {

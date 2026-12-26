@@ -22,6 +22,7 @@ import { obekt } from './obekti.js';
 import { broyPoshta, pismaZaDalg, pismoKvitantsiya } from '../public/portal/src/poshta.js';
 import * as pisma from './pisma.js';
 import { otDanni } from './start.js';
+import { vavVhoda } from './obrabotvane.js';
 import { Lokalen } from './sklad/lokalen.js';
 import { SharePoint } from './sklad/sharepoint.js';
 import { GreshkaGraph } from './sklad/graph.js';
@@ -263,6 +264,9 @@ export class Vhod extends DurableObject {
   /** Имейлите по номер на човек, за известията. */
   async horata() { return (await this.sklad.zaredi())?.portal.hora ?? []; }
   async imeyli() { return (await this.sklad.zaredi())?.portal.hora.map((x) => x.imeyl).filter(Boolean) ?? []; }
+
+  /** Данните на един човек, за справката по искане за лични данни. */
+  async lichniDanni(imeyl) { try { const x = await this.sklad.zaredi(); return x && vavVhoda(x, imeyl); } catch (g) { return this.#otkaz(g); } }
 
   /** Имейлите на тези, които управляват сега: за заявките и абонамента. */
   async upraviteli() {
