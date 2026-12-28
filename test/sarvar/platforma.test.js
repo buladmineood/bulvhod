@@ -275,6 +275,52 @@ test('фактура: издава се с номер, праща се като 
   expect([n.includes(den), n.includes('тайна'), n.includes(OPERATOR)]).toEqual([true, false, false]);
 });
 
+test('фактурите влизат в Cloud: номерът е от общата поредица, а без Cloud не се издава', async () => {
+  const pr = [], zapisi = new Map();
+  let posleden = 500, raboti = true, zaet = '';
+  const CLOUD = { zapishi: async (d) => {
+    if (!raboti) throw new Error('няма връзка');
+    pr.push(structuredClone(d));
+    if (d.nomer && d.nomer === zaet) return { greshka: 'Номерът е зает.' };
+    if (!zapisi.has(d.klyuch)) { posleden = d.nomer ? Math.max(posleden, Number(d.nomer)) : Math.max(posleden + 1, Number(d.nayMalko)); zapisi.set(d.klyuch, d.nomer ?? String(posleden).padStart(10, '0')); }
+    return { nomer: zapisi.get(d.klyuch) };
+  } };
+  await runInDurableObject(obekt(exports, 'Registar', 'registar'), (r) => r.sql.exec('DELETE FROM granitsi')); // операторът влиза много пъти в този файл
+  const d = await registrirai(), o = await vlezOperator(OPERATOR), op = async (komanda) => (await api('op/abonament', { sesiya: o, telo: { komanda } })).x;
+  await op({ tip: 'nastroyki', nastroyki: { tseni: { osnoven: { mesechen: 120, godishen: null } }, minimum: {}, godishni: false, edinitsa: 'obekt', probniDni: 30, dniPredi: 14, gratisniDni: 14 } });
+  await op({ tip: 'firma', firma: FIRMA });
+  await op({ tip: 'kupuvach', vhod: d.id, kupuvach: { ime: 'ЕС Проба', bezEik: true, adres: 'ул. Пробна', mol: 'Проба' } });
+  const stara = (await op({ tip: 'iskane', vhod: d.id })).dnevnik.at(-1); // отпреди връзката с Cloud
+  await runInDurableObject(platforma(), (p) => { p.env = { ...p.env, CLOUD }; });
+  try {
+    raboti = false;
+    expect((await op({ tip: 'kreditno', iskane: stara.nomer, prichina: 'проба' })).greshka).toContain('Cloud не отговаря');
+    expect((await api('op/pregled', { sesiya: o })).x).toMatchObject({ cloud: true, izvanCloud: expect.arrayContaining([{ nomer: stara.faktura.nomer, greshka: 'Cloud не отговаря.' }]) });
+    raboti = true;
+    const k = (await op({ tip: 'kreditno', iskane: stara.nomer, prichina: 'проба' })).dnevnik.at(-1);
+    expect(k.nomer).toBe('0000000501');
+    // Старата фактура влиза с номера си преди известието, което сочи към нея.
+    const mineStara = pr.findIndex((x) => x.klyuch === `${d.id}|1|f`), mineK = pr.findIndex((x) => x.klyuch === `${d.id}|1|k`);
+    expect(mineStara).toBeLessThan(mineK);
+    expect(pr[mineStara]).toMatchObject({ nomer: stara.faktura.nomer, plateno: null });
+    expect(pr[mineK]).toMatchObject({ nomer: null, kam: `${d.id}|1|f` });
+    const f = (await op({ tip: 'iskane', vhod: d.id })).dnevnik.at(-1);
+    expect(f.faktura.nomer).toBe('0000000502');
+    const predi = pr.length;
+    await op({ tip: 'plateno', iskane: f.nomer, suma: f.smetka.obshto, dataPlashtane: f.data, referentsiya: 'ПРЕВОД 7' });
+    await runInDurableObject(platforma(), (p) => p.podredi());
+    // Само променената фактура тръгва отново, с плащането.
+    expect(pr.slice(predi).map((x) => [x.klyuch, x.nomer, x.plateno?.referentsiya])).toEqual([[`${d.id}|2|f`, '0000000502', 'ПРЕВОД 7']]);
+    expect(pr.at(-1).danni.i.ot).toBe(f.ot);
+    zaet = '0000000502';
+    await op({ tip: 'storno', iskane: f.nomer, prichina: 'грешка' });
+    expect((await api('op/cloud', { sesiya: o, telo: {} })).x.izvanCloud).toEqual([{ nomer: '0000000502', greshka: 'Номерът е зает.' }]);
+    zaet = '';
+    expect((await api('op/cloud', { sesiya: o, telo: {} })).x.izvanCloud).toEqual([]);
+    expect(pr.at(-1).plateno).toBe(null);
+  } finally { await runInDurableObject(platforma(), (p) => { const { CLOUD: _, ...e } = p.env; p.env = e; }); }
+});
+
 test('ролите на операторите се проверяват от сървъра', async () => {
   const d = await registrirai(), o = await vlezOperator(OPERATOR), hora = { schetovodstvo: chovek(), poddrazhka: chovek() }, s = {};
   for (const [rolya, imeyl] of Object.entries(hora)) {

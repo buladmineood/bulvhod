@@ -5,6 +5,7 @@ import { dnesVSofia, pokazhiData } from '../public/kasa/src/dati.js';
 import { format } from '../public/kasa/src/pari.js';
 import { Greshka as GreshkaAbonament, nivoNa, pozvoleno, sastoyanie, sastoyanieNa, sazday, uvedomleniya, zaIzdavane } from '../public/abonament/src/abonament.js';
 import { Greshka, iska, tekst } from '../public/portal/src/greshka.js';
+import { dokumenti } from './cloud.js';
 import { otDanni } from './start.js';
 import * as pisma from './pisma.js';
 import { obekt } from './obekti.js';
@@ -14,6 +15,7 @@ import { srok, rabotni } from '../public/obshto/rabotno.js';
 import { VIDOVE as VIDOVE_ZAPITVANE } from '../public/obshto/zapitvaniya.js';
 
 const REGISTRATSII = 3, ZAYAVKI = 10;
+const V_CLOUD_NAVEDNAZH = 40; // останалите документи тръгват при следващия запис или на другия ден
 const PROVERKA = 10_000, NAY_RYADKO = 60 * 60_000; // колко често се следи новият сайт
 const mesets = (d) => new Date(Date.parse(d) - 30 * 86_400_000).toISOString().slice(0, 10);
 const zaTarsene = (t) => t.toLowerCase().replace(/[„“"'.,№]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -35,6 +37,7 @@ export class Platforma extends DurableObject {
       CREATE TABLE IF NOT EXISTS saytove (es TEXT PRIMARY KEY, url TEXT NOT NULL, stapka TEXT, koga INTEGER NOT NULL DEFAULT 0, neuspeshni INTEGER NOT NULL DEFAULT 0, greshka TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS zayavki (id INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT NOT NULL, imeyl TEXT NOT NULL, ime TEXT NOT NULL, obekt TEXT NOT NULL, rolya TEXT NOT NULL, belezhka TEXT NOT NULL, st TEXT NOT NULL, prichina TEXT NOT NULL DEFAULT '', data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS abonament (n INTEGER PRIMARY KEY, zapis TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS cloud (klyuch TEXT PRIMARY KEY, zapisano TEXT, greshka TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS pisma (klyuch TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS belezhki (n INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT NOT NULL, koga TEXT NOT NULL, koy TEXT NOT NULL, tekst TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS zapitvaniya (n INTEGER PRIMARY KEY AUTOINCREMENT, es TEXT, imeyl TEXT NOT NULL, ime TEXT NOT NULL, vid TEXT NOT NULL, zaglavie TEXT NOT NULL, kade TEXT NOT NULL, st TEXT NOT NULL, poel TEXT, koga INTEGER NOT NULL, srok INTEGER NOT NULL, parvi INTEGER, resheno INTEGER, dostapDo TEXT);
@@ -175,13 +178,60 @@ export class Platforma extends DurableObject {
   #dnevnik() { return this.#vsichki('SELECT zapis FROM abonament ORDER BY n').map((r) => JSON.parse(r.zapis)); }
   #noviyat(k, o) { return sazday(this.#dnevnik(), k, { vhod: null, ...o }); }
   #dobavi(z) { this.sql.exec('INSERT INTO abonament VALUES (?, ?)', z.n, JSON.stringify(z)); }
+  /** Записите са един след друг: докато Cloud дава номер, друг запис не бива да влезе по средата. */
   abonamentZapis(k, { rolya, koy, vhod = null }) {
-    try {
-      const z = this.#noviyat(k, { rolya, koy, vhod, dnes: dnesVSofia() });
-      this.#dobavi(z);
-      if (rolya === 'buladmin') this.zhurnal(koy, `Абонамент: ${KAKVO[z.tip] ?? z.tip}`, z.vhod ?? sastoyanie(this.#dnevnik()).iskaniya.get(z.iskane)?.vhod ?? null);
-      return { ok: true, zapis: z.n, dnevnik: rolya === 'buladmin' ? this.#dnevnik() : this.abonamentNa(vhod) };
-    } catch (g) { return otkaz(g); }
+    return this.#podred(async () => {
+      try {
+        let z = this.#noviyat(k, { rolya, koy, vhod, dnes: dnesVSofia() });
+        const izdava = ['iskane', 'kreditno'].includes(z.tip);
+        if (izdava && this.env.CLOUD) z = await this.#sNomerOtCloud(z);
+        this.#dobavi(z);
+        if (rolya === 'buladmin') this.zhurnal(koy, `Абонамент: ${KAKVO[z.tip] ?? z.tip}`, z.vhod ?? sastoyanie(this.#dnevnik()).iskaniya.get(z.iskane)?.vhod ?? null);
+        if (['plateno', 'storno'].includes(z.tip)) this.ctx.waitUntil(this.podredi());
+        return { ok: true, zapis: z.n, dnevnik: rolya === 'buladmin' ? this.#dnevnik() : this.abonamentNa(vhod) };
+      } catch (g) { return otkaz(g); }
+    });
+  }
+
+  // ---- фактурите в Cloud (cloud.buladmin.eu), в профила на БУЛАДМИН
+  /**
+   * Фактурата първо влиза в Cloud и взима номер от общата поредица на фирмата, после се записва тук.
+   * Ако Cloud не отговори, не се издава нищо. Повторният опит намира същия документ по ключа му и пази номера.
+   */
+  async #sNomerOtCloud(z) {
+    await this.#vCloud(); // по-старите документи първо, за да са в поредицата
+    const dnevnik = this.#dnevnik(), predi = dokumenti(sastoyanie(dnevnik));
+    const nov = (x) => [...dokumenti(sastoyanie([...dnevnik, x])).values()].find((d) => !predi.has(d.klyuch));
+    const d = nov(z);
+    let r;
+    try { r = await this.env.CLOUD.zapishi({ ...d, nomer: null, nayMalko: d.nomer }); } catch (g) {
+      console.error('Cloud:', g?.message);
+      throw new Greshka('Cloud не отговаря, затова документът не е издаден. Опитайте пак след няколко минути.');
+    }
+    iska(!r.greshka, `Документът не е издаден. Отговорът от Cloud: ${r.greshka}`);
+    const gotov = z.tip === 'kreditno' ? { ...z, nomer: r.nomer } : { ...z, faktura: { ...z.faktura, nomer: r.nomer } };
+    this.#otbelezhi(nov(gotov));
+    return gotov;
+  }
+  #otbelezhi(d) { this.sql.exec("INSERT INTO cloud VALUES (?, ?, '') ON CONFLICT (klyuch) DO UPDATE SET zapisano = excluded.zapisano, greshka = ''", d.klyuch, JSON.stringify(d)); }
+  /** Праща документите, които ги няма в Cloud или са се променили оттогава (платени, с върнато плащане). */
+  async #vCloud() {
+    if (!this.env.CLOUD) return;
+    const zapisani = new Map(this.#vsichki('SELECT klyuch, zapisano FROM cloud').map((r) => [r.klyuch, r.zapisano]));
+    const chakat = [...dokumenti(sastoyanie(this.#dnevnik())).values()].filter((d) => zapisani.get(d.klyuch) !== JSON.stringify(d));
+    let nyamaVrazka = false; // без връзка не се опитва всеки документ поотделно
+    for (const d of chakat.slice(0, V_CLOUD_NAVEDNAZH)) {
+      let greshka = 'Cloud не отговаря.';
+      if (!nyamaVrazka) try { greshka = (await this.env.CLOUD.zapishi(d)).greshka ?? ''; } catch (g) { console.error('Cloud:', g?.message); nyamaVrazka = true; }
+      if (greshka) this.sql.exec('INSERT INTO cloud VALUES (?, NULL, ?) ON CONFLICT (klyuch) DO UPDATE SET greshka = excluded.greshka', d.klyuch, greshka);
+      else this.#otbelezhi(d);
+    }
+  }
+  podredi() { return this.#podred(() => this.#vCloud()); }
+  /** Документите, чийто запис в Cloud не е минал: [{ nomer, greshka }]. */
+  izvanCloud() {
+    const d = dokumenti(sastoyanie(this.#dnevnik()));
+    return this.#vsichki("SELECT klyuch, greshka FROM cloud WHERE greshka <> ''").filter((r) => d.has(r.klyuch)).map((r) => ({ nomer: d.get(r.klyuch).nomer, greshka: r.greshka }));
   }
   /** Само записите за един вход и общите цени, без имената на операторите. */
   abonamentNa(vhod) {
@@ -272,6 +322,7 @@ export class Platforma extends DurableObject {
   prateno(nomer) { this.vednazh(`dok|${nomer}`); }
   pregled() {
     return {
+      cloud: Boolean(this.env.CLOUD), izvanCloud: this.izvanCloud(),
       prateni: this.#vsichki("SELECT substr(klyuch, 5) AS nomer FROM pisma WHERE klyuch LIKE 'dok|%'").map((r) => r.nomer),
       es: this.#vsichki('SELECT e.id, e.ime, e.adres, e.upravitel, e.podal, e.st, e.data, e.sayt IS NOT NULL AS sayt, s.url, s.greshka FROM es e LEFT JOIN saytove s ON s.es = e.id ORDER BY e.data DESC, e.id'),
       dnevnik: this.#dnevnik(), zhurnal: this.#vsichki('SELECT koga, koy, kakvo, es FROM zhurnal ORDER BY n DESC LIMIT 300'),
@@ -301,8 +352,10 @@ export class Platforma extends DurableObject {
       if (!this.mozheDaZapisva(id)) continue;
       try { await obekt(this.ctx.exports, 'Vhod', id).napomniDnes(id); } catch (g) { console.error('Напомнянията за един вход не тръгнаха:', g?.message); }
     }
+    await this.podredi();
+    const izvan = this.izvanCloud();
     const izdavane = zaIzdavane(s, dnes).length, bezSayt = this.#vsichki("SELECT count(*) AS n FROM es e JOIN saytove s ON s.es = e.id WHERE e.sayt IS NULL AND s.greshka <> ''")[0].n;
-    const redove = [izdavane && `Чакат фактура: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`].filter(Boolean);
+    const redove = [izdavane && `Чакат фактура: ${izdavane}.`, bezSayt && `Сайтът в SharePoint не се създава: ${bezSayt}. Причината е в панела.`, izvan.length && `Не са записани в Cloud: ${izvan.map((x) => x.nomer).join(', ')}. Причината е в панела.`].filter(Boolean);
     const operatori = (await obekt(this.ctx.exports, 'Registar', 'registar').operatori()).map((x) => x.imeyl);
     if (redove.length && operatori.length && !this.#vsichki('SELECT 1 FROM pisma WHERE klyuch = ?', `op|${dnes}`).length && await pisma.zaOperatorite(this.env, operatori, 'БулВход: какво чака днес', redove)) this.vednazh(`op|${dnes}`);
   }

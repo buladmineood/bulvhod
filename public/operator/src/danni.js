@@ -48,6 +48,7 @@ export function chaka(p, s, dnes) {
   }
   const dokumenti = [...[...s.iskaniya.values()].map((i) => i.faktura?.prodavach && i.faktura.nomer), ...s.kreditni.keys()].filter((n) => n && !p.prateni.includes(n));
   for (const n of dokumenti) dobavi('zle', `Документ ${n} е издаден, но писмото не е тръгнало`, ['prati', n, 'Изпратете', 'fakturi']);
+  for (const c of p.izvanCloud ?? []) dobavi('zle', `Документ ${c.nomer} не е записан в Cloud. ${c.greshka}`, ['cloud', c.nomer, 'Опитайте пак', 'fakturi']);
   for (const e of p.es) {
     if (e.st !== 'aktivna' || !s.vhodove.has(e.id)) continue;
     const st = sastoyanieNa(s, e.id, dnes);

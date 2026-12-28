@@ -30,6 +30,7 @@ npm run build   # версията за публикуване
 | `public/obshto/qr` | QR код за плащане във фактурата |
 | `public/obshto/pdf` | документите като PDF: листът от екрана, pdfkit (MIT) и Onest за вграждане |
 | `public/brand` | лога, цветове и шрифт Onest (отворен лиценз) |
+| `src/cloud.js` | фактурите в профила на БУЛАДМИН в [Cloud](https://github.com/buladmineood/cloud): Cloud дава номера от общата поредица, а плащанията отиват там сами. Без връзка не се издава. При промяна на `public/obshto/faktura.js` или `pdf` пуснете `node worker/scripts/sync-bulvhod.mjs` в Cloud |
 | `src/index.js` | Worker: проверява сесията и препраща към входа |
 | `src/registar.js`, `src/parola.js`, `src/oauth.js` | профили: връзка по имейл, парола (scrypt), Google и Microsoft, сесии, оператори |
 | `src/platforma.js` | всички етажни собствености: регистрация, сайтовете им, заявки за достъп, абонамент |
