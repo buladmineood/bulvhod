@@ -45,15 +45,16 @@ function dumi(el, stil) {
   return izhod;
 }
 
-/** @returns {Promise<Uint8Array>} */
-export async function pdfOt(list, zaglavie) {
+/** `zaklyuchen: false` е за файл, който после се подписва с КЕП в Cloud: заключеният не се отваря за подпис.
+ * @returns {Promise<Uint8Array>} */
+export async function pdfOt(list, zaglavie, { zaklyuchen = true } = {}) {
   const { PDF, shriftove, logo } = await podgotvi();
   const kod = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const sega = new Date();
   const d = new PDF({
     size: 'A4', margin: 0, bufferPages: true, pdfVersion: '1.7', lang: 'bg-BG', displayTitle: true,
     // Отваря се без парола. Паролата на собственика не се пази никъде, затова никой не може да вдигне забраната с нея.
-    ownerPassword: kod,
+    ...(zaklyuchen && { ownerPassword: kod }),
     permissions: { printing: 'highResolution', copying: true, contentAccessibility: true, modifying: false, annotating: false, fillingForms: false, documentAssembly: false },
     info: { Title: zaglavie, Author: KOY, Creator: KAKVO, Producer: `${KOY}, ${KAKVO}`, Subject: list.dataset.predmet ?? 'Документ на етажна собственост', Keywords: 'БулВход, БУЛАДМИН, етажна собственост', CreationDate: sega, ModDate: sega },
   });

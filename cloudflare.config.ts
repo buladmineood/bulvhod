@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => ({
       OTVOREN: bindings.text("1"),
       REGISTRATSIYA: bindings.text("1"), // празно: нови входове регистрират само операторите
       PODATEL: bindings.text("no-reply@bulvhod.eu"),
+      // Фактурите влизат в профила на БУЛАДМИН в cloud.buladmin.eu, който дава и номерата им. Локално и в тестовете няма връзка.
+      ...(mode === "production" && { CLOUD: bindings.worker({ worker: "buladmin-cloud-api", exportName: "Fakturi" }) }),
       SAYTOVE: bindings.text(mode === "production" ? "1" : ""), // локално регистрациите не правят истински сайтове
       GOOGLE_KLIENT: bindings.text(GOOGLE_KLIENT),
       ...(GOOGLE_KLIENT && { GOOGLE_TAYNA: bindings.secret() }),

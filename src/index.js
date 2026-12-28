@@ -497,6 +497,7 @@ export default {
           return otgovor({ ok: true });
         }
         case 'POST spri': case 'POST pusni': return nyama('spira') ?? kato(await platforma.smeniSt(String(t.id), kakvo === 'spri' ? 'spryana' : 'aktivna', imeyl));
+        case 'POST cloud': return nyama('fakturi') ?? (await platforma.podredi(), otgovor({ izvanCloud: await platforma.izvanCloud() }));
         case 'POST sayt': return kato(await platforma.opitaySayt(String(t.id)));
         case 'POST abonament': {
           const k = t.komanda ?? {}, n = Object.hasOwn(ZA_KOMANDA, String(k.tip)) ? nyama(ZA_KOMANDA[k.tip]) : otkaz(422, 'Непознато действие.');

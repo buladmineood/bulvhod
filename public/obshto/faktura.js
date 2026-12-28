@@ -29,9 +29,9 @@ export function listFaktura(i, k = null) {
   <p class="s">Съставил: ${k?.sastavitel ?? p.sastavitel}</p></article>`;
 }
 /** PDF от лист, който не се показва. */
-export async function pdfNaFaktura(i, k = null) {
+export async function pdfNaFaktura(i, k = null, nastroyki = {}) {
   const { pdfOt } = await import('./pdf/dokument.js');
   const t = document.createElement('template');
   t.innerHTML = listFaktura(i, k).t;
-  return pdfOt(t.content.firstElementChild, `${k ? 'Кредитно известие' : 'Фактура'} ${k?.nomer ?? i.faktura.nomer}`);
+  return pdfOt(t.content.firstElementChild, `${k ? 'Кредитно известие' : 'Фактура'} ${k?.nomer ?? i.faktura.nomer}`, nastroyki);
 }
