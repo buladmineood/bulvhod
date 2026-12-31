@@ -1,4 +1,4 @@
-import { cheti, prati, sledVlizane, pomniKam } from '../obshto/api.js';
+import { cheti, prati, sledVlizane, chakaDrugade, pomniKam } from '../obshto/api.js';
 import { pokazhiChas, pokazhiData } from '../kasa/src/dati.js';
 import { h, parche, $ } from '../kasa/src/html.js';
 import { VERSII } from '../obshto/versii.js';
@@ -96,7 +96,7 @@ const sNachalo = q.get('greshka') || q.get('potvardi');
 history.replaceState(null, '', location.pathname); // връзката не остава в историята на браузъра
 addEventListener('hashchange', () => { const x = otPismo(); if (x) { history.replaceState(null, '', location.pathname); otvori(x).catch((g) => { $('#obshta').textContent = g.message; }); } });
 
-const { primer, hora, otvoren, vlizane = {} } = await cheti('rezhim').catch(() => ({ primer: false }));
+const { primer, hora, otvoren, vlyazal, vlizane = {} } = await cheti('rezhim').catch(() => ({ primer: false }));
 for (const d of ['google', 'microsoft']) $(`#d-${d}`).hidden = !vlizane[d];
 $('#ili').hidden = !vlizane.google && !vlizane.microsoft;
 if (primer) {
@@ -117,4 +117,6 @@ else if (q.has('kod')) iskaKod();
 else if (/^[\w-]{43}$/.test(q.get('prilozhenie') ?? '')) { if (!(await kamPrilozhenieto(q.get('prilozhenie')).catch((g) => { vhod(); $('#obshta').textContent = g.message; return true; }))) vhod(); }
 else if (q.has('usloviya')) ekran('usloviya', 'Преди да продължите', 'Условията за ползване са нови. Прочетете ги и решете дали да ги приемете.');
 else if (q.has('potvardi')) ekran('prateno', 'Потвърдете имейла си', `Изпратихме връзка на ${sNachalo}. Отворете я в този браузър и следващия път ще влизате направо.`);
+// Вече е в профила си. Ако друга страница току-що го е пратила тук, влизането не важи за нея и формата остава.
+else if (vlyazal && !sNachalo && !chakaDrugade()) location.replace('/profil/');
 else { vhod(); if (sNachalo) $('#obshta').textContent = 'Влизането не завърши. Опитайте пак или влезте с имейл.'; }

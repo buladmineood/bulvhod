@@ -141,11 +141,11 @@ export default {
 
     const otvoren = Boolean(env.PRIMER || env.OTVOREN);
     if (put.length === 1 && put[0] === 'rezhim' && !pishe) {
-      const vlizane = oauth.vklyucheni(env);
-      if (!env.PRIMER) return otgovor({ primer: false, otvoren, vlizane });
+      const vlizane = oauth.vklyucheni(env), s = otBiskvitka(req, 'sesiya'), k = s && (await registar.koy(s)), vlyazal = Boolean(k && !k.chakaKod);
+      if (!env.PRIMER) return otgovor({ primer: false, otvoren, vlizane, vlyazal });
       if (await registar.prazen()) await napalniPrimera();
       const hora = await Promise.all((await vhod(PRIMEREN).imeyli()).map(async (imeyl) => ({ imeyl, ...(await vhod(PRIMEREN).koy(imeyl)) })));
-      return otgovor({ primer: true, vlizane, hora: hora.filter((x) => x.ime).map(({ imeyl, ime, roli }) => ({ imeyl, ime, roli })) });
+      return otgovor({ primer: true, vlizane, vlyazal, hora: hora.filter((x) => x.ime).map(({ imeyl, ime, roli }) => ({ imeyl, ime, roli })) });
     }
     if (!otvoren) return otkaz(['vrazka', 'vizhvrazka', 'novavrazka', 'aktivirai', 'parola'].includes(put[0]) ? 503 : 401, 'Входът още не е отворен.');
 
@@ -316,7 +316,7 @@ export default {
       if (put[2]) return kato(await kadastar(put[1]).sgrada(put[2]));
       const kv = url.searchParams.get('karta')?.split(',').map(Number);
       if (kv && (kv.length !== 4 || !kv.every(Number.isFinite))) return otkaz(422, 'Непознато място на картата.');
-      return otgovor({ sgradi: await (kv ? kadastar(put[1]).vKvadrat(kv) : kadastar(put[1]).tarsi(url.searchParams.get('q')?.slice(0, 120))) });
+      return otgovor(kv ? await kadastar(put[1]).vKvadrat(kv) : { sgradi: await kadastar(put[1]).tarsi(url.searchParams.get('q')?.slice(0, 120)) });
     }
     const vhodove = await registar.vhodove(imeyl);
 

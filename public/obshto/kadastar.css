@@ -1,5 +1,7 @@
 .karta-myasto { height: clamp(280px, 46vh, 460px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; z-index: 0; position: relative; isolation: isolate; }
 .karta-myasto .leaflet-control-attribution { font-size: 12px; }
+.karta-broy { display: grid; place-items: center; border-radius: 50%; background: #10294c; color: #fff; border: 3px solid #e3b04b; font-family: Onest, sans-serif; font-weight: 700; font-size: 14px; line-height: 1; }
+.karta-broy:focus-visible { outline: 3px solid #14213d; outline-offset: 3px; }
 .namereni { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .namereni button { width: 100%; text-align: left; font-weight: 400; }
 .namereni button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: -3px; }
