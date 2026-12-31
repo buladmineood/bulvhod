@@ -4,6 +4,17 @@ import { h, parche } from '../kasa/src/html.js';
 import { NIVA } from '../abonament/src/niva.js';
 import { tablitsaFunktsii } from '../abonament/izgled.js';
 
+/** Влезлият вижда профила си вместо „Влезте“. Проверява се и при връщане с бутона „назад“. */
+const vlez = document.querySelectorAll('a[href="/vhod/"]');
+async function koyE() {
+  try {
+    const { vlyazal } = await (await fetch('/api/rezhim', { cache: 'no-store' })).json();
+    for (const a of vlez) { a.textContent = vlyazal ? 'Моят профил' : 'Влезте'; a.href = vlyazal ? '/profil/' : '/vhod/'; }
+  } catch (g) { console.error(g); }
+}
+koyE();
+addEventListener('pageshow', (e) => { if (e.persisted) koyE(); });
+
 const zaglavie = document.getElementById('tsena'), OPRESNI = 60_000;
 let pokazano = '';
 function pokazhiTseni({ tseni, edinitsa, dds, probniDni, godishni, minimum }) {

@@ -3,7 +3,7 @@
 // Сградите са на пакети в един ред, а търсенето е в паметта: Cloudflare брои всеки прочетен и записан ред, а София е с десетки хиляди сгради.
 import { DurableObject } from 'cloudflare:workers';
 
-const PAKET = 100_000, NAY_MNOGO = 40, NA_KARTATA = 300;
+const PAKET = 100_000, NAY_MNOGO = 40, NA_KARTATA = 300, REDOVE = 5, KOLONI = 7;
 const kratko = ({ obekti, tarsene, ...x }) => ({ ...x, broy: obekti.length });
 const BEZ = new Set(['ул', 'бул', 'гр', 'с', 'жк', 'ж', 'к', 'кв', 'пл']);
 /** Думите на адреса. „Младост1“ и „Люлин-3“ са две думи; „бл“ остава, за да се различи блок от номер. */
@@ -68,8 +68,17 @@ export class Kadastar extends DurableObject {
     const dvoyki = dumi.slice(1).map((d, i) => `${dumi[i]} ${d} `), tochnost = new Map(namereni.map((s) => [s, dvoyki.filter((d) => s.tarsene.includes(d)).length]));
     return this.#tseli(namereni.sort((x, y) => tochnost.get(y) - tochnost.get(x) || poAdres(x.adres, y.adres)).slice(0, NAY_MNOGO)).map(kratko);
   }
+  /** Сградите в изгледа, а когато са твърде много за рисуване, броят им по части: { grupi: [[ширина, дължина, брой]] }. */
   vKvadrat([yug, zapad, sever, iztok]) {
-    return this.#tseli(this.#vsichki().filter((s) => s.lat >= yug && s.lat <= sever && s.lng >= zapad && s.lng <= iztok).slice(0, NA_KARTATA)).map(kratko);
+    const vatre = this.#vsichki().filter((s) => s.lat >= yug && s.lat <= sever && s.lng >= zapad && s.lng <= iztok);
+    if (vatre.length <= NA_KARTATA) return { sgradi: this.#tseli(vatre).map(kratko) };
+    const kletki = new Map(), nom = (x, ot, do_, n) => Math.min(n - 1, Math.floor(((x - ot) / (do_ - ot)) * n));
+    for (const s of vatre) {
+      const k = nom(s.lat, yug, sever, REDOVE) * KOLONI + nom(s.lng, zapad, iztok, KOLONI), g = kletki.get(k) ?? [0, 0, 0];
+      g[0] += s.lat; g[1] += s.lng; g[2]++;
+      kletki.set(k, g);
+    }
+    return { sgradi: [], grupi: [...kletki.values()].map(([lat, lng, n]) => [lat / n, lng / n, n]) };
   }
   sgrada(id) {
     const x = this.#vsichki().find((s) => s.id === id);

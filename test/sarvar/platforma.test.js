@@ -189,6 +189,7 @@ test('Google и Microsoft: непотвърденият имейл минава 
   expect(r.kam).toBe('/profil/');
   expect((await api('profil', { sesiya: r.sesiya })).x).toMatchObject({ svarzani: ['google'], sesii: [{ nachin: 'google' }, { nachin: 'google' }] });
   expect((await api('az', { sesiya: r.sesiya })).x.imeyl).toBe('google@example.com');
+  expect([(await api('rezhim', { sesiya: r.sesiya })).x.vlyazal, (await api('rezhim')).x.vlyazal, (await api('rezhim', { sesiya: 'f'.repeat(64) })).x.vlyazal]).toEqual([true, false, false]); // за бутона на публичните страници
   expect((await mini('google', google, { state: 'f'.repeat(64) })).kam).toBe('/vhod/?greshka=dostavchik');
   expect((await mini('google', { ...google, aud: 'drug' })).kam).toBe('/vhod/?greshka=dostavchik');
   const tid = '11111111-1111-4111-8111-111111111111';
@@ -209,7 +210,7 @@ test('Google и Microsoft: непотвърденият имейл минава 
   const { x } = await api('vtorinachalo', { sesiya: r.sesiya, telo: {} });
   expect((await api('vtoripotvardi', { sesiya: r.sesiya, telo: { kod: await kod(x.tayna, Math.floor(Date.now() / 30_000)) } })).status).toBe(200);
   const v = await vleze(await otApp(google));
-  expect([v.x.kod, (await api('az', { sesiya: v.sesiya })).status]).toEqual([true, 401]);
+  expect([v.x.kod, (await api('az', { sesiya: v.sesiya })).status, (await api('rezhim', { sesiya: v.sesiya })).x.vlyazal]).toEqual([true, 401, false]);
 });
 
 test('профил от самия телефон: приема се само пресен жетон, подписан от доставчика и издаден за нас', async () => {

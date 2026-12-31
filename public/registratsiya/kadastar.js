@@ -17,14 +17,18 @@ const kazhi = (t) => { $('#k-kazva').textContent = t; };
 function risuvaySpisak() {
   $('#k-spisak').innerHTML = parche(namereni.map((s) => h`<li><button type="button" class="vtori" data-a="sgrada" data-id="${s.id}" aria-pressed="${s.id === izbrana?.id}">${s.adres}<br><span class="s">${s.broy} обекта${s.vhodove.length > 1 && `, входове ${s.vhodove.join(', ')}`}, ${s.id}</span></button></li>`));
 }
+/** Големият град се отваря целият, с броя на сградите по части. */
+const blizoDo = (n) => (n.broy > 5000 ? 12 : n.broy > 300 ? 14 : 15);
 async function pokazhiKarta(n) {
   if (karta && mesto === n) return;
   const { karta: nova } = await import('../obshto/karta.js');
   karta?.mahni();
   mesto = n;
   $('#k-karta').hidden = false;
-  karta = nova($('#k-karta'), { lat: n.lat, lng: n.lng, blizo: 16, priIzbor: (id) => izberi(id).catch((g) => kazhi(g.message)), priMestene: async (kv) => {
-    try { const { sgradi } = await cheti(`kadastar/${n.ekatte}?karta=${kv}`); if (mesto === n) karta.pokazhi(sgradi); } catch (g) { kazhi(g.message); }
+  let posledno = '';
+  karta = nova($('#k-karta'), { lat: n.lat, lng: n.lng, blizo: blizoDo(n), priIzbor: (id) => izberi(id).catch((g) => kazhi(g.message)), priMestene: async (kv) => {
+    posledno = String(kv);
+    try { const { sgradi, grupi } = await cheti(`kadastar/${n.ekatte}?karta=${kv}`); if (mesto === n && posledno === String(kv)) { karta.grupi(grupi); karta.pokazhi(sgradi); } } catch (g) { kazhi(g.message); }
   } });
 }
 export async function tarsi() {
@@ -32,7 +36,7 @@ export async function tarsi() {
   const n = naseleni.find((x) => etiket(x).toLowerCase() === t) ?? naseleni.find((x) => t.length > 1 && [x.ime.toLowerCase(), x.ime.toLowerCase().replace(/^\S+ /, '')].includes(t));
   if (!n) { kazhi(t ? 'Това населено място още го няма. Изберете от списъка или въведете данните по-долу.' : 'Изберете населено място.'); return; }
   await pokazhiKarta(n);
-  if (!q) { namereni = []; risuvaySpisak(); karta.mesto(n.lat, n.lng); kazhi('Въведете адрес или натиснете сградата на картата.'); return; }
+  if (!q) { namereni = []; risuvaySpisak(); karta.mesto(n.lat, n.lng, blizoDo(n)); kazhi(`В кадастъра има ${n.broy.toLocaleString('bg-BG')} сгради в ${n.ime}. Въведете адрес или приближете картата и натиснете сградата.`); return; }
   const { sgradi } = await cheti(`kadastar/${n.ekatte}?q=${encodeURIComponent(q)}`);
   if (moya !== zayavka) return;
   namereni = sgradi;

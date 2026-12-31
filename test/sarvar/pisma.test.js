@@ -23,7 +23,7 @@ const zhetonOt = (p) => /#t=([0-9a-f]{64})/.exec(p.message.body.content)[1];
 
 test('връзката отива само в писмото и с нея се влиза', async () => {
   await poznat('a@example.com');
-  expect((await zayavka('rezhim', null)).x).toEqual({ primer: false, otvoren: true, vlizane: { google: true, microsoft: true } });
+  expect((await zayavka('rezhim', null)).x).toEqual({ primer: false, otvoren: true, vlizane: { google: true, microsoft: true }, vlyazal: false });
   expect((await zayavka('vrazka', { imeyl: ' A@example.com' })).x).toEqual({ ok: true });
   expect(g.pisma).toMatchObject([{ message: { subject: 'Активирайте профила си в БулВход', toRecipients: [{ emailAddress: { address: 'a@example.com' } }] }, saveToSentItems: false }]);
   expect(g.pisma[0].message.body.content).toMatch(/24 часа<\/b>, до \d\d\.\d\d\.\d{4} г\., \d\d:\d\d ч\./);

@@ -43,6 +43,13 @@ test('кадастърът се внася наведнъж, търси се и 
   expect(await drugade('бул. Витоша 1')).toEqual(['б', 'а']);
   expect(await drugade('ж.к. „Младост-1“, бл.5')).toEqual(['в']);
 
+  // Много сгради в изгледа: вместо част от тях, броят на всички.
+  await vnesi({ ekatte: '00003', seans: 'seans-0010', partida: 0, redove: Array.from({ length: 400 }, (_, i) => sgr(i + 1, { lat: 42 + (i % 20) / 100, lng: 25 + Math.floor(i / 20) / 100 })) });
+  await vnesi({ ekatte: '00003', seans: 'seans-0010', broy: 400, ...kray });
+  const kv = async (k) => (await api(`kadastar/00003?karta=${k}`, { sesiya })).x, tsyal = await kv('41.9,24.9,42.3,25.3');
+  expect([tsyal.sgradi, tsyal.grupi.reduce((a, g) => a + g[2], 0)]).toEqual([[], 400]);
+  expect(await kv('41.995,24.995,42.015,25.015')).toMatchObject({ sgradi: { length: 4 } });
+
   // Нова версия заменя старата; прекъснато внасяне не я разваля.
   await vnesi({ seans: 'seans-0002', partida: 0, redove: [sgr(9)] });
   expect(await tarsi('Примерна')).toHaveLength(3);
