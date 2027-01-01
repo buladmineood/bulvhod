@@ -2,9 +2,59 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
-<title>Примерен вход | БулВход</title>
-<meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0; url=/portal/?demo=domoupravitel">
+<title>Демо: примерен вход без регистрация | БулВход</title>
+<meta name="description" content="Влезте в примерна етажна собственост като домоуправител, касиер, собственик или контрольор. Без регистрация, с измислени хора и суми.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://www.bulvhod.eu/demo/">
+<meta property="og:title" content="БулВход: примерен вход без регистрация">
+<meta property="og:description" content="Влезте като домоуправител, касиер, собственик или контрольор. Хората и сумите са измислени.">
+<meta property="og:url" content="https://www.bulvhod.eu/demo/">
+<meta property="og:image" content="https://www.bulvhod.eu/brand/logos/bulvhod-social-cover.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="bg_BG">
+<link rel="icon" href="/brand/logos/bulvhod-app-icon.svg">
+<link rel="stylesheet" href="/brand/tokens.css">
+<link rel="stylesheet" href="/obshto/stranici.css">
+<link rel="stylesheet" href="/obshto/nachalo.css">
+<script type="module" src="/obshto/nachalo.js"></script>
+<script type="module" src="/obshto/dvizhenie.js"></script>
 </head>
-<body><p><a href="/portal/?demo=domoupravitel">Към примерния вход</a></p></body>
+<body>
+<a class="preskochi" href="#main">Към съдържанието</a>
+<header class="gore plosko"><div class="in lenta"><a href="/"><img src="/brand/logos/bulvhod-logo-on-dark.svg" alt="БулВход, начална страница" width="164" height="32"></a>
+  <nav aria-label="Основна"><a href="/#moduli">Модули</a><a href="/demo/" aria-current="page">Демо</a><a href="/#zashto">Защо БулВход</a><a href="/#tseni">Абонаменти</a><a href="/#prilozhenie">Приложение</a></nav>
+  <div><a class="vlez" href="/vhod/">Влезте</a><a class="buton bel" href="/registratsiya/">Регистрирайте вход</a></div></div></header>
+<main id="main">
+<section class="chast" id="demonstratsiya"><div class="in">
+  <h1>Влезте в примерния вход</h1>
+  <p class="pod">Хората и сумите са измислени. Изберете кой сте, натискайте всичко. Нищо не се записва.</p>
+  <div class="testeto">
+    <div class="izbor" id="izbor">
+      <button type="button" data-rolya="domoupravitel" aria-pressed="true"><b>Домоуправител</b><span>Одобрява разходи, заявки и декларации</span></button>
+      <button type="button" data-rolya="kasier" aria-pressed="false"><b>Касиер</b><span>Приема плащания и приключва касата</span></button>
+      <button type="button" data-rolya="sobstvenik" aria-pressed="false"><b>Собственик</b><span>Вижда своята сметка и гласува в анкети</span></button>
+      <button type="button" data-rolya="kontrolyor" aria-pressed="false"><b>Контрольор</b><span>Вижда всичко, без да променя</span></button>
+      <a class="buton" href="/portal/?demo=domoupravitel">Отворете като домоуправител</a>
+    </div>
+    <div class="ekrani"><div>
+      <img src="/obshto/rol-domoupravitel.webp" alt="Таблото в примерния вход: домоуправител" style="--o:0;z-index:4" width="1360" height="800">
+      <img src="/obshto/rol-kasier.webp" alt="Таблото в примерния вход: касиер" style="--o:1;z-index:3" width="1360" height="800">
+      <img src="/obshto/rol-sobstvenik.webp" alt="Таблото в примерния вход: собственик" style="--o:2;z-index:2" width="1360" height="800">
+      <img src="/obshto/rol-kontrolyor.webp" alt="Таблото в примерния вход: контрольор" style="--o:3;z-index:1" width="1360" height="800">
+    </div></div>
+  </div>
+  <div class="stapki">
+    <a href="/portal/?demo=domoupravitel&amp;pokazhi=taksi"><h3>Начисляване на таксите</h3><p>От броя хора и идеалните части до сумата на всеки обект</p></a>
+    <a href="/portal/?demo=domoupravitel&amp;pokazhi=plashtane"><h3>Плащане с квитанция</h3><p>Касиерът записва, собственикът вижда, че е платено</p></a>
+    <a href="/portal/?demo=domoupravitel&amp;pokazhi=otchet"><h3>Месечен отчет</h3><p>От приключената каса до публикувания отчет</p></a>
+  </div>
+</div></section>
+</main>
+<footer><div class="in">
+  <div><img src="/brand/logos/bulvhod-logo-on-dark.svg" alt="БулВход" width="133" height="26"><p>Платформа на БУЛАДМИН ЕООД<br>ЕИК 209083825, вписано в <a href="https://portal.registryagency.bg/CR/Reports/ActiveConditionTabResult?uic=209083825" rel="noopener">Агенция по вписванията</a><br>гр. Долни Дъбник 5870, ул. „Генерал Скобелев“ №&nbsp;29</p></div>
+  <nav aria-label="Платформата"><b>Платформата</b><a href="/#moduli">Модули</a><a href="/demo/">Демо</a><a href="/#tseni">Абонаменти</a><a href="/#prilozhenie">Приложение за Android, скоро</a><a href="/registratsiya/">Регистрирайте вход</a><a href="/vhod/">Влезте</a></nav>
+  <nav aria-label="Правила"><b>Правила</b><a href="/usloviya/">Условия за ползване</a><a href="/poveritelnost/">Лични данни (GDPR)</a><a href="/dogovor/">Договор за данните на входа</a></nav>
+  <div><b>Връзка</b><a href="mailto:call@buladmin.eu">call@buladmin.eu</a><a href="tel:+359877699609">+359 877 699 609</a><a href="mailto:dpo@buladmin.eu">dpo@buladmin.eu, за лични данни</a></div>
+</div></footer>
+</body>
 </html>
