@@ -1,6 +1,6 @@
-/* Началната страница, правните текстове и 404. Цветовете са от brand/tokens.css; тъмносините полета са еднакви и в тъмен режим. */
-:root { --pole: #10294c; --zlato: #e3b04b; --sinyo: #dfe6f0; --nashe: #eaf0f8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --sinyo: #15233c; --nashe: #203050; } }
+/* Общото за публичните страници, правните текстове и 404. Началната страница и демото имат и nachalo.css. Цветовете са от brand/tokens.css; тъмносините полета са еднакви и в тъмен режим. */
+:root { --pole: #10294c; --zlato: #e3b04b; --nashe: #eaf0f8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --nashe: #203050; } }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -26,7 +26,7 @@ section { scroll-margin-top: 0; }
 .linia { position: absolute; left: calc(50% - 20px); width: 40px; top: 0; bottom: 0; background: var(--accent); }
 
 .nachalo { background: var(--pole); color: #fff; position: relative; }
-.nachalo :focus-visible, .tseni :focus-visible, footer :focus-visible { outline-color: var(--zlato); }
+.nachalo :focus-visible, footer :focus-visible { outline-color: var(--zlato); }
 .nachalo .linia { top: 100px; background: var(--zlato); border-radius: 4px 4px 0 0; }
 .lenta { display: flex; align-items: center; gap: 40px; min-height: 100px; }
 .lenta img, footer img { display: block; }
@@ -35,36 +35,11 @@ section { scroll-margin-top: 0; }
 .lenta nav a:hover { text-decoration: underline; }
 .lenta > div { margin-left: auto; display: flex; align-items: center; gap: 24px; }
 .vlez { font-weight: 600; padding: 8px 0; }
-.dve { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; padding: 48px 0 56px; align-items: start; }
-.dumi { display: grid; gap: 22px; padding: 28px 40px 0 0; }
-.dumi p { font-size: 19px; line-height: 30px; color: #dce5f4; }
-.dumi .s, .etazhi .s { font-size: 15px; line-height: 23px; color: #c4d0e4; }
 .butoni { display: flex; flex-wrap: wrap; gap: 12px; }
-.etazhi ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.etazhi li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 88px; padding: 0 36px 0 22px; font-size: 18px; background: #25426d; border-radius: 4px; width: 86%; }
-.etazhi li:nth-child(4) { width: 92%; }
-.etazhi li:nth-child(odd) { width: 100%; border-radius: 4px 44px 44px 4px; }
-.etazhi li:first-child { background: #fff; color: #10294c; }
-.etazhi li span { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
-.etazhi .s { margin-top: 12px; font-size: 14px; }
 
-.moduli { position: relative; padding: 84px 0; }
-.moduli h2 { width: calc(50% - 60px); }
-.plochi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 60px; margin-top: 36px; }
-.plochi > div { background: var(--surface-200); border: 1px solid var(--line); min-height: 136px; padding: 24px 28px 24px 58px; border-radius: 68px 4px 4px 68px; align-content: center; }
-.plochi > div:nth-child(even) { padding: 24px 58px 24px 28px; border-radius: 4px 68px 68px 4px; transform: translateY(-68px); }
-.plochi p, .tri p { color: var(--ink-muted); }
-
-.demo { background: var(--sinyo); padding: 84px 0; }
 .pod { max-width: 640px; font-size: 18px; margin: 16px 0 22px; }
-.roli { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.roli a { display: flex; align-items: center; min-height: 46px; padding: 0 22px 0 18px; border-radius: 4px 23px 23px 4px; background: var(--surface-200); font-weight: 600; text-decoration: none; }
-.roli a:first-child, .roli a:hover { background: var(--primary); color: var(--on-primary); }
-.ekran { display: block; border: 1px solid #b9c4d6; border-radius: 12px; overflow: hidden; }
-.ekran img { display: block; width: 100%; height: auto; }
+.tri p { color: var(--ink-muted); }
 .tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 36px; }
-.demo .tri > div { border-top: 6px solid var(--accent); padding-top: 16px; }
-.demo .tri a { display: inline-block; font-weight: 600; padding: 8px 0; }
 
 .zashto { background: var(--surface-200); padding: 84px 0; }
 .srav { width: 100%; border-collapse: collapse; margin-top: 30px; text-align: left; }
@@ -75,13 +50,6 @@ section { scroll-margin-top: 0; }
 .srav tr > :last-child { background: var(--nashe); padding-left: 24px; font-weight: 600; width: 37%; }
 .srav thead th:last-child { background: var(--pole); color: #fff; border-radius: 4px 28px 0 0; }
 .prichini { margin-top: 56px; }
-
-.tseni { background: var(--pole); color: #fff; }
-.tseni .in { display: flex; align-items: center; gap: 30px; }
-.tseni i { flex: none; align-self: stretch; width: 40px; background: var(--zlato); }
-.tseni .in > div { padding: 56px 0; margin-right: auto; max-width: 760px; }
-.tseni p { color: #dce5f4; margin-top: 12px; max-width: 640px; }
-.tseni .buton { flex: none; }
 
 .vaprosi { padding: 76px 0; }
 .vaprosi .in { display: grid; grid-template-columns: 300px 1fr; gap: 60px; }
@@ -129,22 +97,8 @@ footer a:hover { text-decoration: underline; }
   .linia { display: none; }
   .lenta { min-height: 76px; }
   .lenta .buton { display: none; }
-  .dve { grid-template-columns: 1fr; gap: 32px; padding: 28px 0 40px; }
-  .dumi { padding: 0; gap: 18px; }
-  .dumi .butoni { display: grid; }
-  .etazhi ul, .plochi { position: relative; padding-left: 34px; gap: 8px; }
-  .etazhi ul::before, .plochi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 26px; background: var(--zlato); border-radius: 4px; }
-  .plochi::before { background: var(--accent); }
-  .etazhi li { min-height: 60px; font-size: 16px; padding: 0 24px 0 16px; }
-  .etazhi .s { margin-left: 34px; }
-  .moduli, .demo, .zashto, .vaprosi { padding: 52px 0; }
-  .moduli h2 { width: auto; }
-  .plochi { grid-template-columns: 1fr; margin-top: 28px; }
-  .plochi > div, .plochi > div:nth-child(even) { transform: none; min-height: 0; padding: 20px 44px 20px 18px; border-radius: 4px 60px 60px 4px; }
+  .zashto, .vaprosi { padding: 52px 0; }
   .tri { grid-template-columns: 1fr; gap: 28px; }
-  .tseni .in { flex-wrap: wrap; gap: 0 20px; position: relative; padding: 44px 0 44px 46px; }
-  .tseni i { position: absolute; left: 0; top: 0; bottom: 0; width: 26px; }
-  .tseni .in > div { padding: 0 0 22px; }
   .vaprosi .in { grid-template-columns: 1fr; gap: 24px; }
   footer .in { grid-template-columns: 1fr 1fr; }
   .pravna { grid-template-columns: 1fr; gap: 28px; padding: 32px 0 56px; }
@@ -164,14 +118,3 @@ footer a:hover { text-decoration: underline; }
   footer .in { grid-template-columns: 1fr; gap: 28px; }
 }
 @media print { .nachalo, footer, .pravna aside { display: none; } .pravna { display: block; } }
-.tsenorazpis .in:not(:empty) { padding-top: 48px; padding-bottom: 8px; }
-.tsenorazpis .planove { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
-.tsenorazpis .plan { background: var(--surface-200); border: 1px solid var(--line); border-radius: 6px; padding: 24px; }
-.tsenorazpis .plan:last-child { border-radius: 6px 64px 64px 6px; }
-.tsenorazpis .suma { font-size: 38px; line-height: 1.2; font-weight: 650; margin: 16px 0 4px; }
-.tsenorazpis summary { cursor: pointer; font-weight: 600; margin-top: 16px; }
-.tsenorazpis .scroll { overflow-x: auto; }
-.tsenorazpis table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-.tsenorazpis th, .tsenorazpis td { padding: 10px 12px; border-top: 1px solid var(--line); text-align: center; }
-.tsenorazpis th[scope=row], .tsenorazpis th:first-child { text-align: left; font-weight: 400; }
-@media (max-width: 800px) { .tsenorazpis .planove { grid-template-columns: minmax(0, 1fr); } }
