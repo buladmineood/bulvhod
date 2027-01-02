@@ -27,7 +27,7 @@ test('връзката отива само в писмото и с нея се �
   expect((await zayavka('vrazka', { imeyl: ' A@example.com' })).x).toEqual({ ok: true });
   expect(g.pisma).toMatchObject([{ message: { subject: 'Активирайте профила си в БулВход', toRecipients: [{ emailAddress: { address: 'a@example.com' } }] }, saveToSentItems: false }]);
   expect(g.pisma[0].message.body.content).toMatch(/24 часа<\/b>, до \d\d\.\d\d\.\d{4} г\., \d\d:\d\d ч\./);
-  const r = await zayavka('aktivirai', { t: zhetonOt(g.pisma[0]), usloviya: true });
+  const r = await zayavka('aktivirai', { t: zhetonOt(g.pisma[0]), usloviya: true, lichniDanni: true });
   expect(r.status).toBe(200);
   expect(r.biskvitka).toContain('Secure');
   // Отговорът е еднакъв за познат и непознат имейл; разликата е само в писмото.

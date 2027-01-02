@@ -62,11 +62,11 @@ export function Kod() {
 }
 
 export function Usloviya() {
-  const d = useDanni(), x = useDeystvie(), [da, setDa] = useState(false);
+  const d = useDanni(), x = useDeystvie(), [da, setDa] = useState(false), [danni, setDanni] = useState(false);
   return <Ekran gore bezObnovyavane><Glava t="Преди да продължите" pod="Условията за ползване са нови. Прочетете ги и решете дали да ги приемете." />
     <Karta><Red ik="file-text" t="Условия за ползване" onPress={() => Linking.openURL('https://legal.buladmin.eu/bulvhod/usloviya/')} /><Red ik="shield-check" t="Лични данни" posleden onPress={() => Linking.openURL('https://legal.buladmin.eu/bulvhod/lichni-danni/')} /></Karta>
-    <Otmetka t="Прочетох и приемам условията за ползване" vkl={da} onSmyana={setDa} /><Greshka t={x.greshka} />
-    <Kopche t="Продължете" spryano={!da} zaeto={x.zaeto} onPress={() => x.pravi(async () => { await prati('priemi', { usloviya: true }); await d.vlyazah(); })} /><Vrazka t="Излезте" onPress={d.izlez} /></Ekran>;
+    <Otmetka t="Прочетох и приемам условията за ползване" vkl={da} onSmyana={setDa} /><Otmetka t="Прочетох политиката за лични данни" vkl={danni} onSmyana={setDanni} /><Greshka t={x.greshka} />
+    <Kopche t="Продължете" spryano={!da || !danni} zaeto={x.zaeto} onPress={() => x.pravi(async () => { await prati('priemi', { usloviya: true, lichniDanni: true }); await d.vlyazah(); })} /><Vrazka t="Излезте" onPress={d.izlez} /></Ekran>;
 }
 
 /** Отпечатък, лице или кодът на телефона. */

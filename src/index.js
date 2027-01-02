@@ -24,6 +24,7 @@ export class LichniDanni extends WorkerEntrypoint {
   poluchateli(dok) { return obekt(this.ctx.exports, 'Registar', 'registar').poluchateli(dok); }
 }
 
+const BEZ_DANNI = 'За да продължите, отбележете, че сте прочели политиката за лични данни.';
 const PRIMEREN = 'primer', DEN = 86_400_000;
 const MAKS_TYALO = 256 * 1024; // колкото регистрация с няколкостотин обекта
 const MAKS_KADASTAR = 2 * 1024 * 1024; // само за вносителя на кадастъра
@@ -220,6 +221,7 @@ export default {
           const v = await registar.vizhVrazka(String(t.t ?? ''));
           if (!v?.vazhi) return otkaz(410, 'Връзката вече не важи. Поискайте нова.');
           if (!v.usloviya && t.usloviya !== true) return otkaz(422, 'За да продължите, приемете условията за ползване.');
+          if (!v.usloviya && t.lichniDanni !== true) return otkaz(422, BEZ_DANNI);
           const nova = t.parola == null ? null : String(t.parola);
           if (nova !== null) { const g = slabaParola(nova, v.imeyl); if (g) return otkaz(422, g); }
           const x = await registar.otvoriVrazka(String(t.t), nova && (await parolnik().otpechatak(nova)), otkade(t.zapomni));
@@ -297,7 +299,10 @@ export default {
     }
     if (put.length === 1 && pishe && put[0] === 'priemi') {
       if (t.usloviya !== true) return otkaz(422, 'За да продължите, приемете условията за ползване.');
-      await registar.priemi(imeyl, ['usloviya', 'poveritelnost']);
+      // Приложение 1.0 няма отметка за личните данни. То минава само с условията и за политиката не се записва нищо.
+      const staro = t.lichniDanni === undefined && /^BulVhod\/1\.0 \(/.test(req.headers.get('User-Agent') ?? '');
+      if (t.lichniDanni !== true && !staro) return otkaz(422, BEZ_DANNI);
+      await registar.priemi(imeyl, staro ? ['usloviya'] : ['usloviya', 'poveritelnost']);
       ctx.waitUntil(pisma.prietiUsloviya(env, imeyl));
       return otgovor({ ok: true });
     }

@@ -19,7 +19,7 @@ async function api(pat, { telo, sesiya, headers = {} } = {}) {
 }
 async function vlez(imeyl) {
   const { x } = await api('vrazka', { telo: { imeyl } });
-  const r = await api('aktivirai', { telo: { t: x.t, usloviya: true } });
+  const r = await api('aktivirai', { telo: { t: x.t, usloviya: true, lichniDanni: true } });
   expect(r.status).toBe(200);
   return /sesiya=(\w+)/.exec(r.biskvitka)[1];
 }
@@ -39,7 +39,7 @@ test('без сесия няма данни', async () => {
 test('връзката важи веднъж, а поглеждането не я изразходва', async () => {
   const { x } = await api('vrazka', { telo: { imeyl: 'nyakoy@example.com' } });
   for (let i = 0; i < 2; i++) expect((await api('vizhvrazka', { telo: { t: x.t } })).x).toMatchObject({ imeyl: 'nyakoy@example.com', vid: 'aktivirane', vazhi: true, imaParola: false });
-  const { biskvitka } = await api('aktivirai', { telo: { t: x.t, usloviya: true } });
+  const { biskvitka } = await api('aktivirai', { telo: { t: x.t, usloviya: true, lichniDanni: true } });
   for (const t of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(biskvitka).toContain(t);
   expect((await api('aktivirai', { telo: { t: x.t } })).status).toBe(410);
   expect((await api('vizhvrazka', { telo: { t: x.t } })).x).toEqual({ nyama: true });
@@ -57,8 +57,8 @@ test('връзките за един имейл са най-много пет н
 test('след използване спират и по-старите писма, а паролата се слага направо', async () => {
   const imeyl = 'parola@example.com', t = [];
   for (let i = 0; i < 2; i++) t.push((await api('vrazka', { telo: { imeyl } })).x.t);
-  expect((await api('aktivirai', { telo: { t: t[1], usloviya: true, parola: 'къса' } })).status).toBe(422); // връзката остава
-  expect((await api('aktivirai', { telo: { t: t[1], usloviya: true, parola: 'дълга парола 12' } })).status).toBe(200);
+  expect((await api('aktivirai', { telo: { t: t[1], usloviya: true, lichniDanni: true, parola: 'къса' } })).status).toBe(422); // връзката остава
+  expect((await api('aktivirai', { telo: { t: t[1], usloviya: true, lichniDanni: true, parola: 'дълга парола 12' } })).status).toBe(200);
   expect((await api('aktivirai', { telo: { t: t[0] } })).status).toBe(410);
   expect((await api('parola', { telo: { imeyl, parola: 'дълга парола 12' } })).status).toBe(200);
 }, 30_000);
@@ -157,14 +157,21 @@ test('без приети условия няма профил, а новата 
   const imeyl = 'usloviya@example.com', { x } = await api('vrazka', { telo: { imeyl } });
   expect((await api('vizhvrazka', { telo: { t: x.t } })).x.usloviya).toBe(false);
   expect((await api('aktivirai', { telo: { t: x.t } })).x.greshka).toContain('приемете условията');
+  expect((await api('aktivirai', { telo: { t: x.t, usloviya: true } })).x.greshka).toContain('политиката за лични данни');
   const r = obekt(exports, 'Registar', 'registar');
   expect(await r.imaProfil(imeyl)).toBe(false);
-  const sesiya = /sesiya=(\w+)/.exec((await api('aktivirai', { telo: { t: x.t, usloviya: true } })).biskvitka)[1];
+  const sesiya = /sesiya=(\w+)/.exec((await api('aktivirai', { telo: { t: x.t, usloviya: true, lichniDanni: true } })).biskvitka)[1];
   await runInDurableObject(r, (o) => o.sql.exec('UPDATE soglasiya SET versiya = 0 WHERE imeyl = ?', imeyl));
   expect(await api('az', { sesiya })).toMatchObject({ status: 403, x: { usloviya: true } });
   expect((await api('danni', { sesiya })).status).toBe(200); // своите данни се свалят и без приемане
   expect((await api('priemi', { sesiya, telo: {} })).status).toBe(422);
-  await api('priemi', { sesiya, telo: { usloviya: true } });
+  expect((await api('priemi', { sesiya, telo: { usloviya: true } })).status).toBe(422);
+  // Публикуваното приложение 1.0 няма втора отметка: минава, но за политиката не се записва нищо.
+  const broi = async () => (await api('danni', { sesiya })).status && (await runInDurableObject(r, (o) => o.sql.exec("SELECT COUNT(*) AS x FROM soglasiya WHERE imeyl = ? AND vid = 'poveritelnost' AND versiya > 0", imeyl).one().x));
+  expect((await api('priemi', { sesiya, telo: { usloviya: true }, headers: { 'User-Agent': 'BulVhod/1.0 (Android; Pixel)' } })).status).toBe(200);
+  expect(await broi()).toBe(0);
+  await api('priemi', { sesiya, telo: { usloviya: true, lichniDanni: true } });
+  expect(await broi()).toBe(1);
   expect((await api('az', { sesiya })).status).toBe(200);
   expect((await api('profil', { sesiya })).x.prieti.filter((p) => p.vid === 'usloviya').map((p) => p.versiya)).toEqual([VERSII.usloviya.nomer, 0]);
 });
@@ -269,7 +276,7 @@ test('новият профил има 24 часа, старият един, а 
     expect((await api('aktivirai', { telo: { t: a } })).status).toBe(410);
     const n = (await api('novavrazka', { telo: { t: a } })).x;
     expect(n.imeyl).toBe(imeyl);
-    expect((await api('aktivirai', { telo: { t: n.t, usloviya: true } })).status).toBe(200);
+    expect((await api('aktivirai', { telo: { t: n.t, usloviya: true, lichniDanni: true } })).status).toBe(200);
     const v = (await api('vizhvrazka', { telo: { t: (await api('vrazka', { telo: { imeyl } })).x.t } })).x;
     expect([v.vid, v.do - sega < 26 * chas]).toEqual(['vlizane', true]);
   } finally { vi.useRealTimers(); }

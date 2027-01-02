@@ -39,12 +39,12 @@ async function otvori(zheton) {
   if (!v.vazhi) return ekran('iztekla', 'Връзката е изтекла', `Важеше до ${pokazhiChas(v.do)} Ще Ви пратим нова на ${v.imeyl}.`);
   $('#imeyl-n').value = v.imeyl;
   $('#u-nova').hidden = v.usloviya;
-  $('#u-nova input').required = !v.usloviya;
+  for (const x of document.querySelectorAll('#u-nova input')) x.required = !v.usloviya;
   $('#bez-parola').textContent = v.imaParola ? 'Влезте, без да сменяте паролата' : 'Продължете без парола';
   ekran('nova', v.imaParola ? 'Сложете нова парола' : 'Изберете парола', v.vid === 'aktivirane' ? `Имейлът ${v.imeyl} е потвърден.` : `За профила ${v.imeyl}.`);
 }
 const zapomni = () => $('.zapomni').checked;
-const izbori = () => ({ zapomni: zapomni(), ...(!$('#u-nova').hidden && { usloviya: $('#u-nova input').checked }) });
+const izbori = () => ({ zapomni: zapomni(), ...(!$('#u-nova').hidden && { usloviya: $('#u-nova [name=usloviya]').checked, lichniDanni: $('#u-nova [name=danni]').checked }) });
 for (const x of document.querySelectorAll('[data-vid]')) x.href = adresNa(x.dataset.vid);
 for (const x of document.querySelectorAll('.versiya')) x.textContent = `версия ${VERSII.usloviya.nomer} от ${pokazhiData(VERSII.usloviya.ot)}`;
 // Отметката е една и съща на всички екрани и важи и за Google и Microsoft.
@@ -68,9 +68,9 @@ $('#kod').addEventListener('input', () => { if (!rezerven && /^\d{6}$/.test($('#
 forma('#f-parola', async () => { const r = await prati('parola', { imeyl: $('#imeyl-p').value.trim(), parola: $('#parola').value, zapomni: zapomni() }); vlyazoh(r); });
 forma('#f-imeyl', async () => { const m = $('#imeyl').value.trim(), r = await prati('vrazka', { imeyl: m }); if (r.t) await otvori(r.t); else prateno(m); });
 forma('#f-nova', async () => vlyazoh(await prati('aktivirai', { t, parola: $('#nova').value, ...izbori() })));
-forma('#f-usloviya', async () => { await prati('priemi', { usloviya: true }); vlyazoh(); });
+forma('#f-usloviya', async () => { await prati('priemi', { usloviya: $('#u-otnovo [name=usloviya]').checked, lichniDanni: $('#u-otnovo [name=danni]').checked }); vlyazoh(); });
 forma('#f-iztekla', async () => { const r = await prati('novavrazka', { t, prilozhenie: q.get('prilozhenie') }); if (r.t) await otvori(r.t); else prateno(r.imeyl); });
-$('#bez-parola').addEventListener('click', async () => { if (!$('#u-nova input').reportValidity()) return; try { vlyazoh(await prati('aktivirai', { t, ...izbori() })); } catch (g) { $('#obshta').textContent = g.message; } });
+$('#bez-parola').addEventListener('click', async () => { if ([...document.querySelectorAll('#u-nova input')].some((x) => !x.reportValidity())) return; try { vlyazoh(await prati('aktivirai', { t, ...izbori() })); } catch (g) { $('#obshta').textContent = g.message; } });
 $('#s-zabravena').addEventListener('click', () => poiskay(false));
 $('#s-nov').addEventListener('click', () => poiskay(true));
 for (const b of document.querySelectorAll('[data-nazad]')) b.addEventListener('click', vhod);
@@ -105,7 +105,7 @@ if (primer) {
   $('#hora').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]');
     if (!b) return;
-    try { vlyazoh(await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t, usloviya: true })); } catch (g) { $('#obshta').textContent = g.message; }
+    try { vlyazoh(await prati('aktivirai', { t: (await prati('vrazka', { imeyl: b.dataset.m })).t, usloviya: true, lichniDanni: true })); } catch (g) { $('#obshta').textContent = g.message; }
   });
 }
 if (otvoren === false) { ekran('prateno', 'Входът още не е отворен', 'Подготвяме платформата. Влизането ще започне скоро.'); $('[data-ekran=prateno] .link').hidden = true; }

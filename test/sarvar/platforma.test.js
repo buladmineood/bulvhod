@@ -27,7 +27,7 @@ async function api(pat, { telo, sesiya, biskvitki = '', sreda = {} } = {}) {
 const posledenZheton = () => g.pisma.map((p) => /#t=([0-9a-f]{64})/.exec(p.message.body.content)?.[1]).findLast(Boolean);
 async function vlez(imeyl) {
   await api('vrazka', { telo: { imeyl } });
-  return (await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true } })).sesiya;
+  return (await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true, lichniDanni: true } })).sesiya;
 }
 /** Влизане на оператор: първия път включва и кода от телефона, после го въвежда. */
 const tayni = new Map();
@@ -184,7 +184,7 @@ test('Google и Microsoft: непотвърденият имейл минава 
   const google = { iss: 'https://accounts.google.com', sub: '1', email: 'google@example.com', email_verified: true };
   const p = await mini('google', google); // нов човек: първо приема условията
   expect([p.sesiya, p.kam]).toEqual([undefined, expect.stringMatching(/^\/vhod\/#t=[0-9a-f]{64}$/)]);
-  expect((await api('aktivirai', { telo: { t: p.kam.slice(9), usloviya: true }, biskvitki: p.biskvitki })).sesiya).toBeTruthy();
+  expect((await api('aktivirai', { telo: { t: p.kam.slice(9), usloviya: true, lichniDanni: true }, biskvitki: p.biskvitki })).sesiya).toBeTruthy();
   const r = await mini('google', google);
   expect(r.kam).toBe('/profil/');
   expect((await api('profil', { sesiya: r.sesiya })).x).toMatchObject({ svarzani: ['google'], sesii: [{ nachin: 'google' }, { nachin: 'google' }] });
@@ -196,7 +196,7 @@ test('Google и Microsoft: непотвърденият имейл минава 
   const chuzhd = { iss: `https://login.microsoftonline.com/${tid}/v2.0`, tid, oid: 'o1', email: 'firma@example.com' };
   const m = await mini('microsoft', chuzhd);
   expect([m.sesiya, m.kam]).toEqual([undefined, '/vhod/?potvardi=firma%40example.com']);
-  expect((await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
+  expect((await api('aktivirai', { telo: { t: posledenZheton(), usloviya: true, lichniDanni: true }, biskvitki: m.biskvitki })).sesiya).toBeTruthy();
   expect((await mini('microsoft', chuzhd)).kam).toBe('/profil/'); // вече е свързан
   // от приложението: направо обратно в него, браузърът остава невлязъл
   const klyuch = 'd4'.repeat(32), proba = await otpechatak(klyuch), otApp = (danni) => mini('google', danni, { oshte: `?prilozhenie=${proba}` });
@@ -228,7 +228,7 @@ test('профил от самия телефон: приема се само п
   const google = { iss: 'https://accounts.google.com', sub: 'tel1', email: 'telefon@example.com', email_verified: true };
   const nov = await opit('google', google); // нов човек: първо условията
   expect([nov.sesiya, nov.x.nov]).toEqual([undefined, expect.stringMatching(/^[0-9a-f]{64}$/)]);
-  await api('aktivirai', { telo: { t: nov.x.nov, usloviya: true } });
+  await api('aktivirai', { telo: { t: nov.x.nov, usloviya: true, lichniDanni: true } });
   const r = await opit('google', google);
   expect((await api('az', { sesiya: r.sesiya })).x.imeyl).toBe('telefon@example.com');
   const zle = [

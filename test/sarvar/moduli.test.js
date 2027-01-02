@@ -21,7 +21,7 @@ const api = async (...x) => { const r = await zayavka(...x); return { status: r.
 async function vlez(imeyl) {
   await api('vrazka', { telo: { imeyl } });
   const t = g.pisma.map((p) => /#t=([0-9a-f]{64})/.exec(p.message.body.content)?.[1]).findLast(Boolean);
-  return (await api('aktivirai', { telo: { t, usloviya: true } })).sesiya;
+  return (await api('aktivirai', { telo: { t, usloviya: true, lichniDanni: true } })).sesiya;
 }
 /** Вход с домоуправител `d`, собственик `s` на Ап. 1 и съсед `n` на Ап. 2. */
 async function vhod({ sayt = true } = {}) {
