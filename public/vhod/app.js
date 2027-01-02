@@ -1,7 +1,7 @@
 import { cheti, prati, sledVlizane, chakaDrugade, pomniKam } from '../obshto/api.js';
 import { pokazhiChas, pokazhiData } from '../kasa/src/dati.js';
 import { h, parche, $ } from '../kasa/src/html.js';
-import { VERSII } from '../obshto/versii.js';
+import { VERSII, adresNa } from '../obshto/versii.js';
 
 const vlyazoh = (r) => (r?.kod ? iskaKod() : location.assign(sledVlizane() ?? '/profil/'));
 let rezerven = false;
@@ -45,6 +45,7 @@ async function otvori(zheton) {
 }
 const zapomni = () => $('.zapomni').checked;
 const izbori = () => ({ zapomni: zapomni(), ...(!$('#u-nova').hidden && { usloviya: $('#u-nova input').checked }) });
+for (const x of document.querySelectorAll('[data-vid]')) x.href = adresNa(x.dataset.vid);
 for (const x of document.querySelectorAll('.versiya')) x.textContent = `версия ${VERSII.usloviya.nomer} от ${pokazhiData(VERSII.usloviya.ot)}`;
 // Отметката е една и съща на всички екрани и важи и за Google и Microsoft.
 for (const x of document.querySelectorAll('.zapomni')) x.addEventListener('change', () => {

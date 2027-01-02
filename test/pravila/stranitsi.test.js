@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { MREZHI, vrazki } from '../../public/obshto/mrezhi.js';
 
 const P = new URL('../../public/', import.meta.url), cheti = (f) => readFileSync(new URL(f, P), 'utf8');
-const STRANITSI = ['index.html', 'demo/index.html', 'usloviya/index.html', 'poveritelnost/index.html', 'dogovor/index.html', '404.html'];
+const STRANITSI = ['index.html', 'demo/index.html', '404.html'];
 
 test('котвите към началната страница съществуват', () => {
   const nachalna = cheti('index.html');

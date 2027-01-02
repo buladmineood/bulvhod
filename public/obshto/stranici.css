@@ -68,22 +68,9 @@ footer p { margin-top: 14px; }
 footer nav a, footer div > div > a { text-decoration: none; padding: 3px 0; }
 footer a:hover { text-decoration: underline; }
 
-.pravna { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 64px; padding: 56px 0 88px; }
-.pravna aside { align-self: start; position: sticky; top: 24px; display: grid; gap: 20px; font-size: 15px; line-height: 22px; }
-.pravna summary { font-weight: 700; padding: 4px 0 10px; cursor: pointer; }
-.pravna ol { list-style: none; margin: 0; padding: 0; }
-.pravna ol a { display: block; padding: 7px 14px; border-left: 4px solid var(--line); text-decoration: none; }
-.pravna ol a:hover { border-color: var(--accent); }
-.pravna article { max-width: 800px; }
-.pravna h1 { font-size: clamp(36px, 4vw, 46px); margin-bottom: 10px; }
 .krat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; background: var(--pole); color: #fff; border-left: 14px solid var(--zlato); border-radius: 4px 28px 28px 4px; padding: 24px 34px 24px 26px; margin-top: 26px; }
 .krat h2 { font-size: 17px; line-height: 24px; letter-spacing: 0; font-weight: 700; }
 .krat p { color: #dce5f4; font-size: 15px; line-height: 23px; margin-top: 4px; }
-.pravna h3 { font-size: 25px; margin: 38px 0 10px; letter-spacing: -.01em; scroll-margin-top: 20px; }
-.pravna article > p, .pravna ul { max-width: 68ch; margin: 0 0 12px; }
-.pravna ul { padding-left: 22px; }
-.pravna li { margin-bottom: 6px; }
-.pravna ol li { margin: 0; }
 .tabl { overflow-x: auto; margin: 4px 0 18px; }
 .tabl table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 24px; text-align: left; }
 .tabl th, .tabl td { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -101,9 +88,6 @@ footer a:hover { text-decoration: underline; }
   .tri { grid-template-columns: 1fr; gap: 28px; }
   .vaprosi .in { grid-template-columns: 1fr; gap: 24px; }
   footer .in { grid-template-columns: 1fr 1fr; }
-  .pravna { grid-template-columns: 1fr; gap: 28px; padding: 32px 0 56px; }
-  .pravna aside { position: static; order: 1; }
-  .pravna article { order: 2; }
 }
 @media (max-width: 700px) {
   .srav thead { display: none; }
@@ -117,4 +101,4 @@ footer a:hover { text-decoration: underline; }
   .krat { grid-template-columns: 1fr; gap: 16px; }
   footer .in { grid-template-columns: 1fr; gap: 28px; }
 }
-@media print { .nachalo, footer, .pravna aside { display: none; } .pravna { display: block; } }
+@media print { .nachalo, footer { display: none; } }

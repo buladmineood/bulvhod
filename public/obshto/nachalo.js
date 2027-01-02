@@ -68,24 +68,3 @@ if (document.querySelector('[data-dni]')) {
   setInterval(opresni, OPRESNI);
   document.addEventListener('visibilitychange', opresni);
 }
-
-const tesen = matchMedia('(max-width: 900px)'), sad = document.querySelector('.pravna details');
-if (sad && tesen.matches) sad.open = false;
-
-const b = document.querySelector('[data-pdf]');
-b?.addEventListener('click', async () => {
-  const gr = document.querySelector('.greshka');
-  b.disabled = true;
-  gr.textContent = '';
-  try {
-    const [{ pdfOt }, { zapaziFayl }] = await Promise.all([import('./pdf/dokument.js'), import('../kasa/src/svali.js')]);
-    const list = document.querySelector('.pravna article').cloneNode(true), h1 = list.querySelector('h1'), z = h1.textContent;
-    const gl = document.createElement('header'), h2 = document.createElement('h2');
-    gl.innerHTML = '<p>БУЛАДМИН ЕООД, ЕИК 209083825<br>гр. Долни Дъбник 5870, ул. „Генерал Скобелев“ №&nbsp;29</p>';
-    h2.textContent = z;
-    h1.replaceWith(gl, h2);
-    list.querySelector('.krat').remove(); // кратката версия е за екрана, приема се пълният текст
-    await zapaziFayl(`${b.dataset.pdf}.pdf`, await pdfOt(list, `${z}, БулВход`), 'application/pdf');
-  } catch (g) { console.error(g); gr.textContent = 'Файлът не се създаде. Опитайте отново.'; }
-  b.disabled = false;
-});

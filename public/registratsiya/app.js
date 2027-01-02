@@ -7,6 +7,7 @@ import { NIVA } from '../abonament/src/niva.js';
 import { format } from '../kasa/src/pari.js';
 import { cheti, prati, koySam, izhod, neTragna } from '../obshto/api.js';
 import { koyE, svarzhi, pitay } from '../obshto/ekran.js';
+import { adresNa } from '../obshto/versii.js';
 import * as kadastar from './kadastar.js';
 
 const CHERNOVA = 'bulvhod-registratsiya';
@@ -51,8 +52,8 @@ function risuvay() {
     <p class="s">През пробния период не се плаща и са отключени всички функции. Планът се сменя по всяко време. Ако след него няма плащане, още ${usloviya.gratisniDni} дни всичко работи, после касата остава само за четене.</p></section>
   <section class="karta"><h2>${vPrilozhenie ? '6' : '7'}. Потвърдете от името на входа</h2>
     <label class="izbor potvardi"><input type="checkbox" name="saglasen" required><span>Общото събрание ме избра да управлявам този вход и данните са верни.</span></label>
-    <label class="izbor potvardi"><input type="checkbox" name="usloviya" required><span>Приемам <a href="/usloviya/" target="_blank" rel="noopener">условията за ползване</a> от името на етажната собственост.</span></label>
-    <label class="izbor potvardi"><input type="checkbox" name="dogovor" required><span>Приемам <a href="/dogovor/" target="_blank" rel="noopener">договора за обработване на лични данни</a>. БУЛАДМИН пази данните на входа по указания на етажната собственост.</span></label>
+    <label class="izbor potvardi"><input type="checkbox" name="usloviya" required><span>Приемам <a href="${adresNa('usloviya')}" target="_blank" rel="noopener">условията за ползване</a> от името на етажната собственост.</span></label>
+    <label class="izbor potvardi"><input type="checkbox" name="dogovor" required><span>Приемам <a href="${adresNa('dogovor')}" target="_blank" rel="noopener">договора за обработване на лични данни</a>. БУЛАДМИН пази данните на входа по указания на етажната собственост.</span></label>
     <p class="s">Записват се версията, датата и кой е приел. При нова версия питаме отново при влизане.</p></section>
   <p class="greshka" role="alert"></p><div class="butoni"><button>Регистрирайте входа</button></div></form>`);
   savet = 0;

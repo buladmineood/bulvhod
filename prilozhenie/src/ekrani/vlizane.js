@@ -6,7 +6,7 @@ import { SvgXml } from 'react-native-svg';
 import { Ekran, Karta, T, Kopche, Vrazka, Pole, Otmetka, Greshka, List, Red, useDeystvie } from '../chasti';
 import { useDanni } from '../danni';
 import { useVid } from '../vid';
-import { SAYT, prati } from '../vrazka';
+import { prati } from '../vrazka';
 import { sTelefona, poImeyl } from '../vlez';
 import { NameriVhod } from './registratsiya';
 import { ROLI } from '../../../public/obshto/demo.js';
@@ -44,7 +44,7 @@ export function Vlizane() {
     <Vrazka t="Нов профил или забравена парола" onPress={() => setNov(true)} />
     <PoImeyl key={nov ? 1 : 0} nachalen={imeyl} otvoren={nov} zatvori={() => setNov(false)} />
     <Karta vid="nebe" style={{ marginTop: 12 }}><T v="h2">Първо искате да разгледате?</T><T>Има примерен вход с измислени хора. Нищо не се записва и не излиза от телефона.</T><Vrazka t="Отворете примерния вход" onPress={() => setPrimer(true)} /></Karta>
-    <Vrazka t="Лични данни" onPress={() => Linking.openURL(`${SAYT}/poveritelnost/`)} />
+    <Vrazka t="Лични данни" onPress={() => Linking.openURL('https://legal.buladmin.eu/bulvhod/lichni-danni/')} />
     <List otvoren={primer} zatvori={() => setPrimer(false)} zaglavie="Гледайте примера като">
       <View>{[['sobstvenik', 'user', 'Своите задължения, сигнали и анкети'], ['domoupravitel', 'layout-dashboard', 'Какво чака, сигнали, разходи, кой дължи'], ['kasier', 'wallet', 'Приема плащания с квитанция'], ['kontrolyor', 'shield-check', 'Вижда всичко, без да променя']].map(([r, ik, pod], i) => <Red key={r} ik={ik} t={ROLI[r][1]} pod={pod} posleden={i === 3} onPress={() => { setPrimer(false); d.primer(r); }} />)}</View>
     </List>
@@ -64,7 +64,7 @@ export function Kod() {
 export function Usloviya() {
   const d = useDanni(), x = useDeystvie(), [da, setDa] = useState(false);
   return <Ekran gore bezObnovyavane><Glava t="Преди да продължите" pod="Условията за ползване са нови. Прочетете ги и решете дали да ги приемете." />
-    <Karta><Red ik="file-text" t="Условия за ползване" onPress={() => Linking.openURL(`${SAYT}/usloviya/`)} /><Red ik="shield-check" t="Лични данни" posleden onPress={() => Linking.openURL(`${SAYT}/poveritelnost/`)} /></Karta>
+    <Karta><Red ik="file-text" t="Условия за ползване" onPress={() => Linking.openURL('https://legal.buladmin.eu/bulvhod/usloviya/')} /><Red ik="shield-check" t="Лични данни" posleden onPress={() => Linking.openURL('https://legal.buladmin.eu/bulvhod/lichni-danni/')} /></Karta>
     <Otmetka t="Прочетох и приемам условията за ползване" vkl={da} onSmyana={setDa} /><Greshka t={x.greshka} />
     <Kopche t="Продължете" spryano={!da} zaeto={x.zaeto} onPress={() => x.pravi(async () => { await prati('priemi', { usloviya: true }); await d.vlyazah(); })} /><Vrazka t="Излезте" onPress={d.izlez} /></Ekran>;
 }

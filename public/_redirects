@@ -1,2 +1,9 @@
 # Същата карта и без .xml: Google понякога помни неуспешен опит за стария адрес.
 /sitemap /sitemap.xml 200
+# Правните текстове са на legal.buladmin.eu. Старите адреси са в изпратени писма и в приложението.
+/usloviya https://legal.buladmin.eu/bulvhod/usloviya/ 301
+/usloviya/ https://legal.buladmin.eu/bulvhod/usloviya/ 301
+/poveritelnost https://legal.buladmin.eu/bulvhod/lichni-danni/ 301
+/poveritelnost/ https://legal.buladmin.eu/bulvhod/lichni-danni/ 301
+/dogovor https://legal.buladmin.eu/bulvhod/dogovor/ 301
+/dogovor/ https://legal.buladmin.eu/bulvhod/dogovor/ 301

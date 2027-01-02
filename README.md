@@ -25,7 +25,7 @@ npm run build   # версията за публикуване
 | `public/vhod`, `public/profil`, `public/registratsiya`, `public/operator` | влизане, профил, регистрация и операторски панел |
 | `public/obshto` | връзката на екраните със сървъра, графиките, фактурата, стиловете и картините на публичните страници |
 | `public/obshto/demo.js`, `public/demo` | примерният вход без регистрация: същите екрани и правила, всичко остава в браузъра |
-| `public/usloviya`, `public/poveritelnost`, `public/dogovor` | правните текстове; версиите са в `public/obshto/versii.js` |
+| `public/obshto/versii.js` | коя версия на правните текстове се приема; самите текстове са в хранилището `legal` (legal.buladmin.eu/bulvhod/) |
 | `public/portal/src/poshta.js` | до кого отива писмо за квитанция или задължение и какво пише в него |
 | `public/obshto/qr` | QR код за плащане във фактурата |
 | `public/obshto/pdf` | документите като PDF: листът от екрана, pdfkit (MIT) и Onest за вграждане |

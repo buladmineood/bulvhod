@@ -10,9 +10,10 @@ import { K } from '../portal/ekrani/k.js';
 import * as pomosht from '../portal/ekrani/pomosht.js';
 import { format } from '../kasa/src/pari.js';
 import * as tel from './telefon.js';
+import { adresNa } from '../obshto/versii.js';
 
 const EKRANI = { vhodove: ['Моите входове', 'building'], izvestiya: ['Известия', 'bell'], ustroystva: ['Вход и устройства', 'shield-check'], kod: ['Код от телефона', 'smartphone'], danni: ['Моите данни', 'user'], pomosht: ['Помощ от екипа', 'life-buoy'] };
-const DOKUMENTI = { usloviya: ['Условия за ползване', '/usloviya/'], poveritelnost: ['Лични данни', '/poveritelnost/'], dogovor: ['Договор за данните на входа', '/dogovor/'] };
+const DOKUMENTI = { usloviya: 'Условия за ползване', poveritelnost: 'Лични данни', dogovor: 'Договор за данните на входа' };
 const NACHIN = { parola: 'с парола', vrazka: 'с връзка по имейл', google: 'с Google', microsoft: 'с Microsoft', prilozhenie: 'през браузъра' };
 let az = null, pr, vlizane = {}, ekran = 'vhodove', namereni = null, tarseno = '', izv = null, noviKod = null, kodove = null, tozi = null, tablo = null;
 async function zaredi() {
@@ -78,8 +79,8 @@ const R = {
     ${red('Име', pr.ime || 'Не е въведено', link('ime', '', 'Променете'))}${red('Имейл', pr.imeyl)}${pr.aktiviran && red('Активиран', den(pr.aktiviran))}
     ${red('Копие на данните', 'Файл с всичко за профила Ви', link('kopie', '', 'Свалете'))}
     ${red('Изтриване на профила', pr.postoyanen ? 'Администраторът на платформата не може да изтрие своя профил.' : 'Данните на входа остават при домоуправителя', !pr.postoyanen && link('iztriy', '', 'Изтрийте'))}</section>
-  <section class="karta redove-v"><h2>Приети условия</h2>${pr.prieti.length ? pr.prieti.map((x) => { const [t, kade] = DOKUMENTI[x.vid] ?? [x.vid, '/usloviya/']; return red(t, `Версия ${x.versiya}, на ${den(x.koga)}${x.es ? `, за ${az?.vhodove.find((v) => v.id === x.es)?.vhod ?? 'вход'}` : ''}`, h`<a href="${kade}">Вижте</a>`); }) : h`<p>Още не сте приели условията. <a href="/vhod/?usloviya=1">Прочетете ги</a></p>`}
-    <p class="s" style="margin-top:14px">Какво пазим и какви са правата Ви, пише в <a href="/poveritelnost/">Лични данни</a>. За данните на входа пишете на домоуправителя.</p></section></div>`,
+  <section class="karta redove-v"><h2>Приети условия</h2>${pr.prieti.length ? pr.prieti.map((x) => { return red(DOKUMENTI[x.vid] ?? x.vid, `Версия ${x.versiya}, на ${den(x.koga)}${x.es ? `, за ${az?.vhodove.find((v) => v.id === x.es)?.vhod ?? 'вход'}` : ''}`, h`<a href="${adresNa(x.vid, x.versiya)}">Вижте</a>`); }) : h`<p>Още не сте приели условията. <a href="/vhod/?usloviya=1">Прочетете ги</a></p>`}
+    <p class="s" style="margin-top:14px">Какво пазим и какви са правата Ви, пише в <a href="https://legal.buladmin.eu/bulvhod/lichni-danni/">Лични данни</a>. За данните на входа пишете на домоуправителя.</p></section></div>`,
 };
 const LENTA = { vhodove: 'moite', izvestiya: 'izvestiya', pomosht: 'pomosht' };
 function risuvay() {

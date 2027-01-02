@@ -24,7 +24,7 @@ function forma(x, moy) {
       <label>Име<input name="ime" autocomplete="name" maxlength="80" required></label>
       <label>Телефон<input name="telefon" type="tel" autocomplete="tel" maxlength="30" required><small>За въпроси по сигнала. Вижда го само управлението на входа.</small></label>
       <p class="greshka" role="alert"></p><button class="buton">Изпратете сигнала</button></form>
-    <p class="s dolna"><a href="/poveritelnost/">Лични данни</a></p>`);
+    <p class="s dolna"><a href="https://legal.buladmin.eu/bulvhod/lichni-danni/">Лични данни</a></p>`);
   const f = $('form', main), t = f.elements.opisanie;
   for (const b of main.querySelectorAll('.chesti button')) b.addEventListener('click', () => {
     const vklyuchen = b.getAttribute('aria-pressed') !== 'true', red = `${b.textContent}. `;
