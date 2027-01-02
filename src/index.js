@@ -20,6 +20,8 @@ export { Registar, Vhod, Platforma, Parolnik, Kadastar };
 /** Само за id.buladmin.eu, през вътрешна връзка между двата Worker-а. По интернет няма адрес, който да води тук. */
 export class LichniDanni extends WorkerEntrypoint {
   obrabotvane(chovek) { return obrabotvane(this.ctx.exports, chovek); }
+  /** За известие за промяна в политика: кой го получава и за кои документи. Само имейл и име. */
+  poluchateli(dok) { return obekt(this.ctx.exports, 'Registar', 'registar').poluchateli(dok); }
 }
 
 const PRIMEREN = 'primer', DEN = 86_400_000;

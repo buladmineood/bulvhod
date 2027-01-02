@@ -180,6 +180,11 @@ export class Registar extends DurableObject {
     const [p] = this.sql.exec('SELECT imeyl, ime, aktiviran, posledno, posledenNachin, parolaOt, pismoNovo FROM profili WHERE imeyl = ?', imeyl).toArray();
     return { ...p, pismoNovo: Boolean(p.pismoNovo), vtori: this.imaVtori(imeyl), rezervni: this.#rezervni(imeyl).length, izvestiya: this.predpochitaniya(imeyl), telefoni: this.sql.exec('SELECT ustroystvo, koga FROM telefoni WHERE imeyl = ? ORDER BY koga DESC', imeyl).toArray(), sesii: this.sesii(imeyl), svarzani: this.svarzani(imeyl), prieti: this.prieti(imeyl) };
   }
+  /** За известие за промяна. Договорът е за онези, които са го приели от името на етажната собственост. */
+  poluchateli(dok) {
+    const nashi = dok.filter((d) => d.startsWith('bulvhod/')), sDogovor = new Set(this.sql.exec("SELECT DISTINCT imeyl FROM soglasiya WHERE vid = 'dogovor'").toArray().map((x) => x.imeyl));
+    return this.sql.exec('SELECT imeyl, ime FROM profili WHERE aktiviran IS NOT NULL').toArray().map((p) => ({ ...p, dok: nashi.filter((d) => d !== 'bulvhod/dogovor' || sDogovor.has(p.imeyl)) })).filter((p) => p.dok.length);
+  }
   /** За справката по искане за лични данни. */
   lichniDanni(imeyl) { return this.imaProfil(imeyl) ? { ...this.profil(imeyl), rolya: this.rolyaOperator(imeyl) } : null; }
   promeniProfil(imeyl, { ime, pismoNovo }) {

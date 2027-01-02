@@ -473,3 +473,14 @@ test('справката за лични данни показва профил�
   expect((await exports.LichniDanni.obrabotvane({ imeyl: 'nyama@example.com' })).nameren).toBe(false);
   expect((await api('lichnidanni', { sesiya: op })).status).toBe(404);
 });
+
+test('известие за промяна: условията за всеки с профил, договорът само за приелия го', async () => {
+  const d = await registrirai(), imeyl = chovek();
+  await vlez(imeyl);
+  const r = await exports.LichniDanni.poluchateli(['bulvhod/usloviya', 'bulvhod/dogovor', 'cloud/usloviya']);
+  expect(r.find((x) => x.imeyl === imeyl)?.dok).toEqual(['bulvhod/usloviya']);
+  expect(r.filter((x) => x.dok.includes('bulvhod/dogovor')).length).toBeGreaterThan(0);
+  expect(Object.keys(r[0]).sort()).toEqual(['dok', 'ime', 'imeyl']);
+  expect(await exports.LichniDanni.poluchateli(['cloud/usloviya'])).toEqual([]);
+  expect(d.id).toBeTruthy();
+});
